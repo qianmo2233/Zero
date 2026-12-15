@@ -1,4 +1,4 @@
-# UltiKits Zero documentation site
+# Zero documentation site
 
 [Content workflow](content/docs/en/development/docs-site.md) · [Shared sources](docs.config.mjs) · [Docs workflow](../.github/workflows/docs.yml)
 

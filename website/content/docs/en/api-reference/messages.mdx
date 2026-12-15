@@ -31,7 +31,7 @@ chooses the locale for each audience; the default reads `Player#locale()` and fa
 
 ## `Messages`
 
-`com.ultikits.zero.api.text.Messages` — the facade.
+`dev.akinova.zero.api.text.Messages` — the facade.
 
 | Method | Returns | Notes |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ A path defined only in an unrelated locale can still render as the key for this 
 
 ## `Text`
 
-`com.ultikits.zero.kernel.text.Text` — an immutable text value with its arguments.
+`dev.akinova.zero.kernel.text.Text` — an immutable text value with its arguments.
 
 | Factory | Parsing | Key resolution |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ and stored labels need.
 
 ## `Arg`
 
-`com.ultikits.zero.kernel.text.Arg` — a named placeholder.
+`dev.akinova.zero.kernel.text.Arg` — a named placeholder.
 
 | Factory | Meaning |
 | --- | --- |
@@ -121,7 +121,7 @@ builder.localeResolver(audience ->
 
 ## `TextBackend`
 
-`com.ultikits.zero.kernel.text.spi.TextBackend` is the platform port for catalog loading and
+`dev.akinova.zero.kernel.text.spi.TextBackend` is the platform port for catalog loading and
 MiniMessage rendering. Plugin code uses `Messages`; a custom `Platform` may replace the backend.
 
 | Method | Meaning |

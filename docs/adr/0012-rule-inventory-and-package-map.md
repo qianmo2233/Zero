@@ -8,7 +8,7 @@
 - 状态：accepted
 - 日期：2026-12-09
 - 决策者：maintainer / architecture owner
-- 关联：`docs/ultikits-zero-design.md` §4.1、§4.2、§7.1；ADR-0005；`docs/architecture/rules.md`；`docs/architecture/current-tree.md`
+- 关联：`docs/zero-design.md` §4.1、§4.2、§7.1；ADR-0005；`docs/architecture/rules.md`；`docs/architecture/current-tree.md`
 
 ## 背景
 

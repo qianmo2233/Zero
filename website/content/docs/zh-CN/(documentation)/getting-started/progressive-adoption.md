@@ -34,8 +34,8 @@ Ticks delay = Ticks.of(20);
 ```java
 package com.example.hellozero;
 
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.platform.paper.PaperPlatform;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.platform.paper.PaperPlatform;
 import java.io.File;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -99,7 +99,7 @@ zero = Zero.builder(this, PaperPlatform.create(this)).scan("com.example.hellozer
 
 ## 让 ZeroPlugin 管理生命周期
 
-如果希望 Zero 管理启用与关闭，请使用[原始 HelloZero 主类](./first-plugin.md)。`ZeroPlugin` 位于 `com.ultikits.zero.platform.paper`，请从该包导入。基类会将插件描述文件指定的主类包作为默认扫描前缀。`configure(ZeroBuilder)` 中附加的前缀和声明会与默认扫描合并。
+如果希望 Zero 管理启用与关闭，请使用[原始 HelloZero 主类](./first-plugin.md)。`ZeroPlugin` 位于 `dev.akinova.zero.platform.paper`，请从该包导入。基类会将插件描述文件指定的主类包作为默认扫描前缀。`configure(ZeroBuilder)` 中附加的前缀和声明会与默认扫描合并。
 
 | 现有代码 | 迁移位置 |
 | --- | --- |

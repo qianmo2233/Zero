@@ -1,4 +1,4 @@
-# Contributing to UltiKits Zero
+# Contributing to Zero
 
 Choose the verification steps that match your change. A plugin author looking for the first build
 can start with the [quick start](docs/quickstart.md). For issues, include the smallest reproduction,
@@ -108,7 +108,7 @@ ci: cache the Maven repository by POM hash
 
 ## 5. Pull request requirements
 
-Fill in the pull-request template GitHub loads for this repository (the organization default). In particular:
+Fill in [`.github/pull_request_template.md`](.github/pull_request_template.md). In particular:
 
 - state the layer and slice of the change;
 - list any new public type (include its API index entry);

@@ -103,7 +103,7 @@ target argument. Do not combine `@Sender` and `@Arg` on one parameter.
 
 ## `CommandContext`
 
-`com.ultikits.zero.api.command.CommandContext` — the execution context passed to a route method that
+`dev.akinova.zero.api.command.CommandContext` — the execution context passed to a route method that
 declares it.
 
 | Method | Returns | Notes |
@@ -142,7 +142,7 @@ receives the sender and the current prefix and returns the matching candidates.
 
 ## `CommandInstaller`
 
-`com.ultikits.zero.api.command.spi.CommandInstaller` is the platform port. Plugin code never calls
+`dev.akinova.zero.api.command.spi.CommandInstaller` is the platform port. Plugin code never calls
 it; it exists so a custom `Platform` can register commands differently.
 
 | Method | Returns | Meaning |

@@ -1,8 +1,8 @@
 package com.example.zerodemo;
 
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.kernel.runtime.Component;
-import com.ultikits.zero.kernel.runtime.Scheduled;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.kernel.runtime.Component;
+import dev.akinova.zero.kernel.runtime.Scheduled;
 
 /** A scheduled component method; the runtime owns the task and cancels it on close. */
 @Component

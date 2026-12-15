@@ -3,9 +3,9 @@
 Status: living record. Baseline: `0.9.0`. Owner: performance owner. Review: every release and
 whenever a start-up or per-call hot path changes.
 
-[StartupBenchmark.resolveAndClose](../benchmarks/src/main/java/com/ultikits/zero/benchmarks/StartupBenchmark.java)
+[StartupBenchmark.resolveAndClose](../benchmarks/src/main/java/dev/akinova/zero/benchmarks/StartupBenchmark.java)
 measures container creation, resolution of three components and close. This standalone JMH
-project uses the locally installed `UltiKits-Zero-Paper` JAR. The benchmark excludes JAR scanning,
+project uses the locally installed `zero-paper` JAR. The benchmark excludes JAR scanning,
 server startup, catalog reads and data file access. See the
 [capacity guide](../website/content/docs/en/%28documentation%29/advanced/performance-and-capacity.md) for checks on a live plugin.
 

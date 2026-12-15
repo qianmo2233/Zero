@@ -46,7 +46,7 @@ written to the JSON snapshot, so `read` does not return them.
 
 ## `Items`
 
-`com.ultikits.zero.api.item.Items` — static helpers. Use the server thread for stack rendering,
+`dev.akinova.zero.api.item.Items` — static helpers. Use the server thread for stack rendering,
 metadata, serialization and deserialization, including `isEncoded`.
 
 | Method | Returns | Meaning |
@@ -67,7 +67,7 @@ cross-server protocol and should not be parsed by another tool.
 
 ## `ItemMarker`
 
-`com.ultikits.zero.api.item.ItemMarker` carries the keys for a label and a JSON snapshot.
+`dev.akinova.zero.api.item.ItemMarker` carries the keys for a label and a JSON snapshot.
 The built-in `zero.items().render(spec, player)` uses `ItemMarker.forPlugin(zero.plugin())`.
 The no-viewer overload uses `ItemMarker.defaultMarker()`. Pair the render and read calls as
 shown in the [items guide](/docs/guides/items).
@@ -84,7 +84,7 @@ two plugins can use the same marker text without colliding.
 
 ## `ItemRenderer`
 
-`com.ultikits.zero.api.item.spi.ItemRenderer` is the platform port.
+`dev.akinova.zero.api.item.spi.ItemRenderer` is the platform port.
 
 | Method | Meaning |
 | --- | --- |

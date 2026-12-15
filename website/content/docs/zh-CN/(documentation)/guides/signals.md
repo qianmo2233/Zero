@@ -215,13 +215,13 @@ signals.effect(ref -> {
 在 Paper 上，给每个打开的菜单创建一个子作用域。在副作用中读取**共享的库存信号**。如果把当前库存值复制到新信号中，菜单将无法收到后续库存更新。
 
 ```java
-import com.ultikits.zero.api.item.Items;
-import com.ultikits.zero.api.runtime.signal.ReadOnlySignal;
-import com.ultikits.zero.api.runtime.signal.SignalScope;
-import com.ultikits.zero.api.ui.Menu;
-import com.ultikits.zero.api.ui.UiService;
-import com.ultikits.zero.kernel.runtime.Component;
-import com.ultikits.zero.kernel.text.Text;
+import dev.akinova.zero.api.item.Items;
+import dev.akinova.zero.api.runtime.signal.ReadOnlySignal;
+import dev.akinova.zero.api.runtime.signal.SignalScope;
+import dev.akinova.zero.api.ui.Menu;
+import dev.akinova.zero.api.ui.UiService;
+import dev.akinova.zero.kernel.runtime.Component;
+import dev.akinova.zero.kernel.text.Text;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 

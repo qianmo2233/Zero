@@ -1,14 +1,14 @@
-# UltiKits Zero
+# Zero
 
-[![CI](https://github.com/UltiKits/Zero/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/UltiKits/Zero/actions/workflows/ci.yml)
+[![CI](https://github.com/qianmo2233/Zero/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/qianmo2233/Zero/actions/workflows/ci.yml)
 [![Java 25](https://img.shields.io/badge/Java-25-orange)](COMPATIBILITY.md)
 [![Paper 26.3](https://img.shields.io/badge/Paper-26.3-blue)](COMPATIBILITY.md)
 [![Folia](https://img.shields.io/badge/Folia-supported-blueviolet)](COMPATIBILITY.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-[English](README.md) · [中文导读](website/content/docs/zh-CN/%28documentation%29/getting-started/index.mdx) · [文档站](https://ultikits.github.io/Zero/zh-CN/) · [快速开始](docs/quickstart.zh-CN.md) · [API 参考](website/content/docs/zh-CN/api-reference/index.mdx) · [更新日志](CHANGELOG.md)
+[English](README.md) · [中文导读](website/content/docs/zh-CN/%28documentation%29/getting-started/index.mdx) · [文档站](https://qianmo2233.github.io/Zero/zh-CN/) · [快速开始](docs/quickstart.zh-CN.md) · [API 参考](website/content/docs/zh-CN/api-reference/index.mdx) · [更新日志](CHANGELOG.md)
 
-UltiKits Zero 是供 **Paper 和 Folia 插件开发者**使用的 Java 库。可以先在现有 `JavaPlugin` 中
+Zero 是供 **Paper 和 Folia 插件开发者**使用的 Java 库。可以先在现有 `JavaPlugin` 中
 注册一条带类型检查的命令，再按需加入配置、国际化消息、菜单和数据存储。每个插件独立管理自己的实例，
 无需安装前置插件、使用全局注册表或额外引入服务器之外的第三方运行时库。
 
@@ -41,11 +41,11 @@ unzip target/hello-zero.zip -d target
 
 ## 接入已有插件
 
-在 Maven 组 `com.ultikits` 下选一个发行包，再选一种加载方式。
+在 Maven 组 `dev.akinova` 下选一个发行包，再选一种加载方式。
 
 | 目标服务器 | Maven 构件 | 主类 |
 | --- | --- | --- |
-| Paper 和 Folia，启动时自动选择后端 | `UltiKits-Zero-Paper` | `extends ZeroPlugin` |
+| Paper 和 Folia，启动时自动选择后端 | `zero-paper` | `extends ZeroPlugin` |
 
 - 选用 [Shade 与包重定位](docs/quickstart.md#package-zero-with-maven-shade) 可以分发单个插件 JAR。
   在本仓库执行 `./mvnw install` 后，插件构建就可以使用本地版本。
@@ -59,8 +59,8 @@ unzip target/hello-zero.zip -d target
 ```java
 package com.example.hellozero;
 
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.platform.paper.PaperPlatform;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.platform.paper.PaperPlatform;
 import java.io.File;
 import org.bukkit.plugin.java.JavaPlugin;
 

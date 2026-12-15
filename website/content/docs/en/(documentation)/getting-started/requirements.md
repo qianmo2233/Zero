@@ -33,7 +33,7 @@ during `0.x`. Review the [release notes](../../development/releases/index.md) wh
 
 ## Choose how to deploy
 
-1. **Artifact.** Use `UltiKits-Zero-Paper` for Paper and Folia; the runtime backend is selected
+1. **Artifact.** Use `zero-paper` for Paper and Folia; the runtime backend is selected
    at startup. The [installation guide](./installation.md#choose-one-distribution) pairs the
    artifact with its Java entry point.
 2. **Loading.** Choose Shade for a self-contained plugin or a locally built Zero version.

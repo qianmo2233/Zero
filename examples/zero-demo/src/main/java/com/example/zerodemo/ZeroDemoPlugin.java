@@ -1,8 +1,8 @@
 package com.example.zerodemo;
 
-import com.ultikits.zero.ZeroBuilder;
-import com.ultikits.zero.kernel.data.Query;
-import com.ultikits.zero.platform.paper.ZeroPlugin;
+import dev.akinova.zero.ZeroBuilder;
+import dev.akinova.zero.kernel.data.Query;
+import dev.akinova.zero.platform.paper.ZeroPlugin;
 import java.util.List;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;

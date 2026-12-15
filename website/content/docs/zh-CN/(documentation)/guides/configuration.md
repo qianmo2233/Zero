@@ -8,10 +8,10 @@ description: "使用 ConfigModel 绑定和校验 YAML，在重载时保留有效
 ## 1. 最小配置
 
 ```java
-import com.ultikits.zero.kernel.config.ConfigFile;
-import com.ultikits.zero.kernel.config.ConfigModel;
-import com.ultikits.zero.kernel.config.Entry;
-import com.ultikits.zero.kernel.config.Range;
+import dev.akinova.zero.kernel.config.ConfigFile;
+import dev.akinova.zero.kernel.config.ConfigModel;
+import dev.akinova.zero.kernel.config.Entry;
+import dev.akinova.zero.kernel.config.Range;
 
 @ConfigFile("config.yml")
 public final class ShopConfig extends ConfigModel {

@@ -27,7 +27,7 @@ Zero 仓库包含 Maven Wrapper。在仓库根目录运行 `./mvnw --version`，
 
 ## 选择部署方式
 
-1. **发行包。** Paper 和 Folia 都使用 `UltiKits-Zero-Paper`，运行时后端会在启动时自动选择。[安装指南](./installation.md)会说明该发行包与对应的 Java 入口。
+1. **发行包。** Paper 和 Folia 都使用 `zero-paper`，运行时后端会在启动时自动选择。[安装指南](./installation.md)会说明该发行包与对应的 Java 入口。
 2. **加载方式。** 对于自包含插件或本地构建版本，可以使用 Shade。远程仓库依赖则需要 Paper 的 `libraries` 或自定义 `PluginLoader`。构建版本和服务端加载版本应保持一致。
 3. **Folia。** 启用 `folia-supported` 前，请阅读 [Folia 与区域线程](../advanced/folia-and-regions.md)。全局调度器无法保证访问任意实体或区块都是安全的。动手示例以 Paper 为目标。
 

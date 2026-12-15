@@ -1,10 +1,10 @@
-# Building and maintaining UltiKits Zero
+# Building and maintaining Zero
 
 Status: living document. Baseline: `0.9.0` (temporary listeners and execution contexts). Owner: maintainer.
 Review: every release and whenever the build, CI or branch workflow changes.
 
 This file is the single source of truth for **how the repository is built and changed**. Product
-intent lives in [`docs/ultikits-zero-design.md`](docs/ultikits-zero-design.md); behaviour promises live
+intent lives in [`docs/zero-design.md`](docs/zero-design.md); behaviour promises live
 in [`COMPATIBILITY.md`](COMPATIBILITY.md); rule status lives in
 [`docs/architecture/rules.md`](docs/architecture/rules.md).
 
@@ -25,7 +25,7 @@ Exceptions require an ADR and an expiring debt entry.
 3. **`.internal` is not public API.** Another slice may not import it; the composition root and the
    two platform entry packages may instantiate lower-layer internals (ADR-0006, ADR-0014).
 4. **The root package holds exactly two types:** `Zero` and `ZeroBuilder`. `ZeroPlugin` lives in
-   `com.ultikits.zero.platform.paper` and is the Paper-family entry base class (ADR-0022).
+   `dev.akinova.zero.platform.paper` and is the Paper-family entry base class (ADR-0022).
 5. **No static mutable state, no static registries, no `getInstance()`.** Every plugin owns its
    `Zero` instance. Static members are constants, pure functions or immutable stateless singletons.
 6. **No third-party runtime dependency.** Every published POM has no `<dependencies>`; only
@@ -36,7 +36,7 @@ Exceptions require an ADR and an expiring debt entry.
 8. **No `Bukkit.*` static call outside `platform` and `bootstrap`.** `platform` includes the
    `bukkit` and `paper` modules. Direct Bukkit use by consumer plugins is always allowed; the rule
    constrains this library's layers, not its users.
-9. **One published coordinate:** `com.ultikits:UltiKits-Zero-Paper`, which carries the Paper and
+9. **One published coordinate:** `dev.akinova:zero-paper`, which carries the Paper and
    Folia runtime backends and the composition root. Internal modules, `qa` and the `distribution`
    aggregator never deploy.
 10. **No baseline file.** A rule violation fails the build; exceptions are ADR + debt rows with an
@@ -80,8 +80,8 @@ the tutorial project and benchmarks have [separate build steps](CONTRIBUTING.md#
 | File | Produced by |
 | --- | --- |
 | `distribution/paper/target/structure-report.md` / `.json` | `StructureReportIT` |
-| `distribution/paper/target/UltiKits-Zero-Paper-<version>.jar` | jar + shade |
-| `distribution/paper/target/UltiKits-Zero-Paper-<version>-sources.jar` | source plugin |
+| `distribution/paper/target/zero-paper-<version>.jar` | jar + shade |
+| `distribution/paper/target/zero-paper-<version>-sources.jar` | source plugin |
 | `distribution/paper/.flattened-pom.xml` | flatten plugin (gitignored) |
 
 ## 4. Gate map

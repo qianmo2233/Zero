@@ -3,7 +3,7 @@ title: 入门
 description: 从新建插件、渐进式接入到运行示例，选择适合当前项目的起点。
 ---
 
-UltiKits Zero 是面向 Paper 与 Folia 插件的 Java 库。你可以先用它注册一条命令，在现有代码中使用配置和消息 API，也可以让它发现插件 JAR 中的组件。每个插件都拥有自己的 Zero 实例。
+Zero 是面向 Paper 与 Folia 插件的 Java 库。你可以先用它注册一条命令，在现有代码中使用配置和消息 API，也可以让它发现插件 JAR 中的组件。每个插件都拥有自己的 Zero 实例。
 
 ## 选择起点
 
@@ -17,7 +17,7 @@ UltiKits Zero 是面向 Paper 与 Folia 插件的 Java 库。你可以先用它�
       <Step>
         **[安装 Zero](./installation.md)**
 
-        新建 Maven 工程，使用 `UltiKits-Zero-Paper` 和 Shade 打包。也可以用 Python 3 [直接生成项目](./installation.md#generate-the-example-from-this-checkout)。
+        新建 Maven 工程，使用 `zero-paper` 和 Shade 打包。也可以用 Python 3 [直接生成项目](./installation.md#generate-the-example-from-this-checkout)。
       </Step>
       <Step>
         **[创建 HelloZero](./first-plugin.md)**
@@ -51,7 +51,7 @@ UltiKits Zero 是面向 Paper 与 Folia 插件的 Java 库。你可以先用它�
 @Subcommand("<name>")
 public void hello(CommandSender sender, @Arg("name") String name) {
     messages.send(sender, "hello.greeting",
-            com.ultikits.zero.kernel.text.Arg.string("name", name));
+            dev.akinova.zero.kernel.text.Arg.string("name", name));
 }
 ```
 

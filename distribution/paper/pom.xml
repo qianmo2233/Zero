@@ -5,21 +5,21 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.ultikits</groupId>
+        <groupId>dev.akinova</groupId>
         <artifactId>distribution</artifactId>
         <version>0.9.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
-    <artifactId>UltiKits-Zero-Paper</artifactId>
-    <name>UltiKits Zero Paper</name>
+    <artifactId>zero-paper</artifactId>
+    <name>Zero Paper</name>
     <description>Paper-family distribution: Paper and Folia platforms, the composition root and the shared data store in one shaded artifact.</description>
-    <url>https://github.com/UltiKits/Zero</url>
+    <url>https://github.com/qianmo2233/Zero</url>
 
     <scm>
-        <connection>scm:git:https://github.com/UltiKits/Zero.git</connection>
-        <developerConnection>scm:git:https://github.com/UltiKits/Zero.git</developerConnection>
-        <url>https://github.com/UltiKits/Zero</url>
+        <connection>scm:git:https://github.com/qianmo2233/Zero.git</connection>
+        <developerConnection>scm:git:https://github.com/qianmo2233/Zero.git</developerConnection>
+        <url>https://github.com/qianmo2233/Zero</url>
     </scm>
 
     <properties>
@@ -28,17 +28,17 @@
 
     <dependencies>
         <dependency>
-            <groupId>com.ultikits</groupId>
+            <groupId>dev.akinova</groupId>
             <artifactId>bootstrap</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
-            <groupId>com.ultikits</groupId>
+            <groupId>dev.akinova</groupId>
             <artifactId>paper</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
-            <groupId>com.ultikits</groupId>
+            <groupId>dev.akinova</groupId>
             <artifactId>data</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -160,8 +160,8 @@
                                     <createDependencyReducedPom>false</createDependencyReducedPom>
                                     <relocations>
                                         <relocation>
-                                            <pattern>com.ultikits.zero</pattern>
-                                            <shadedPattern>com.ultikits.zero.relocated</shadedPattern>
+                                            <pattern>dev.akinova.zero</pattern>
+                                            <shadedPattern>dev.akinova.zero.relocated</shadedPattern>
                                         </relocation>
                                     </relocations>
                                 </configuration>

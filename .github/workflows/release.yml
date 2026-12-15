@@ -93,8 +93,8 @@ jobs:
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           mkdir -p dist
-          cp distribution/paper/target/UltiKits-Zero-Paper-*.jar dist/
-          cp distribution/paper/.flattened-pom.xml "dist/UltiKits-Zero-Paper-${VERSION}.pom"
+          cp distribution/paper/target/zero-paper-*.jar dist/
+          cp distribution/paper/.flattened-pom.xml "dist/zero-paper-${VERSION}.pom"
           (cd dist && sha256sum ./*.jar ./*.pom > SHA256SUMS)
 
       - name: Create the release
@@ -115,14 +115,14 @@ jobs:
             # Re-running the workflow after configuring Central credentials must not fail on the
             # already-published GitHub release: refresh the notes and replace the assets instead.
             gh release upload "$TAG" dist/* --clobber
-            gh release edit "$TAG" --title "UltiKits Zero $TAG" --notes-file "$NOTES"
+            gh release edit "$TAG" --title "Zero $TAG" --notes-file "$NOTES"
           else
             gh release create "$TAG" \
-              dist/UltiKits-Zero-Paper-"${VERSION}".jar \
-              dist/UltiKits-Zero-Paper-"${VERSION}"-sources.jar \
-              dist/UltiKits-Zero-Paper-"${VERSION}"-javadoc.jar \
-              dist/UltiKits-Zero-Paper-"${VERSION}".pom \
+              dist/zero-paper-"${VERSION}".jar \
+              dist/zero-paper-"${VERSION}"-sources.jar \
+              dist/zero-paper-"${VERSION}"-javadoc.jar \
+              dist/zero-paper-"${VERSION}".pom \
               dist/SHA256SUMS \
-              --title "UltiKits Zero $TAG" \
+              --title "Zero $TAG" \
               --notes-file "$NOTES"
           fi

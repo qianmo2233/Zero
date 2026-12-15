@@ -19,7 +19,7 @@ run on a live server. See the [quick start](docs/quickstart.md) for installation
 | Java | 25 | Enforcer `[25,26)` |
 | Text | Adventure `5.2.0` (provided by Paper/Folia) | dependency policy |
 | Minecraft API version | `1.21` (declared by consumer plugins) | sample `plugin.yml` |
-| Artifact | `UltiKits-Zero-Paper` (Paper and Folia, backend selected at runtime) | `PublishArtifactIT`, `RelocationIT` |
+| Artifact | `zero-paper` (Paper and Folia, backend selected at runtime) | `PublishArtifactIT`, `RelocationIT` |
 
 The server promise covers only this Paper API baseline. The `api-version` field in a plugin
 descriptor alone does not establish compatibility with older servers. Extending the baseline
@@ -306,7 +306,7 @@ Install the consumer plugin in the server's plugins folder.
 
 | Artifact | Server | Platform entry |
 | --- | --- | --- |
-| `UltiKits-Zero-Paper` | Paper and Folia (Folia detected at runtime) | `extends com.ultikits.zero.platform.paper.ZeroPlugin` |
+| `zero-paper` | Paper and Folia (Folia detected at runtime) | `extends dev.akinova.zero.platform.paper.ZeroPlugin` |
 
 | Mode | Consumer change | First-start network | Relocatable |
 | --- | --- | --- | --- |
@@ -320,7 +320,7 @@ A server-side resolver needs access to the exact published version or an appropr
 
 ## 4. Class loading and relocation
 
-- When shading, relocate `com.ultikits.zero` under a unique plugin package. Keep Adventure,
+- When shading, relocate `dev.akinova.zero` under a unique plugin package. Keep Adventure,
   Gson, SnakeYAML and Paper types on the server classpath to preserve type identity.
 - The project avoids package-name literals and service descriptors that would depend on a
   shade plugin rewriting them. `PaperPlatform` probes the server class
@@ -369,7 +369,7 @@ Repository results contain live entities. Copy plain values before passing work 
   upgraded on write. Missing identifiers are assigned UUID strings for `Entity<String>` or
   the next available value above the current maximum for `Entity<Long>`.
 - Keep tables within the recommended **100,000 rows or 50 MB per table**, whichever comes first.
-  These are planning guidelines from the [design record](docs/ultikits-zero-design.md).
+  These are planning guidelines from the [design record](docs/zero-design.md).
   Measure your workload before approaching them. Zero ships only a JSON backend.
   See [performance and capacity](website/content/docs/en/%28documentation%29/advanced/performance-and-capacity.md).
 

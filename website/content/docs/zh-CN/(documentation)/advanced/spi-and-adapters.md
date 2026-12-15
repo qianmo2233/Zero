@@ -33,7 +33,7 @@ builder.suggestion("shop.categories", (sender, prefix) ->
 
 ## 平台端口
 
-[自定义平台](./custom-platform.md)为每个端口提供适配器。下表中的包名均相对于 `com.ultikits.zero`。
+[自定义平台](./custom-platform.md)为每个端口提供适配器。下表中的包名均相对于 `dev.akinova.zero`。
 
 | 公共契约 | 包 | 职责 |
 | --- | --- | --- |

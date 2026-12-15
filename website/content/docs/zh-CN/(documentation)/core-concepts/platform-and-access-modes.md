@@ -7,11 +7,11 @@ description: "使用唯一的发行包和 Platform SPI，选择一种将 Zero �
 
 ## 选择入口
 
-| 目标平台 | `com.ultikits` 下的 Maven 构件 | 主类 |
+| 目标平台 | `dev.akinova` 下的 Maven 构件 | 主类 |
 | --- | --- | --- |
-| Paper 与 Folia，共用一个插件 JAR | `UltiKits-Zero-Paper` | `com.ultikits.zero.platform.paper.ZeroPlugin` |
+| Paper 与 Folia，共用一个插件 JAR | `zero-paper` | `dev.akinova.zero.platform.paper.ZeroPlugin` |
 
-`UltiKits-Zero-Paper` 会探测 `io.papermc.paper.threadedregions.RegionizedServer` 来选择运行时后端。若目标包含 Folia，请在插件描述文件声明支持前，先检查[Folia 区域所有权](../advanced/folia-and-regions.md)。
+`zero-paper` 会探测 `io.papermc.paper.threadedregions.RegionizedServer` 来选择运行时后端。若目标包含 Folia，请在插件描述文件声明支持前，先检查[Folia 区域所有权](../advanced/folia-and-regions.md)。
 
 `ZeroPlugin` 会自行声明平台：`platform()` 默认返回 `PaperPlatform.create(this)`。主类只需一个声明即可采用完整生命周期管理。
 
@@ -33,7 +33,7 @@ public final class MyPlugin extends ZeroPlugin {}
 
 ```yaml
 libraries:
-  - com.ultikits:UltiKits-Zero-Paper:0.9.0
+  - dev.akinova:zero-paper:0.9.0
 ```
 
 运行时解析器需要从干净缓存中访问确切的已发布构件。在开发机上执行本地 Maven 安装不会填充服务器缓存。解析失败甚至会阻止 `onEnable` 执行。
@@ -44,7 +44,7 @@ libraries:
 
 ```xml
 <relocation>
-  <pattern>com.ultikits.zero</pattern>
+  <pattern>dev.akinova.zero</pattern>
   <shadedPattern>com.example.myplugin.libs.zero</shadedPattern>
 </relocation>
 ```

@@ -93,10 +93,10 @@ Use the [API reference](../../website/content/docs/en/api-reference/index.mdx) f
 | Capability | Reason | Where it is documented |
 | --- | --- | --- |
 | JDBC/MySQL backend | a new adapter with connection pooling would break the zero-dependency promise and the v1 data budget | [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md) §6, ADR-0007 |
-| Dedicated declarative grid UI | a second UI model with its own lifecycle; `PagedMenu` covers the common list case | [`../ultikits-zero-design.md`](../ultikits-zero-design.md) §5.9 |
+| Dedicated declarative grid UI | a second UI model with its own lifecycle; `PagedMenu` covers the common list case | [`../zero-design.md`](../zero-design.md) §5.9 |
 | Test kit | a separate artifact and distribution channel, not a method on the library | [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md) §9 |
 | `saveBeforeRemove` for `@PlayerCache` | persistence belongs to the data slice; a cache is memory-only by contract | [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md) §2.4 |
 | Command validator/AOP chain, `@ExceptionCatch` | an interceptor layer would add an agent or a proxy contract; typed failures remain explicit | this page |
 | `@CmdSuggest` annotation scanning | the named provider covers the same use without scanning consumer methods | [`../migration/ultitools.md`](../migration/ultitools.md) |
-| Brigadier backend | the `CommandMap` backend is the v1 contract; a second backend needs a registration comparison | [`../ultikits-zero-design.md`](../ultikits-zero-design.md) §9 `Q-12` |
+| Brigadier backend | the `CommandMap` backend is the v1 contract; a second backend needs a registration comparison | [`../zero-design.md`](../zero-design.md) §9 `Q-12` |
 | Module loader, cloud, panel, AOP, economy/mail/teleport | outside the library boundary | [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md) §9 |

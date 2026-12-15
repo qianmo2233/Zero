@@ -14,7 +14,7 @@ For an UltiTools module, use the [module migration guide](migration/ultitools.md
 
 | Item | Old | New | Migration |
 | --- | --- | --- | --- |
-| Data contracts | `com.ultikits.zero.game.data.*` | `com.ultikits.zero.kernel.data.*` | change the import; the API names are the same |
+| Data contracts | `dev.akinova.zero.game.data.*` | `dev.akinova.zero.kernel.data.*` | change the import; the API names are the same |
 | `Entity` | non-generic, String id | `Entity<ID>` | `extends Entity<String>` or `extends Entity<Long>` |
 | `Repository` | `Repository<T>` | `Repository<T, ID>` | declare the id type |
 | Store construction | `new DataStore(path, types...)` | `zero.data(Class)` | let the composition root own the store |
@@ -65,12 +65,12 @@ No public type or method was removed in `0.4.0`.
 
 | Item | Old | New | Migration |
 | --- | --- | --- | --- |
-| `game` package | `com.ultikits.zero.game.*` | `com.ultikits.zero.api.*` | change the import; the type names are unchanged |
-| Data implementation | `com.ultikits.zero.platform.data.*` | `com.ultikits.zero.data.*` | implementation only; consumers use `Zero.data`/`dataStore` |
+| `game` package | `dev.akinova.zero.game.*` | `dev.akinova.zero.api.*` | change the import; the type names are unchanged |
+| Data implementation | `dev.akinova.zero.platform.data.*` | `dev.akinova.zero.data.*` | implementation only; consumers use `Zero.data`/`dataStore` |
 | Entry | `Zero.builder(JavaPlugin)` | `Zero.builder(JavaPlugin, Platform)` | construct a platform entry and pass it |
 | `ZeroPlugin` | only `configure(...)` was required | `platform()` is abstract too | return `UniversalPlatform.create(this)`, `new PaperPlatform(this)` or `new FoliaPlatform(this)` |
-| Artifacts | one `UltiKits-Zero` coordinate | `UltiKits-Zero`, `UltiKits-Zero-Paper`, `UltiKits-Zero-Folia` | pick the artifact matching the server family |
-| Module directories | `ultikits-zero-kernel`/`-game`/`-platform` | `kernel`/`api`/`data`/`bukkit`/`paper`/`folia` | build scripts and IDE modules only |
+| Artifacts | one `zero` coordinate | `zero`, `zero-paper`, `zero-folia` | pick the artifact matching the server family |
+| Module directories | `zero-kernel`/`-game`/`-platform` | `kernel`/`api`/`data`/`bukkit`/`paper`/`folia` | build scripts and IDE modules only |
 | UI port | `UiBackend` had no shutdown | `UiBackend.shutdown()` is a default method | existing implementations compile unchanged |
 
 No public type was removed in `0.5.0`; `Zero.builder(JavaPlugin)` was replaced by the two-argument
@@ -164,9 +164,9 @@ Plugin code that used an entry interface must be recompiled.
 
 | Item | Old | New | Migration |
 | --- | --- | --- | --- |
-| Coordinates | `UltiKits-Zero` (universal) and `UltiKits-Zero-Folia` | `UltiKits-Zero-Paper` for Paper and Folia | change the `artifactId`; one JAR serves both server families |
+| Coordinates | `zero` (universal) and `zero-folia` | `zero-paper` for Paper and Folia | change the `artifactId`; one JAR serves both server families |
 | Entry | `class MyPlugin extends ZeroPlugin implements UniversalPlatform` (or `PaperPlatform` / `FoliaPlatform`) | `class MyPlugin extends ZeroPlugin` | remove the `implements` clause; `platform()` defaults to `PaperPlatform.create(this)` |
-| `ZeroPlugin` package | `com.ultikits.zero.ZeroPlugin` | `com.ultikits.zero.platform.paper.ZeroPlugin` | change the import |
+| `ZeroPlugin` package | `dev.akinova.zero.ZeroPlugin` | `dev.akinova.zero.platform.paper.ZeroPlugin` | change the import |
 | Platform factories | `PaperPlatform` / `FoliaPlatform` as entry interfaces; `UniversalPlatform` | `final class PaperPlatform` / `FoliaPlatform` with static `create(...)` | `PaperPlatform.create(plugin)` probes Folia at runtime; `FoliaPlatform.create(plugin)` forces the regionized backend for tests and integrators |
 | Plain plugin | `class MyPlugin extends JavaPlugin implements UniversalPlatform` with `Zero.builder(this)` | `Zero.builder(this, PaperPlatform.create(this))` | or implement `PlatformFactory` returning `PaperPlatform.create(this)` and keep `Zero.builder(this)` |
 | Folia probe | `UniversalPlatforms` in the universal distribution | `PaperPlatforms` in the `paper` module | implementation detail; no consumer change |

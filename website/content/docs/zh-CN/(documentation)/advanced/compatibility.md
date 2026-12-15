@@ -17,7 +17,7 @@ description: "核对平台版本与接入方式，了解 API 契约、重载行�
 | Java | 25 | Enforcer `[25,26)` |
 | 文本 | Adventure `5.2.0`，由 Paper 或 Folia 提供 | 依赖策略 |
 | Minecraft API 版本 | `1.21`，由接入 Zero 的插件声明 | 示例 `plugin.yml` |
-| 发行包 | `UltiKits-Zero-Paper`（Paper 和 Folia，运行时选择后端） | `PublishArtifactIT`、`RelocationIT` |
+| 发行包 | `zero-paper`（Paper 和 Folia，运行时选择后端） | `PublishArtifactIT`、`RelocationIT` |
 
 服务端兼容性承诺仅覆盖上述 Paper API 基线。插件描述文件中的 `api-version` 字段本身无法证明与更早版本的服务端兼容。扩展支持范围需要单独决策，并提供相应的测试矩阵。
 
@@ -25,7 +25,7 @@ Folia 使用相同的 API 和不同的运行时后端。`Scheduler.sync` 将任�
 
 ## 2. 公共 API 的状态 [#2-status-of-the-public-api]
 
-[API 索引](https://github.com/UltiKits/Zero/blob/main/compatibility/api-index.json)记录了各公共类型的状态。`0.9.0` 的公共 API 仍处于**实验阶段**。`Zero` 和 `ZeroBuilder` 的渐进式接入方法复用现有类型。`ApiIndexTest` 将顶层类型数量限制在 100 个以内，详见 [ADR-0010](/docs/development/adrs/0010-api-budget-and-v02-surface)。以 `.internal` 结尾的包没有兼容性保证。
+[API 索引](https://github.com/qianmo2233/Zero/blob/main/compatibility/api-index.json)记录了各公共类型的状态。`0.9.0` 的公共 API 仍处于**实验阶段**。`Zero` 和 `ZeroBuilder` 的渐进式接入方法复用现有类型。`ApiIndexTest` 将顶层类型数量限制在 100 个以内，详见 [ADR-0010](/docs/development/adrs/0010-api-budget-and-v02-surface)。以 `.internal` 结尾的包没有兼容性保证。
 
 各版本的具体变化见[更新日志](/docs/development/changelog)和[迁移记录](/docs/development/deprecation)。当前方法签名见 [API 参考](/docs/api-reference)。
 
@@ -129,7 +129,7 @@ Folia 使用相同的 API 和不同的运行时后端。`Scheduler.sync` 将任�
 
 | 发行包 | 服务端 | 平台入口 |
 | --- | --- | --- |
-| `UltiKits-Zero-Paper` | Paper 和 Folia（运行时检测 Folia） | `extends com.ultikits.zero.platform.paper.ZeroPlugin` |
+| `zero-paper` | Paper 和 Folia（运行时检测 Folia） | `extends dev.akinova.zero.platform.paper.ZeroPlugin` |
 
 | 方式 | 插件需要的改动 | 首次启动是否需要网络 | 是否可重定位 |
 | --- | --- | --- | --- |
@@ -141,7 +141,7 @@ Folia 使用相同的 API 和不同的运行时后端。`Scheduler.sync` 将任�
 
 ## 4. 类加载与重定位 [#4-class-loading-and-relocation]
 
-- 使用 Shade 时，将 `com.ultikits.zero` 重定位到插件独有的包名下。将 Adventure、Gson、SnakeYAML 和 Paper 类型保留在服务端类路径上，以确保类型标识一致。
+- 使用 Shade 时，将 `dev.akinova.zero` 重定位到插件独有的包名下。将 Adventure、Gson、SnakeYAML 和 Paper 类型保留在服务端类路径上，以确保类型标识一致。
 - 项目避免使用需要由 Shade 插件改写的包名字面量和服务描述文件。`PaperPlatform` 会探测服务端类 `io.papermc.paper.threadedregions.RegionizedServer`，这个类应保留原名。
 - 消息目录由插件数据文件夹中的文件组成。随插件打包的默认文件必须在首次使用前复制到该目录。类重定位不会安装消息文件。
 - 每个插件应私有地使用自己的 Zero。两个插件可以使用不同版本，但跨插件接口应避免传递 Zero 对象。共享类路径可能暴露来自另一个插件的类，从而破坏隔离。

@@ -35,7 +35,7 @@ use the [repository map](../architecture/current-tree.md) and [rules](../archite
 | [0019](0019-progressive-adoption.md) | `0.8.0` makes adoption progressive: `scan` is optional, `command`/`component`/`config` declare one class, slices are created on first use, and `Zero.builder(JavaPlugin)` is the ordinary-plugin entry | accepted |
 | [0020](0020-temporary-listener-api.md) | `0.9.0` ports the UltiTools temporary listener as `Zero#listener(Class)`/`ZeroListener` in the `runtime` slice, adds the `ListenerRegistrar` port and two controlled platform types, and makes the owning instance clean up at close | accepted |
 | [0021](0021-execution-contexts.md) | `0.9.0` adds `ExecutionService`/`Executor`/`Execution` in the `runtime` slice behind `Zero#executors()`; global, async, region and entity contexts are explicit, result chains return to the owning context, and no API hides Folia's concurrency boundaries | accepted |
-| [0022](0022-single-paper-family-artifact.md) | `paper` absorbs `folia`; one `UltiKits-Zero-Paper` coordinate serves both; `ZeroPlugin` declares the platform and the entry interfaces are removed; the gates move to `qa` | accepted |
+| [0022](0022-single-paper-family-artifact.md) | `paper` absorbs `folia`; one `zero-paper` coordinate serves both; `ZeroPlugin` declares the platform and the entry interfaces are removed; the gates move to `qa` | accepted |
 
 ## Format
 
@@ -47,7 +47,7 @@ use the [repository map](../architecture/current-tree.md) and [rules](../archite
 - 状态：proposed / accepted / superseded by ADR-XXXX / rejected
 - 日期：YYYY-MM-DD
 - 决策者：owner
-- 关联：`docs/ultikits-zero-design.md` §X；rule IDs
+- 关联：`docs/zero-design.md` §X；rule IDs
 
 ## 背景
 ## 决策

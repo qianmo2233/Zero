@@ -3,7 +3,7 @@ title: "Introduction"
 description: "Choose a starting point for a new plugin, an existing JavaPlugin or an UltiTools migration."
 ---
 
-UltiKits Zero is a Java library for Paper and Folia plugins. You can give it one command to
+Zero is a Java library for Paper and Folia plugins. You can give it one command to
 register, use its configuration and message APIs from existing code, or let it discover the
 components in your plugin JAR. Each plugin owns its own instance.
 
@@ -21,7 +21,7 @@ targeting Folia.
       <Step>
         **[Install Zero](./installation.md)**
 
-        Create a Maven project with `UltiKits-Zero-Paper` and Shade, or
+        Create a Maven project with `zero-paper` and Shade, or
         [generate the project](./installation.md#generate-the-example-from-this-checkout) using Python 3.
       </Step>
       <Step>
@@ -60,7 +60,7 @@ The class names the root `hello` and receives `Messages` in its constructor.
 @Subcommand("<name>")
 public void hello(CommandSender sender, @Arg("name") String name) {
     messages.send(sender, "hello.greeting",
-            com.ultikits.zero.kernel.text.Arg.string("name", name));
+            dev.akinova.zero.kernel.text.Arg.string("name", name));
 }
 ```
 

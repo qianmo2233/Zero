@@ -216,11 +216,11 @@ route. The preview validates the requested quantity before replying. Put the fil
 your plugin package and keep the package declaration above the imports.
 
 ```java
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.kernel.command.annotation.Arg;
-import com.ultikits.zero.kernel.command.annotation.Command;
-import com.ultikits.zero.kernel.command.annotation.Cooldown;
-import com.ultikits.zero.kernel.command.annotation.Subcommand;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.kernel.command.annotation.Arg;
+import dev.akinova.zero.kernel.command.annotation.Command;
+import dev.akinova.zero.kernel.command.annotation.Cooldown;
+import dev.akinova.zero.kernel.command.annotation.Subcommand;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;

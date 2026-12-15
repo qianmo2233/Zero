@@ -3,7 +3,7 @@ title: "Documentation site"
 description: "How this site is generated, built and deployed."
 ---
 
-The [documentation site](https://ultikits.github.io/Zero/) publishes the current branch with Next.js and Fumadocs. For installation and local commands, see the [website README](https://github.com/UltiKits/Zero/blob/main/website/README.md).
+The [documentation site](https://qianmo2233.github.io/Zero/) publishes the current branch with Next.js and Fumadocs. For installation and local commands, see the [website README](https://github.com/qianmo2233/Zero/blob/main/website/README.md).
 
 ## Find the source
 
@@ -11,7 +11,7 @@ The [documentation site](https://ultikits.github.io/Zero/) publishes the current
 | --- | --- |
 | Articles and translations | `website/content/docs/{en,zh-CN}/`. Use the same filename, extension and relative path for each language. |
 | Sidebar, tabs and order | The nearest `meta.json` in both trees. The three roots are `(documentation)`, `api-reference` and `development`. Parentheses keep the group name out of public URLs. |
-| Shared sources | Edit the root document, example README or file in `docs/`. The [source map](https://github.com/UltiKits/Zero/blob/main/website/docs.config.mjs) assigns its destination. |
+| Shared sources | Edit the root document, example README or file in `docs/`. The [source map](https://github.com/qianmo2233/Zero/blob/main/website/docs.config.mjs) assigns its destination. |
 | Quick start | `docs/quickstart.md` and `docs/quickstart.zh-CN.md`. Their two H2 sections become [installation](/docs/getting-started/installation) and [the first plugin](/docs/getting-started/first-plugin). Keep all fenced examples identical. |
 | Decisions and releases | Add `docs/adr/NNNN-title.md` or `docs/releases/X.Y.Z.md`. Update the [decision index](./adrs/index.md) or [release table](./releases/index.md). |
 | Public types | Follow the [index workflow](./contributing.md#public-api-changes). Assign each type to one entry in `apiCatalogs`. The MDX pages include localized tables generated from the index. |
@@ -23,7 +23,7 @@ The [documentation site](https://ultikits.github.io/Zero/) publishes the current
 3. Use relative file links such as `./commands.md` or `../api-reference/index.mdx` from the appropriate folder. For links across groups, use a site route such as `/docs/guides/commands`. The renderer applies the current locale. For a translated heading targeted by a shared link, keep the original anchor with `## 标题 [#original-id]`.
 4. Run `pnpm sync`, `pnpm types:check` and `pnpm build` sequentially in `website/`. Sync replaces only `content/generated/` and `content/generated-assets/`. The build checks the exported HTML links, anchors and static search.
 
-The [quick-start exporter](https://github.com/UltiKits/Zero/blob/main/scripts/quickstart.py) reads the five fenced snippets marked
+The [quick-start exporter](https://github.com/qianmo2233/Zero/blob/main/scripts/quickstart.py) reads the five fenced snippets marked
 with `<!-- hello-zero: … -->`. Keep each marker with its file. The sample CI job builds the
 resulting project and checks the contents of the shaded JAR.
 
@@ -33,7 +33,7 @@ The default build serves at `/`. To check the same URLs as project Pages on a PO
 run the following in `website/`. A temporary directory mounts the export at `/Zero/`.
 
 ```bash
-NEXT_PUBLIC_BASE_PATH=/Zero NEXT_PUBLIC_SITE_URL=https://ultikits.github.io/Zero pnpm build
+NEXT_PUBLIC_BASE_PATH=/Zero NEXT_PUBLIC_SITE_URL=https://qianmo2233.github.io/Zero pnpm build
 preview_dir="$(mktemp -d)"
 ln -s "$PWD/out" "$preview_dir/Zero"
 python3 -m http.server 8000 --bind 127.0.0.1 --directory "$preview_dir"
@@ -45,7 +45,7 @@ variables before using the root-level `pnpm preview` again.
 
 ## Deploy with GitHub Pages
 
-The [Docs workflow](https://github.com/UltiKits/Zero/blob/main/.github/workflows/docs.yml) builds matching changes on pull requests
+The [Docs workflow](https://github.com/qianmo2233/Zero/blob/main/.github/workflows/docs.yml) builds matching changes on pull requests
 and pushes to `main`. A pull request gets a `docs-preview` artifact. Manual dispatch runs the build
 checks. Only a push to `main` uploads the Pages artifact and runs the deploy job.
 

@@ -4,13 +4,13 @@ description: "How to read the reference, what the status labels mean and where t
 ---
 
 The reference is organised by slice. Every page ends with a generated **type catalog** built from
-[`compatibility/api-index.json`](https://github.com/UltiKits/Zero/blob/main/compatibility/api-index.json),
+[`compatibility/api-index.json`](https://github.com/qianmo2233/Zero/blob/main/compatibility/api-index.json),
 so you can open the exact declaration for any indexed type. See the [guides](/docs/guides) for usage examples.
 
 ## How to read it
 
 - **Package** names are shown next to a type when they are not obvious. Package names below are relative to
-  `com.ultikits.zero`. Check the index for fully qualified names.
+  `dev.akinova.zero`. Check the index for fully qualified names.
 - **Thread affinity** follows the core contract: `GLOBAL` means the server main thread (the global
   region thread on Folia), `ASYNC` means an asynchronous thread, `CALLER` means any thread for pure
   values. On Folia, the global thread does not own arbitrary entities or chunks. Check
@@ -24,7 +24,7 @@ so you can open the exact declaration for any indexed type. See the [guides](/do
 
 | Area | Package | Reference |
 | --- | --- | --- |
-| Entry and runtime | `com.ultikits.zero`, `api.entry`, `platform.*` | [Entry and runtime](./entry.mdx) |
+| Entry and runtime | `dev.akinova.zero`, `api.entry`, `platform.*` | [Entry and runtime](./entry.mdx) |
 | Commands | `kernel.command`, `api.command` | [Commands](./commands.mdx) |
 | Configuration | `kernel.config`, `api.config.spi` | [Configuration](./configuration.mdx) |
 | Messages | `kernel.text`, `api.text` | [Messages](./messages.mdx) |

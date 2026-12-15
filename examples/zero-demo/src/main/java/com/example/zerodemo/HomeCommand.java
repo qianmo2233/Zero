@@ -1,15 +1,15 @@
 package com.example.zerodemo;
 
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.api.item.Items;
-import com.ultikits.zero.api.text.Messages;
-import com.ultikits.zero.api.ui.Menu;
-import com.ultikits.zero.kernel.command.annotation.Arg;
-import com.ultikits.zero.kernel.command.annotation.Command;
-import com.ultikits.zero.kernel.command.annotation.Sender;
-import com.ultikits.zero.kernel.command.annotation.Subcommand;
-import com.ultikits.zero.kernel.data.Query;
-import com.ultikits.zero.kernel.text.Text;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.api.item.Items;
+import dev.akinova.zero.api.text.Messages;
+import dev.akinova.zero.api.ui.Menu;
+import dev.akinova.zero.kernel.command.annotation.Arg;
+import dev.akinova.zero.kernel.command.annotation.Command;
+import dev.akinova.zero.kernel.command.annotation.Sender;
+import dev.akinova.zero.kernel.command.annotation.Subcommand;
+import dev.akinova.zero.kernel.data.Query;
+import dev.akinova.zero.kernel.text.Text;
 import java.util.List;
 import java.util.Optional;
 import org.bukkit.Material;
@@ -114,11 +114,11 @@ public final class HomeCommand {
 
     // The command annotation and the text placeholder share the simple name Arg, so the demo keeps
     // the annotation import and builds placeholders through these two helpers.
-    private static com.ultikits.zero.kernel.text.Arg arg(String name, String value) {
-        return com.ultikits.zero.kernel.text.Arg.string(name, value);
+    private static dev.akinova.zero.kernel.text.Arg arg(String name, String value) {
+        return dev.akinova.zero.kernel.text.Arg.string(name, value);
     }
 
-    private static com.ultikits.zero.kernel.text.Arg number(String name, Number value) {
-        return com.ultikits.zero.kernel.text.Arg.number(name, value);
+    private static dev.akinova.zero.kernel.text.Arg number(String name, Number value) {
+        return dev.akinova.zero.kernel.text.Arg.number(name, value);
     }
 }

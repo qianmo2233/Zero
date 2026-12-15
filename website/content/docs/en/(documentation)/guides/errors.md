@@ -136,7 +136,7 @@ does nothing. Work scheduled after close fails with `ZERO-5002`.
 - Log through the injected `Logger`; it is the plugin-scoped logger with the plugin name.
 - Never call `Bukkit.getLogger()`, `System.out` or `printStackTrace()`.
 - Never log passwords, tokens, chat content, full file paths or IP addresses.
-- A log line carries `[UltiKits Zero] <CODE> <message>`. Framework lines already do; your own
+- A log line carries `[Zero] <CODE> <message>`. Framework lines already do; your own
   warnings should include enough context to find the object (player UUID, table name, route) without
   leaking personal data.
 - A new runtime failure needs a catalog code, a trigger test and a fix note. The catalog gate fails
@@ -156,7 +156,7 @@ public void buy(Player player,
         shops.buy(player, item, amount);
     } catch (InsufficientFunds failure) {
         messages.send(player, messages.key("shop.no-funds"),
-                com.ultikits.zero.kernel.text.Arg.number("missing", failure.missing()));
+                dev.akinova.zero.kernel.text.Arg.number("missing", failure.missing()));
     }
     // Let unexpected exceptions propagate: the command layer logs ZERO-1106
     // and sends command.error with the code and a short message.

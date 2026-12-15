@@ -1,10 +1,10 @@
 package com.example.zerodemo;
 
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.api.runtime.Ticks;
-import com.ultikits.zero.api.text.Messages;
-import com.ultikits.zero.kernel.runtime.Component;
-import com.ultikits.zero.kernel.text.Arg;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.api.runtime.Ticks;
+import dev.akinova.zero.api.text.Messages;
+import dev.akinova.zero.kernel.runtime.Component;
+import dev.akinova.zero.kernel.text.Arg;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;

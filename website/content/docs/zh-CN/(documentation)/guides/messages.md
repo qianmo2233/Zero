@@ -3,7 +3,7 @@ title: "消息与语言"
 description: "使用按语言组织的 MiniMessage 目录渲染消息，并安全处理占位符和回退。"
 ---
 
-为每条消息指定点分隔 key，并为各语言提供 MiniMessage 模板。注入 `com.ultikits.zero.api.text.Messages`，即可为玩家渲染模板。本指南中的字面文本类型和具名参数来自 `com.ultikits.zero.kernel.text.Text` 与 `com.ultikits.zero.kernel.text.Arg`。
+为每条消息指定点分隔 key，并为各语言提供 MiniMessage 模板。注入 `dev.akinova.zero.api.text.Messages`，即可为玩家渲染模板。本指南中的字面文本类型和具名参数来自 `dev.akinova.zero.kernel.text.Text` 与 `dev.akinova.zero.kernel.text.Arg`。
 
 ## 1. 消息目录
 

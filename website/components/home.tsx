@@ -44,7 +44,7 @@ export function Home({ locale }: { locale: Locale }) {
               )}
             </div>
             <h1 className="mt-6 text-balance text-4xl font-semibold leading-tight tracking-tight md:text-5xl">
-              {zh ? '用 UltiKits Zero 开发 Paper 和 Folia 插件' : 'UltiKits Zero for Paper and Folia plugins'}
+              {zh ? '用 Zero 开发 Paper 和 Folia 插件' : 'Zero for Paper and Folia plugins'}
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-8 text-fd-muted-foreground">{siteDescription[locale]}</p>
             <div className="mt-7 flex flex-wrap gap-3 text-sm font-medium">

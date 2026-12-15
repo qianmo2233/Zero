@@ -1,14 +1,14 @@
-# UltiKits Zero
+# Zero
 
-[![CI](https://github.com/UltiKits/Zero/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/UltiKits/Zero/actions/workflows/ci.yml)
+[![CI](https://github.com/qianmo2233/Zero/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/qianmo2233/Zero/actions/workflows/ci.yml)
 [![Java 25](https://img.shields.io/badge/Java-25-orange)](COMPATIBILITY.md)
 [![Paper 26.3](https://img.shields.io/badge/Paper-26.3-blue)](COMPATIBILITY.md)
 [![Folia](https://img.shields.io/badge/Folia-supported-blueviolet)](COMPATIBILITY.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-[简体中文](README.zh-CN.md) · [Documentation](https://ultikits.github.io/Zero/) · [Quick start](docs/quickstart.md) · [API reference](website/content/docs/en/api-reference/index.mdx) · [Changelog](CHANGELOG.md)
+[简体中文](README.zh-CN.md) · [Documentation](https://qianmo2233.github.io/Zero/) · [Quick start](docs/quickstart.md) · [API reference](website/content/docs/en/api-reference/index.mdx) · [Changelog](CHANGELOG.md)
 
-UltiKits Zero is a Java library for **Paper and Folia plugin authors**. Start with a single
+Zero is a Java library for **Paper and Folia plugin authors**. Start with a single
 typed command in a `JavaPlugin`. Add configuration, localized messages, menus or persistent data as
 you need them. Each plugin owns its own instance. Zero requires no companion plugin, global registry
 or additional third-party runtime libraries beyond what the server provides.
@@ -44,11 +44,11 @@ greeting, edit `plugins/HelloZero/messages/en.yml` and restart. Extract the ZIP 
 
 ## Add Zero to an existing plugin
 
-Pick one distribution from the Maven group `com.ultikits` and one way to load it.
+Pick one distribution from the Maven group `dev.akinova` and one way to load it.
 
 | Server target | Artifact | Main class |
 | --- | --- | --- |
-| Paper and Folia, backend selected at startup | `UltiKits-Zero-Paper` | `extends ZeroPlugin` |
+| Paper and Folia, backend selected at startup | `zero-paper` | `extends ZeroPlugin` |
 
 - [Shade and relocate](docs/quickstart.md#package-zero-with-maven-shade) for a self-contained
   plugin. A local `./mvnw install` makes the checkout available to your plugin build.
@@ -64,8 +64,8 @@ Keep its [HelloCommand and resources](docs/quickstart.md#2-create-the-plugin).
 ```java
 package com.example.hellozero;
 
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.platform.paper.PaperPlatform;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.platform.paper.PaperPlatform;
 import java.io.File;
 import org.bukkit.plugin.java.JavaPlugin;
 

@@ -1,13 +1,13 @@
 # ADR-0004: One published artifact from four reactor modules
 
 > English summary: the reactor has four modules to enforce layers at compile time, but consumers see
-> exactly one coordinate — `com.ultikits:UltiKits-Zero` — a shaded JAR with a flattened POM that has no
+> exactly one coordinate — `dev.akinova:zero` — a shaded JAR with a flattened POM that has no
 > parent, no dependencies and no repositories.
 
 - 状态：accepted
 - 日期：2026-12-08
 - 决策者：maintainer
-- 关联：`docs/ultikits-zero-design.md` §3.4、§6.6；`ARCH-Z11`、`ARCH-Z13`
+- 关联：`docs/zero-design.md` §3.4、§6.6；`ARCH-Z11`、`ARCH-Z13`
 
 ## 背景
 
@@ -20,9 +20,9 @@
 
 ## 决策
 
-1. reactor 固定四个模块：`ultikits-zero-kernel`、`ultikits-zero-game`、`ultikits-zero-platform`、
-   `ultikits-zero-distribution`。
-2. **只有 distribution 发布**，坐标为 `com.ultikits:UltiKits-Zero`；其余模块在父 POM 设
+1. reactor 固定四个模块：`zero-kernel`、`zero-game`、`zero-platform`、
+   `zero-distribution`。
+2. **只有 distribution 发布**，坐标为 `dev.akinova:zero`；其余模块在父 POM 设
    `maven.deploy.skip=true`，不发布、不签名、不进入 Central。
 3. distribution **shade** 前三个模块到一个 JAR；`paper-api`、Adventure、JetBrains annotations 均为
    `provided`，不得进入产物；过滤签名文件、`META-INF/maven/**` 与 `module-info.class`。
@@ -31,7 +31,7 @@
 5. JAR ≤ 1 MiB，且不含任何第三方类；`PublishArtifactIT` 在 `verify` 阶段断言 POM 与 JAR。
 6. 发布物附 `-sources`；聚合 javadoc 在 0.1.0 发布门禁前完成，若聚合成本过高，允许按设计文档
    §3.4 的 fallback 只发布 sources，但不得省略 `-sources`。
-7. 不发布别名坐标（`ultikits-zero`、`zero`、`UltiKitsZero`），避免 Paper 自动下载时出现版本分裂。
+7. 不发布别名坐标，避免 Paper 自动下载时出现版本分裂。
 
 ## 后果
 

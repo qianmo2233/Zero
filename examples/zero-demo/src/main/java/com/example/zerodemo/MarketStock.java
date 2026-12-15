@@ -1,11 +1,11 @@
 package com.example.zerodemo;
 
-import com.ultikits.zero.api.runtime.signal.ReadOnlySignal;
-import com.ultikits.zero.api.runtime.signal.Signal;
-import com.ultikits.zero.api.runtime.signal.SignalScope;
-import com.ultikits.zero.kernel.runtime.Autowired;
-import com.ultikits.zero.kernel.runtime.Component;
-import com.ultikits.zero.kernel.runtime.Scheduled;
+import dev.akinova.zero.api.runtime.signal.ReadOnlySignal;
+import dev.akinova.zero.api.runtime.signal.Signal;
+import dev.akinova.zero.api.runtime.signal.SignalScope;
+import dev.akinova.zero.kernel.runtime.Autowired;
+import dev.akinova.zero.kernel.runtime.Component;
+import dev.akinova.zero.kernel.runtime.Scheduled;
 
 /**
  * A small signal graph: one writable stock value, one derived label, and a scheduled restock that

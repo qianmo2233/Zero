@@ -13,15 +13,15 @@ The following commands put the sample and Zero classes in one JAR for a local te
 ./mvnw -B -ntp install
 ./mvnw -B -ntp -f examples/zero-plain/pom.xml clean package
 out=examples/zero-plain/target
-jar --extract --file distribution/paper/target/UltiKits-Zero-Paper-0.9.0.jar \
-    --dir "$out/zero" com/ultikits/zero
+jar --extract --file distribution/paper/target/zero-paper-0.9.0.jar \
+    --dir "$out/zero" dev/akinova/zero
 jar --create --file "$out/zero-plain-local.jar" \
-    -C "$out/classes" . -C "$out/zero" com/ultikits/zero -C . LICENSE
+    -C "$out/classes" . -C "$out/zero" dev/akinova/zero -C . LICENSE
 jar tf "$out/zero-plain-local.jar"
 ```
 
 Verify that the JAR contains `plugin.yml`, `messages/en.yml`, `com/example/zeroplain/PlainPlugin.class`
-and `com/ultikits/zero/Zero.class`. This test bundle keeps Zero's original package. For distribution,
+and `dev/akinova/zero/Zero.class`. This test bundle keeps Zero's original package. For distribution,
 use [Maven Shade with relocation](../../docs/quickstart.md#package-zero-with-maven-shade).
 
 1. Stop the test server. Install only `examples/zero-plain/target/zero-plain-local.jar` in `plugins/`.

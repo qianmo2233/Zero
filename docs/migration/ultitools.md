@@ -1,4 +1,4 @@
-# Migrating an UltiTools module to UltiKits Zero
+# Migrating an UltiTools module to Zero
 
 Port an UltiTools module one feature at a time. This guide targets the Zero API in this checkout
 and supersedes appendix B of the original design. If your plugin already uses Zero, follow
@@ -23,7 +23,7 @@ the [upgrade ledger](../deprecation.md).
 | --- | --- |
 | `UltiToolsPlugin` / `@UltiToolsModule` | Extend `ZeroPlugin` for automatic scanning and shutdown, or on a plain `JavaPlugin` call `Zero.builder(this, PaperPlatform.create(this))` (or implement `PlatformFactory` and keep `Zero.builder(this)`). |
 | `UltiToolsAPI.connect(this)` | no connection; one `Zero` instance per plugin |
-| `@Service` / `@Component` / `@Autowired` | same names, `com.ultikits.zero.kernel.runtime` |
+| `@Service` / `@Component` / `@Autowired` | same names, `dev.akinova.zero.kernel.runtime` |
 | `@CmdExecutor` / `@CmdMapping` / `@CmdParam` | `@Command` / `@Subcommand` / `@Arg` |
 | `@CmdSender` | optional `@Sender`; a `CommandSender` subtype parameter is inferred as the sender |
 | `@CmdTarget(PLAYER/CONSOLE/BOTH)` | `Player` / `ConsoleCommandSender` / `CommandSender` parameter |
@@ -55,7 +55,7 @@ the [upgrade ledger](../deprecation.md).
 | session inspection | `zero.ui().isOpen(player)` / `current(player)` |
 | `plugin.getConfig(Class)` | `zero.config(Class)` |
 | `TransactionManager` / `@Transactional` | `zero.dataStore().transaction(tx -> ...)`; AOP proxies are not in the core |
-| `Messages` / `MessageKey` / `Text` / `Arg` | same names under `com.ultikits.zero.*`; `Text.of(key, args...)` carries deferred arguments |
+| `Messages` / `MessageKey` / `Text` / `Arg` | same names under `dev.akinova.zero.*`; `Text.of(key, args...)` carries deferred arguments |
 | `Messages.forEachRecipient` / `sendActionBar` | same methods |
 | `Messages#isDefined(MessageKey, Locale)` | `messages.has(key)` / `has(path)` (any loaded locale) |
 | `NotificationService#sendTitleNotification` / `sendSubTitleNotification` | `messages.sendTitle(audience, title, subtitle, fadeIn, stay, fadeOut, args...)` with two `Text` values and three `Duration`s |
@@ -68,7 +68,7 @@ the [upgrade ledger](../deprecation.md).
 | `Players.of(uuid)` / `Entities.of(uuid)` | `selection.player(uuid)` / `selection.entity(uuid)`; check `isPresent()` before acting on the live handle |
 | `Entities.near(location, radius)` / `Entities.type(type)` / `Entities.inWorld(world)` | `selection.entitiesNear(location, radius)` / `selection.entitiesOfType(type)` / `selection.entitiesInWorld(world)` |
 | `Chunks.inRadius(location, radius)` | `selection.loadedChunksNear(location, radius)`; only loaded chunks are selected |
-| `Selection`/`LiveSelection`/`SnapshotSelection`/`SingleSelection`/`Handle`/`ReadOnlyProperty`/`NumericProperty` | same names under `com.ultikits.zero.api.runtime.selection` |
+| `Selection`/`LiveSelection`/`SnapshotSelection`/`SingleSelection`/`Handle`/`ReadOnlyProperty`/`NumericProperty` | same names under `dev.akinova.zero.api.runtime.selection` |
 | `@EventListener` | `@Component` plus `Listener` |
 | `TempListener.common(Event.class)` / `TempListener.DefaultTempListenerBuilder` | `zero.listener(Event.class)` / `ZeroListener.Builder`; the handler returning `true` still removes the listener |
 | `SimpleTempListener` | no static registry; the owning `Zero` instance tracks the listener and removes it at close |
@@ -140,9 +140,9 @@ The first call to `zero.data(Greeting.class)` opens the entity table.
 ```java
 package com.example.hellozero;
 
-import com.ultikits.zero.kernel.command.annotation.Arg;
-import com.ultikits.zero.kernel.command.annotation.Command;
-import com.ultikits.zero.kernel.command.annotation.Subcommand;
+import dev.akinova.zero.kernel.command.annotation.Arg;
+import dev.akinova.zero.kernel.command.annotation.Command;
+import dev.akinova.zero.kernel.command.annotation.Subcommand;
 import org.bukkit.command.CommandSender;
 
 @Command(name = "hello", description = "Greet someone")
@@ -165,9 +165,9 @@ public final class HelloCommand {
 ```java
 package com.example.hellozero;
 
-import com.ultikits.zero.kernel.config.ConfigFile;
-import com.ultikits.zero.kernel.config.ConfigModel;
-import com.ultikits.zero.kernel.config.Entry;
+import dev.akinova.zero.kernel.config.ConfigFile;
+import dev.akinova.zero.kernel.config.ConfigModel;
+import dev.akinova.zero.kernel.config.Entry;
 
 @ConfigFile("greetings.yml")
 public final class GreetingConfig extends ConfigModel {
@@ -185,10 +185,10 @@ public final class GreetingConfig extends ConfigModel {
 ```java
 package com.example.hellozero;
 
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.api.text.Messages;
-import com.ultikits.zero.kernel.runtime.Service;
-import com.ultikits.zero.kernel.text.Arg;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.api.text.Messages;
+import dev.akinova.zero.kernel.runtime.Service;
+import dev.akinova.zero.kernel.text.Arg;
 import org.bukkit.command.CommandSender;
 
 @Service
@@ -217,9 +217,9 @@ public final class GreetingService {
 ```java
 package com.example.hellozero;
 
-import com.ultikits.zero.kernel.data.Column;
-import com.ultikits.zero.kernel.data.Entity;
-import com.ultikits.zero.kernel.data.Table;
+import dev.akinova.zero.kernel.data.Column;
+import dev.akinova.zero.kernel.data.Entity;
+import dev.akinova.zero.kernel.data.Table;
 
 @Table("greetings")
 public final class Greeting extends Entity<String> {

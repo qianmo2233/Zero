@@ -38,7 +38,7 @@ the viewer's locale. The default second overload delegates to the first.
 ## Platform ports
 
 A [custom platform](./custom-platform.md) supplies the adapter for each port. These packages are
-relative to `com.ultikits.zero`.
+relative to `dev.akinova.zero`.
 
 | Public contract | Package | Responsibilities |
 | --- | --- | --- |

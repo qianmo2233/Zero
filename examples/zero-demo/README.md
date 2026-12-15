@@ -18,14 +18,14 @@ use the [Maven Shade configuration](../../docs/quickstart.md#package-zero-with-m
 ./mvnw -B -ntp install
 ./mvnw -B -ntp -f examples/zero-demo/pom.xml clean package
 out=examples/zero-demo/target
-jar --extract --file distribution/paper/target/UltiKits-Zero-Paper-0.9.0.jar \
-    --dir "$out/zero" com/ultikits/zero
+jar --extract --file distribution/paper/target/zero-paper-0.9.0.jar \
+    --dir "$out/zero" dev/akinova/zero
 jar --create --file "$out/zero-demo-local.jar" \
-    -C "$out/classes" . -C "$out/zero" com/ultikits/zero -C . LICENSE
+    -C "$out/classes" . -C "$out/zero" dev/akinova/zero -C . LICENSE
 jar tf "$out/zero-demo-local.jar"
 ```
 
-Check for `plugin.yml`, `com/example/zerodemo/ZeroDemoPlugin.class` and `com/ultikits/zero/Zero.class`.
+Check for `plugin.yml`, `com/example/zerodemo/ZeroDemoPlugin.class` and `dev/akinova/zero/Zero.class`.
 Place **only** `zero-demo-local.jar` in the stopped server's `plugins/` directory. The standalone
 Zero library cannot serve as a server plugin.
 

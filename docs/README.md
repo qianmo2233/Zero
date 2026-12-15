@@ -1,6 +1,6 @@
 # Documentation map
 
-[English](../README.md) · [简体中文](../README.zh-CN.md) · [中文导读](../website/content/docs/zh-CN/%28documentation%29/getting-started/index.mdx) · [Documentation site](https://ultikits.github.io/Zero/)
+[English](../README.md) · [简体中文](../README.zh-CN.md) · [中文导读](../website/content/docs/zh-CN/%28documentation%29/getting-started/index.mdx) · [Documentation site](https://qianmo2233.github.io/Zero/)
 
 Use this map to read the documentation for the version you checked out. The published site
 follows `main`. A release note describes a version's changes, and the Maven repository
@@ -45,7 +45,7 @@ Use the [development index](../website/content/docs/en/development/index.md) for
 | A release | [Release checklist](../website/content/docs/en/development/releases/index.md), [notes](releases/) and [changelog](../CHANGELOG.md) | Release owner |
 | Documentation or site routing | [Site workflow](../website/content/docs/en/development/docs-site.md), [shared source map](../website/docs.config.mjs) and [local setup](../website/README.md) | Documentation owner |
 
-The [original design](ultikits-zero-design.md) records the Chinese proposal written against
+The [original design](zero-design.md) records the Chinese proposal written against
 UltiTools on 2026-12-08. Preserve that history. Accepted decisions and the current tree describe
 the implementation. In particular, use [ADR-0007](adr/0007-data-slice-and-async-json.md) and
 the [migration guide](migration/ultitools.md) in place of the original data example and appendix B.

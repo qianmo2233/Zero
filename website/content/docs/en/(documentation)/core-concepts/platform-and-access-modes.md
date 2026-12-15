@@ -8,11 +8,11 @@ independent of that choice.
 
 ## Choose an entry
 
-| Target | Maven artifact under `com.ultikits` | Main class |
+| Target | Maven artifact under `dev.akinova` | Main class |
 | --- | --- | --- |
-| Paper and Folia, one plugin JAR | `UltiKits-Zero-Paper` | `com.ultikits.zero.platform.paper.ZeroPlugin` |
+| Paper and Folia, one plugin JAR | `zero-paper` | `dev.akinova.zero.platform.paper.ZeroPlugin` |
 
-`UltiKits-Zero-Paper` probes `io.papermc.paper.threadedregions.RegionizedServer` to select its
+`zero-paper` probes `io.papermc.paper.threadedregions.RegionizedServer` to select its
 runtime backend. For a Folia target also review [region ownership](../advanced/folia-and-regions.md)
 before declaring support in the plugin descriptor.
 
@@ -43,7 +43,7 @@ Check the [quickstart](../getting-started/installation.md) for complete build an
 
 ```yaml
 libraries:
-  - com.ultikits:UltiKits-Zero-Paper:0.9.0
+  - dev.akinova:zero-paper:0.9.0
 ```
 
 A runtime resolver needs access to the exact published artifact on a cold cache. A local Maven
@@ -57,7 +57,7 @@ and other server types on the server classpath.
 
 ```xml
 <relocation>
-  <pattern>com.ultikits.zero</pattern>
+  <pattern>dev.akinova.zero</pattern>
   <shadedPattern>com.example.myplugin.libs.zero</shadedPattern>
 </relocation>
 ```

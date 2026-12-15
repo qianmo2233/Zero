@@ -69,7 +69,7 @@ builder.converter(Money.class, new ConfigConverter<Money>() {
 
 ## `ConfigModel`
 
-`com.ultikits.zero.kernel.config.ConfigModel` 是配置模型基类。内部状态由绑定器管理，模型只需重写用到的钩子。
+`dev.akinova.zero.kernel.config.ConfigModel` 是配置模型基类。内部状态由绑定器管理，模型只需重写用到的钩子。
 
 | 成员 | 说明 |
 | --- | --- |
@@ -82,7 +82,7 @@ builder.converter(Money.class, new ConfigConverter<Money>() {
 
 ## `ConfigBinder`
 
-`com.ultikits.zero.api.config.spi.ConfigBinder` 是负责配置绑定的平台端口。插件代码通常不直接使用它。自定义 `Platform` 会从 `config(...)` 返回该接口的实现。
+`dev.akinova.zero.api.config.spi.ConfigBinder` 是负责配置绑定的平台端口。插件代码通常不直接使用它。自定义 `Platform` 会从 `config(...)` 返回该接口的实现。
 
 | 方法 | 说明 |
 | --- | --- |

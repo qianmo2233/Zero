@@ -8,7 +8,7 @@ description: 分别检查 Maven 依赖、服务端加载、Zero 发现命令和�
 ## 构建无法解析 Zero
 
 1. 在 Zero 仓库中运行 `./mvnw --version`。Java 版本应为 25。如果它与 `java -version` 不同，请检查 `JAVA_HOME` 和 IDE 的 Maven 运行器。
-2. 对照插件 POM 中的版本与[仓库根 POM](https://github.com/UltiKits/Zero/blob/main/pom.xml)。检出版本的发行说明无法证明依赖仓库已经发布了该构件。
+2. 对照插件 POM 中的版本与[仓库根 POM](https://github.com/qianmo2233/Zero/blob/main/pom.xml)。检出版本的发行说明无法证明依赖仓库已经发布了该构件。
 3. 本地构建时，在 Zero 仓库中运行 `./mvnw -B -ntp install`。使用相同的本地仓库和 Maven 设置重新构建插件。`package` 阶段只会将 JAR 留在模块输出目录中。
 4. 如果 Maven 无法解析 `paper-api`，请检查 PaperMC 仓库和[示例 POM](./installation.md#package-zero-with-maven-shade)中使用的具体 API 版本。
 
@@ -32,7 +32,7 @@ jar tf target/hello-zero-1.0.0.jar
 
 ## Zero 已启动，但找不到命令
 
-在日志中找到 `[UltiKits Zero] Scanned`。教程应报告一条命令和一条路由。类数量只统计扫描结果。即使日志显示 `Scanned 0 classes`，显式声明也可以注册命令。
+在日志中找到 `[Zero] Scanned`。教程应报告一条命令和一条路由。类数量只统计扫描结果。即使日志显示 `Scanned 0 classes`，显式声明也可以注册命令。
 
 - **没有摘要。** 查看首个异常及其原因中的所有诊断信息。确认插件继承了 `ZeroPlugin`，或向构建器显式传入 `Platform`。自定义平台可使用双参数构建器。
 - **命令数量为零。** 检查插件 JAR 中是否有 `HelloCommand.class`。使用 `ZeroPlugin` 时，顶层 `@Command` 类应位于主类包内。使用 `JavaPlugin` 时，在 `enable()` 前调用 `.command(HelloCommand.class)` 或执行扫描。如果打包器会删除仅在运行时发现的类，请关闭最小化处理。
@@ -46,4 +46,4 @@ jar tf target/hello-zero-1.0.0.jar
 
 ## 提交问题时应包含的信息
 
-记录准确的 Java 和服务端构建版本、Zero 版本或提交号、发行包、加载方式、第一个相关异常、诊断代码和最小复现。移除机密、玩家数据和私有路径。提交问题前，请搜索[错误码目录](../../development/error-codes.md)和[已有问题](https://github.com/UltiKits/Zero/issues)。
+记录准确的 Java 和服务端构建版本、Zero 版本或提交号、发行包、加载方式、第一个相关异常、诊断代码和最小复现。移除机密、玩家数据和私有路径。提交问题前，请搜索[错误码目录](../../development/error-codes.md)和[已有问题](https://github.com/qianmo2233/Zero/issues)。

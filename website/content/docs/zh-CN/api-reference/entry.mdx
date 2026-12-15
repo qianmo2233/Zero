@@ -7,7 +7,7 @@ description: "使用 ZeroPlugin 管理生命周期和包扫描，或使用 Zero.
 
 ## `Zero`
 
-`com.ultikits.zero.Zero` 是 final 类，每个插件对应一个实例。
+`dev.akinova.zero.Zero` 是 final 类，每个插件对应一个实例。
 
 | 成员 | 返回值 | 说明 |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ description: "使用 ZeroPlugin 管理生命周期和包扫描，或使用 Zero.
 
 ## `ZeroBuilder`
 
-`com.ultikits.zero.ZeroBuilder` 只能使用一次。`ZeroPlugin` 会自动创建并启用构建器。手动管理生命周期时，可调用 `Zero.builder(plugin, platform)`，或在插件实现 `PlatformFactory` 后调用 `Zero.builder(plugin)`。
+`dev.akinova.zero.ZeroBuilder` 只能使用一次。`ZeroPlugin` 会自动创建并启用构建器。手动管理生命周期时，可调用 `Zero.builder(plugin, platform)`，或在插件实现 `PlatformFactory` 后调用 `Zero.builder(plugin)`。
 
 | 方法 | 用途 |
 | --- | --- |
@@ -55,7 +55,7 @@ description: "使用 ZeroPlugin 管理生命周期和包扫描，或使用 Zero.
 
 ## `ZeroPlugin`
 
-`com.ultikits.zero.platform.paper.ZeroPlugin` 是 `JavaPlugin` 的抽象子类。
+`dev.akinova.zero.platform.paper.ZeroPlugin` 是 `JavaPlugin` 的抽象子类。
 
 | 成员 | 说明 |
 | --- | --- |
@@ -70,7 +70,7 @@ description: "使用 ZeroPlugin 管理生命周期和包扫描，或使用 Zero.
 
 ## `Platform` 与 `PlatformFactory`
 
-`com.ultikits.zero.api.entry.Platform` 是组装服务所用的 SPI。运行时构造期间调用 `runtime()` 和 `scheduler()`。其他工厂在首次需要对应端口时调用，可能是在激活期间注入依赖时，也可能是在首次调用访问器时。数据存储关闭后会调用一次 `close()`。
+`dev.akinova.zero.api.entry.Platform` 是组装服务所用的 SPI。运行时构造期间调用 `runtime()` 和 `scheduler()`。其他工厂在首次需要对应端口时调用，可能是在激活期间注入依赖时，也可能是在首次调用访问器时。数据存储关闭后会调用一次 `close()`。
 
 | 方法 | 返回值 |
 | --- | --- |

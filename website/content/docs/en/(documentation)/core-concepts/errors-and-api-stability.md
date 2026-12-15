@@ -60,7 +60,7 @@ parsers fail with `IllegalArgumentException` and calling `zero()` before activat
 
 ## Upgrading an experimental API
 
-The [API index](https://github.com/UltiKits/Zero/blob/main/compatibility/api-index.json) records the status of each public type.
+The [API index](https://github.com/qianmo2233/Zero/blob/main/compatibility/api-index.json) records the status of each public type.
 The [API reference](../../api-reference/index.mdx) groups those types by area and links to their source.
 In 0.x the surface is experimental and minor releases may change signatures. A public type removal
 requires a deprecation record and a changelog entry.

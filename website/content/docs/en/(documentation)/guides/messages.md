@@ -4,9 +4,9 @@ description: "Write catalogs, render per recipient, escape user input and follow
 ---
 
 Give each message a dotted key and supply a MiniMessage template per locale. Inject
-`com.ultikits.zero.api.text.Messages` to render the template for a player. The literal values
-and named arguments in this guide use `com.ultikits.zero.kernel.text.Text` and
-`com.ultikits.zero.kernel.text.Arg`.
+`dev.akinova.zero.api.text.Messages` to render the template for a player. The literal values
+and named arguments in this guide use `dev.akinova.zero.kernel.text.Text` and
+`dev.akinova.zero.kernel.text.Arg`.
 
 ## 1. The catalog
 

@@ -137,7 +137,7 @@ export const sharedPages = [
     path: "development/design-record.md",
     title: "Design record",
     description: "The original Chinese design document, kept as the intent record and superseded by the ADRs.",
-    source: "docs/ultikits-zero-design.md",
+    source: "docs/zero-design.md",
     note: "Historical proposal in Chinese. For current package names and supported behavior, follow the repository tree, accepted decisions and compatibility policy."
   },
   {

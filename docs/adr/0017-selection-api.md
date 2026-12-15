@@ -8,11 +8,11 @@
 - 状态：accepted
 - 日期：2026-12-10
 - 决策者：API owner / maintainer
-- 关联：`docs/ultikits-zero-design.md` §3.5、§3.7、§6.4、§6.5；ADR-0003；`ARCH-Z05`、`ARCH-Z09`、`ARCH-Z15`
+- 关联：`docs/zero-design.md` §3.5、§3.7、§6.4、§6.5；ADR-0003；`ARCH-Z05`、`ARCH-Z09`、`ARCH-Z15`
 
 ## 背景
 
-UltiTools 7.3 在 `com.ultikits.ultitools.selection` 下提供了一套选择 API：`Selection` 家族的
+UltiTools 7.3 在 `dev.akinova.ultitools.selection` 下提供了一套选择 API：`Selection` 家族的
 live/snapshot/single 三种形态、`Players`/`Entities`/`Chunks` 三个静态工厂，以及按 UUID 解析的
 `PlayerHandle`/`EntityHandle` 与属性视图。它对「取附近玩家、按权限广播、遍历区块、对单个对象反复读写」
 这类日常任务消除了手写循环、排序和线程判断，Zero 目前没有等价物。
@@ -31,9 +31,9 @@ live/snapshot/single 三种形态、`Players`/`Entities`/`Chunks` 三个静态�
 ## 决策
 
 1. **切片归属**：选择 API 属于 `runtime` 切片，不新增第 9 个切片。公共契约放在
-   `com.ultikits.zero.api.runtime.selection`，纯 Java 选择代数（阶段求值、snapshot、single、empty）
+   `dev.akinova.zero.api.runtime.selection`，纯 Java 选择代数（阶段求值、snapshot、single、empty）
    放在 `api.runtime.selection.internal`，Bukkit 访问放在
-   `com.ultikits.zero.bukkit.runtime.selection.internal`。`Slices.ofPackage` 按 `runtime` 归类，
+   `dev.akinova.zero.bukkit.runtime.selection.internal`。`Slices.ofPackage` 按 `runtime` 归类，
    `ARCH-Z03` 的同切片 internal 规则继续成立。
 2. **实例入口**：新增 `Zero#selection()` 与 `Platform#selection()`。平台直接实现公共服务契约
    `SelectionService`（与 `Platform#scheduler()` 同构），**不新增 SPI 端口**，端口清单仍为 8 个；

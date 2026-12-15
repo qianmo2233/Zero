@@ -25,7 +25,7 @@ shop:
 
 ## `Messages`
 
-`com.ultikits.zero.api.text.Messages` 是消息服务门面。
+`dev.akinova.zero.api.text.Messages` 是消息服务门面。
 
 | 方法 | 返回值 | 说明 |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ shop:
 
 ## `Text`
 
-`com.ultikits.zero.kernel.text.Text` 是携带参数的不可变文本值。
+`dev.akinova.zero.kernel.text.Text` 是携带参数的不可变文本值。
 
 | 工厂方法 | 解析方式 | 键解析时机 |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ shop:
 
 ## `Arg`
 
-`com.ultikits.zero.kernel.text.Arg` 表示具名占位符。
+`dev.akinova.zero.kernel.text.Arg` 表示具名占位符。
 
 | 工厂方法 | 说明 |
 | --- | --- |
@@ -105,7 +105,7 @@ builder.localeResolver(audience ->
 
 ## `TextBackend`
 
-`com.ultikits.zero.kernel.text.spi.TextBackend` 是负责加载消息目录和渲染 MiniMessage 的平台端口。插件代码使用 `Messages`，自定义 `Platform` 可以替换后端。
+`dev.akinova.zero.kernel.text.spi.TextBackend` 是负责加载消息目录和渲染 MiniMessage 的平台端口。插件代码使用 `Messages`，自定义 `Platform` 可以替换后端。
 
 | 方法 | 说明 |
 | --- | --- |

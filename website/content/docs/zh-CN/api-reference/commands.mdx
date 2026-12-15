@@ -97,7 +97,7 @@ public final class ShopCommand {
 
 ## `CommandContext`
 
-`com.ultikits.zero.api.command.CommandContext` 是命令执行上下文。路由方法只要声明该参数，框架就会传入上下文。
+`dev.akinova.zero.api.command.CommandContext` 是命令执行上下文。路由方法只要声明该参数，框架就会传入上下文。
 
 | 方法 | 返回值 | 说明 |
 | --- | --- | --- |
@@ -134,7 +134,7 @@ builder.suggestion("homes", (sender, prefix) ->
 
 ## `CommandInstaller`
 
-`com.ultikits.zero.api.command.spi.CommandInstaller` 是平台端口。插件代码不直接调用它。自定义 `Platform` 可通过该接口改变命令注册方式。
+`dev.akinova.zero.api.command.spi.CommandInstaller` 是平台端口。插件代码不直接调用它。自定义 `Platform` 可通过该接口改变命令注册方式。
 
 | 方法 | 返回值 | 说明 |
 | --- | --- | --- |

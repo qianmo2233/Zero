@@ -32,11 +32,11 @@ def main():
     ns = "{http://maven.apache.org/POM/4.0.0}"
     version = ET.parse(ROOT / "pom.xml").findtext(ns + "version")
     pom = ET.fromstring(files["pom.xml"])
-    dependency = pom.find(f"{ns}dependencies/{ns}dependency[{ns}artifactId='UltiKits-Zero-Paper']")
+    dependency = pom.find(f"{ns}dependencies/{ns}dependency[{ns}artifactId='zero-paper']")
     if dependency is None or dependency.findtext(ns + "version") != version:
-        raise SystemExit(f"Update the quick start to use UltiKits-Zero-Paper {version}")
+        raise SystemExit(f"Update the quick start to use zero-paper {version}")
 
-    files["src/main/resources/META-INF/LICENSE-UltiKits-Zero"] = (
+    files["src/main/resources/META-INF/LICENSE-zero"] = (
         ROOT / "LICENSE"
     ).read_text(encoding="utf-8")
     output = ROOT / "target/hello-zero.zip"

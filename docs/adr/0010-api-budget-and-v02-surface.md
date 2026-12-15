@@ -7,7 +7,7 @@
 - 状态：accepted
 - 日期：2026-12-08
 - 决策者：API owner / maintainer
-- 关联：ADR-0005；`docs/ultikits-zero-design.md` §0.3、§5.7、§5.9、§8.2、§9 `Q-10`；`ARCH-Z07`
+- 关联：ADR-0005；`docs/zero-design.md` §0.3、§5.7、§5.9、§8.2、§9 `Q-10`；`ARCH-Z07`
 
 ## 背景
 
@@ -30,8 +30,8 @@ v1.1 适配。
 
 1. `ApiIndex.MAX_TYPES` 从 **60 提高到 100**；`compatibility/api-index.json` 的 `maxTypes` 与
    `typeCount` 由生成器维护，仓库不手写类型数量。
-2. `0.2.0` 新增两个顶层类型：`com.ultikits.zero.game.ui.ClickKind` 与
-   `com.ultikits.zero.game.text.LocaleResolver`；其余缺口以既有类型上的方法或嵌套类型表达
+2. `0.2.0` 新增两个顶层类型：`dev.akinova.zero.game.ui.ClickKind` 与
+   `dev.akinova.zero.game.text.LocaleResolver`；其余缺口以既有类型上的方法或嵌套类型表达
    （`Form` 的字段、`Query.Op`），不扩大顶层面。
 3. 不为本次补齐新增平台类型（ADR-0003 的 allowlist 不变）、不新增运行时依赖、不新增模块、
    不新增根包类型、不新增 `ZERO-*` 错误码。

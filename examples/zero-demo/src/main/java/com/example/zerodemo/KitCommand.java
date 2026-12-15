@@ -1,12 +1,12 @@
 package com.example.zerodemo;
 
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.api.item.Items;
-import com.ultikits.zero.api.text.Messages;
-import com.ultikits.zero.kernel.command.annotation.Command;
-import com.ultikits.zero.kernel.command.annotation.Sender;
-import com.ultikits.zero.kernel.command.annotation.Subcommand;
-import com.ultikits.zero.kernel.data.Query;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.api.item.Items;
+import dev.akinova.zero.api.text.Messages;
+import dev.akinova.zero.kernel.command.annotation.Command;
+import dev.akinova.zero.kernel.command.annotation.Sender;
+import dev.akinova.zero.kernel.command.annotation.Subcommand;
+import dev.akinova.zero.kernel.data.Query;
 import java.util.Optional;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;

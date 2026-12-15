@@ -1,10 +1,10 @@
 package com.example.zeroplain;
 
-import com.ultikits.zero.api.text.Messages;
-import com.ultikits.zero.kernel.command.annotation.Arg;
-import com.ultikits.zero.kernel.command.annotation.Command;
-import com.ultikits.zero.kernel.command.annotation.Sender;
-import com.ultikits.zero.kernel.command.annotation.Subcommand;
+import dev.akinova.zero.api.text.Messages;
+import dev.akinova.zero.kernel.command.annotation.Arg;
+import dev.akinova.zero.kernel.command.annotation.Command;
+import dev.akinova.zero.kernel.command.annotation.Sender;
+import dev.akinova.zero.kernel.command.annotation.Subcommand;
 import org.bukkit.command.CommandSender;
 
 /**
@@ -27,12 +27,12 @@ public final class GreetCommand {
         messages.send(
                 sender,
                 messages.key("plain.greet"),
-                com.ultikits.zero.kernel.text.Arg.string("name", name));
+                dev.akinova.zero.kernel.text.Arg.string("name", name));
         if (config.announce()) {
             messages.send(
                     sender,
                     messages.key("plain.announce"),
-                    com.ultikits.zero.kernel.text.Arg.string("name", name));
+                    dev.akinova.zero.kernel.text.Arg.string("name", name));
         }
     }
 }

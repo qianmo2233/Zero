@@ -302,7 +302,7 @@ zero.ui().open(player, menu);
 ```
 
 Define `shop.title` in your catalog, for example as `"<gold>Shop for <name>"`. Here `Arg` is
-`com.ultikits.zero.kernel.text.Arg`. The menu builder takes a `Text`. Use `Text.key(...)`
+`dev.akinova.zero.kernel.text.Arg`. The menu builder takes a `Text`. Use `Text.key(...)`
 for a catalog key without arguments.
 
 ### Paginated menu without flicker

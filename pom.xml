@@ -5,8 +5,8 @@
     <modelVersion>4.0.0</modelVersion>
 
     <!--
-        Aggregator and parent for the UltiKits Zero reactor. One artifact is published:
-        com.ultikits:UltiKits-Zero-Paper, built under distribution/. This POM produces no JAR and
+        Aggregator and parent for the Zero reactor. One artifact is published:
+        dev.akinova:zero-paper, built under distribution/. This POM produces no JAR and
         never deploys (maven.deploy.skip=true, overridden only by that distribution).
 
         Layer direction is enforced physically by the modules: kernel has no paper-api on its
@@ -14,34 +14,33 @@
         implementation module, and platform implementations only depend downward.
         ArchitectureTest and SourceRulesTest add the slice-level checks.
     -->
-    <groupId>com.ultikits</groupId>
-    <artifactId>UltiKits-Zero-Parent</artifactId>
+    <groupId>dev.akinova</groupId>
+    <artifactId>zero-parent</artifactId>
     <version>0.9.0</version>
     <packaging>pom</packaging>
 
-    <name>UltiKits-Zero-Parent</name>
-    <description>Aggregator and parent for the UltiKits Zero Paper plugin library.</description>
-    <url>https://github.com/UltiKits/Zero</url>
+    <name>Zero</name>
+    <description>Aggregator and parent for the Zero Paper plugin library.</description>
+    <url>https://github.com/qianmo2233/Zero</url>
 
     <licenses>
         <license>
             <name>MIT License</name>
-            <url>https://raw.githubusercontent.com/UltiKits/Zero/main/LICENSE</url>
+            <url>https://raw.githubusercontent.com/qianmo2233/Zero/main/LICENSE</url>
             <distribution>repo</distribution>
         </license>
     </licenses>
 
     <scm>
-        <connection>scm:git:https://github.com/UltiKits/Zero.git</connection>
-        <developerConnection>scm:git:https://github.com/UltiKits/Zero.git</developerConnection>
-        <url>https://github.com/UltiKits/Zero</url>
+        <connection>scm:git:https://github.com/qianmo2233/Zero.git</connection>
+        <developerConnection>scm:git:https://github.com/qianmo2233/Zero.git</developerConnection>
+        <url>https://github.com/qianmo2233/Zero</url>
     </scm>
 
     <developers>
         <developer>
-            <name>UltiKits</name>
-            <url>https://github.com/UltiKits</url>
-            <organization>UltiKits</organization>
+            <name>qianmo2233</name>
+            <url>https://github.com/qianmo2233</url>
         </developer>
     </developers>
 
@@ -290,7 +289,7 @@
                             <rules>
                                 <requireJavaVersion>
                                     <version>[25,26)</version>
-                                    <message>UltiKits Zero builds on Java 25. Set JAVA_HOME to a JDK 25.</message>
+                                    <message>Zero builds on Java 25. Set JAVA_HOME to a JDK 25.</message>
                                 </requireJavaVersion>
                                 <requireMavenVersion>
                                     <version>[3.9.0,)</version>

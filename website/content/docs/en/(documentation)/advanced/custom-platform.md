@@ -23,7 +23,7 @@ different server API. Create a new platform per instance and let Zero close it.
 
 ## Wrap the shipped platform
 
-The repository includes a [complete forwarding implementation](https://github.com/UltiKits/Zero/blob/main/paper/src/test/java/com/ultikits/zero/testfixtures/progressive/CountingPlatform.java).
+The repository includes a [complete forwarding implementation](https://github.com/qianmo2233/Zero/blob/main/paper/src/test/java/dev/akinova/zero/testfixtures/progressive/CountingPlatform.java).
 It counts calls while delegating each method to a real platform. This is useful when verifying that
 optional features stay dormant. Given a plugin-local copy of that wrapper, a Paper plugin can
 install it like this.
@@ -46,8 +46,8 @@ public final class MyPlugin extends ZeroPlugin {
 ```
 
 `CountingPlatform` is a test fixture. Copy the pattern into your own plugin or tests. Import the
-[Platform interface](https://github.com/UltiKits/Zero/blob/main/api/src/main/java/com/ultikits/zero/api/entry/Platform.java)
-from `com.ultikits.zero.api.entry`. Keep forwarding `close()` to the delegate so the shipped
+[Platform interface](https://github.com/qianmo2233/Zero/blob/main/api/src/main/java/dev/akinova/zero/api/entry/Platform.java)
+from `dev.akinova.zero.api.entry`. Keep forwarding `close()` to the delegate so the shipped
 scheduler can cancel its tasks.
 
 ## Factory timing
@@ -72,7 +72,7 @@ Make close idempotent and safe when only some ports were created.
 ## Test the adapter
 
 Use a plugin host such as MockBukkit for activation. The repository's
-[progressive adoption tests](https://github.com/UltiKits/Zero/blob/main/bootstrap/src/test/java/com/ultikits/zero/bootstrap/ProgressiveAdoptionTest.java)
+[progressive adoption tests](https://github.com/qianmo2233/Zero/blob/main/bootstrap/src/test/java/dev/akinova/zero/bootstrap/ProgressiveAdoptionTest.java)
 exercise these checks.
 
 1. Enable an empty builder. Verify that optional factories such as UI and data have zero calls.

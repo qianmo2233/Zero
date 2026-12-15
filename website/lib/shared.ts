@@ -2,7 +2,7 @@ import { siteI18n } from './locales.mjs';
 
 export type Locale = typeof siteI18n.languages[number];
 
-export const appName = 'UltiKits Zero';
+export const appName = 'Zero';
 
 export const siteDescription = {
   en: 'Add a typed command to an existing JavaPlugin or let Zero manage discovery, configuration and shutdown. Package it with your plugin and deploy a single JAR.',
@@ -17,7 +17,7 @@ export function localize(href: string, locale: Locale): string {
 }
 
 export const gitConfig = {
-  user: 'UltiKits',
+  user: 'qianmo2233',
   repo: 'Zero',
   branch: 'main',
 } as const;

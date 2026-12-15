@@ -185,11 +185,11 @@ public final class ShopCommand {
 这个示例预览订单并提供管理员重载路由。回复前会校验数量。将文件放在插件包中，并让 package 声明位于 imports 前：
 
 ```java
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.kernel.command.annotation.Arg;
-import com.ultikits.zero.kernel.command.annotation.Command;
-import com.ultikits.zero.kernel.command.annotation.Cooldown;
-import com.ultikits.zero.kernel.command.annotation.Subcommand;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.kernel.command.annotation.Arg;
+import dev.akinova.zero.kernel.command.annotation.Command;
+import dev.akinova.zero.kernel.command.annotation.Cooldown;
+import dev.akinova.zero.kernel.command.annotation.Subcommand;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;

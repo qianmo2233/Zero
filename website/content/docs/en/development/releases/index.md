@@ -3,7 +3,7 @@ title: "Releases"
 description: "Review each version, check upgrade requirements and prepare a release."
 ---
 
-Use these notes to plan an upgrade. Check [GitHub Releases](https://github.com/UltiKits/Zero/releases)
+Use these notes to plan an upgrade. Check [GitHub Releases](https://github.com/qianmo2233/Zero/releases)
 for tags and downloadable assets. A note in this checkout can precede publication. Paper's
 library resolver also needs the exact artifact version to be available in its configured repository.
 
@@ -11,6 +11,7 @@ library resolver also needs the exact artifact version to be available in its co
 
 | Notes | Main change | What to check when upgrading |
 | --- | --- | --- |
+| [0.9.0](./0.9.0.md) | Zero branding, one Paper-family artifact, temporary listeners and execution contexts | Update imports to `dev.akinova.zero` and the coordinate to `dev.akinova:zero-paper`. Review custom platform overrides and the `ZeroPlugin` entry. |
 | [0.8.0](./0.8.0.md) | Explicit declarations and lazy services | A plain builder can enable with zero declarations. Check the startup counts and initialize UI, data and newly bound configs on the global thread. |
 | [0.7.0](./0.7.0.md) | Signals, effects, async loading and initial config hooks | Review cleanup of `AutoCloseable` entries in player caches and ownership of child scopes. |
 | [0.6.0](./0.6.0.md) | Platform entry interfaces, default scan and selection | Recompile plugins built against 0.5.0. Replace platform constructors with interfaces or factories and implement `selection()` on custom platforms. |
@@ -28,15 +29,15 @@ the plugin's reload path if it has one, a clean shutdown and a restart using the
 
 1. Match the root POM, child POMs, standalone examples, descriptors and benchmark dependency.
    Check the versions in both READMEs, the quick start, site guides and compatibility policy.
-2. Review the [public index](https://github.com/UltiKits/Zero/blob/main/compatibility/api-index.json), [error catalog](../error-codes.md),
+2. Review the [public index](https://github.com/qianmo2233/Zero/blob/main/compatibility/api-index.json), [error catalog](../error-codes.md),
    [rule inventory](../architecture-rules.md), [debt expiries](../technical-debt.md)
    and [current tree](../repository-tree.md). Record any breaking behavior in the ledger.
 3. File `docs/releases/<version>.md` and add its row above. Verify the quick-start example,
    all three standalone samples and the site using the [contributor commands](../contributing.md).
 4. Run `./mvnw -B -ntp clean verify` and `./mvnw -B -ntp -P relocation verify`. Review the
-   `UltiKits-Zero-Paper` JAR, its flattened POM, coverage and structure report.
+   `zero-paper` JAR, its flattened POM, coverage and structure report.
    Record real-server checks separately, including skips and the server builds used.
-5. The [release workflow](https://github.com/UltiKits/Zero/blob/main/.github/workflows/release.yml) takes a `v<version>` tag or
+5. The [release workflow](https://github.com/qianmo2233/Zero/blob/main/.github/workflows/release.yml) takes a `v<version>` tag or
    an explicit version on manual dispatch. It compares the version to the POM, verifies the
    tree and uses the matching Markdown notes. A rerun can replace assets on an existing release.
 6. Check the release notes, JARs, POMs and `SHA256SUMS`. Check Maven Central separately.

@@ -9,7 +9,7 @@ Folia 将全局任务与各区域、实体拥有的工作分开。Zero 通过 `z
 
 ## 选择发行包
 
-Paper 和 Folia 共用 `UltiKits-Zero-Paper` 一个发行包。该发行包会在运行时检查 `io.papermc.paper.threadedregions.RegionizedServer`，并在 Folia 上选择区域化后端。两类服务器面向相同的 [Paper API 基线](./compatibility.md)。
+Paper 和 Folia 共用 `zero-paper` 一个发行包。该发行包会在运行时检查 `io.papermc.paper.threadedregions.RegionizedServer`，并在 Folia 上选择区域化后端。两类服务器面向相同的 [Paper API 基线](./compatibility.md)。
 
 面向 Folia 的插件需在描述文件声明 `folia-supported: true`。发行包并不会自动添加此声明，也不会检查插件的线程安全。
 
@@ -88,6 +88,6 @@ public final class JoinWelcome implements Listener {
   拥有者分别使用 `thenOn` 或新的 executor。
 - **清理。** 玩家缓存监听器会在线程触发退出事件时清理条目。只有在上下文正确时，才能在该线程关闭要求全局
   线程的资源。否则请显式转交到 `executors().global()`。根信号会在 Zero 关闭时释放。
-- **测试。** 请测试位于不同区域的玩家、跨区域移动、排队工作执行期间退出，以及仍有异步任务时禁用插件。可选的 [Folia 冒烟脚本](https://github.com/UltiKits/Zero/blob/main/scripts/folia-smoke.sh)会检查控制台成功标记。没有 `FOLIA_DOWNLOAD_URL` 的 CI 运行会跳过服务器步骤。即使控制台检查成功，也仍未覆盖玩家与区域交互。
+- **测试。** 请测试位于不同区域的玩家、跨区域移动、排队工作执行期间退出，以及仍有异步任务时禁用插件。可选的 [Folia 冒烟脚本](https://github.com/qianmo2233/Zero/blob/main/scripts/folia-smoke.sh)会检查控制台成功标记。没有 `FOLIA_DOWNLOAD_URL` 的 CI 运行会跳过服务器步骤。即使控制台检查成功，也仍未覆盖玩家与区域交互。
 
 共享的调度器契约请参阅[运行时与线程模型](../core-concepts/runtime-and-threading.md)。

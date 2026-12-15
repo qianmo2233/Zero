@@ -53,7 +53,7 @@ Bootstrap 是组合根。它依据 ADR-0006 的例外规则连接底层实现。
 | `paper` | platform | 否 |
 | `bootstrap` | bootstrap | 否 |
 | `qa` | gate | 否 |
-| `distribution/paper` | distribution | **是**，`UltiKits-Zero-Paper` |
+| `distribution/paper` | distribution | **是**，`zero-paper` |
 
 Maven 会将实现依赖排除在契约模块之外。`kernel` 的类路径不包含 `paper-api`，`api` 不依赖实现模块，`bootstrap` 的编译类路径也不包含实现模块（`ARCH-Z22`）。发布的 POM 不声明第三方运行时依赖。
 

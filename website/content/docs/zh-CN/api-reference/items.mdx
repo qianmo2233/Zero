@@ -39,7 +39,7 @@ Optional<ItemSpec> restored = Items.read(stack, ItemMarker.forPlugin(zero.plugin
 
 ## `Items`
 
-`com.ultikits.zero.api.item.Items` 提供静态辅助方法。渲染物品堆、操作元数据、序列化和反序列化都必须在服务器线程执行，包括调用 `isEncoded`。
+`dev.akinova.zero.api.item.Items` 提供静态辅助方法。渲染物品堆、操作元数据、序列化和反序列化都必须在服务器线程执行，包括调用 `isEncoded`。
 
 | 方法 | 返回值 | 说明 |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ Optional<ItemSpec> restored = Items.read(stack, ItemMarker.forPlugin(zero.plugin
 
 ## `ItemMarker`
 
-`com.ultikits.zero.api.item.ItemMarker` 保存标记文本和 JSON 快照所用的键。内置的 `zero.items().render(spec, player)` 使用 `ItemMarker.forPlugin(zero.plugin())`，不指定查看者的重载则使用 `ItemMarker.defaultMarker()`。请按[物品指南](/docs/guides/items)中的示例配对使用渲染和读取方法。
+`dev.akinova.zero.api.item.ItemMarker` 保存标记文本和 JSON 快照所用的键。内置的 `zero.items().render(spec, player)` 使用 `ItemMarker.forPlugin(zero.plugin())`，不指定查看者的重载则使用 `ItemMarker.defaultMarker()`。请按[物品指南](/docs/guides/items)中的示例配对使用渲染和读取方法。
 
 | 成员 | 说明 |
 | --- | --- |
@@ -71,7 +71,7 @@ Optional<ItemSpec> restored = Items.read(stack, ItemMarker.forPlugin(zero.plugin
 
 ## `ItemRenderer`
 
-`com.ultikits.zero.api.item.spi.ItemRenderer` 是平台提供的物品渲染端口。
+`dev.akinova.zero.api.item.spi.ItemRenderer` 是平台提供的物品渲染端口。
 
 | 方法 | 说明 |
 | --- | --- |

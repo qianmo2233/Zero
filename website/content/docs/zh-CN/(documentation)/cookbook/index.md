@@ -271,7 +271,7 @@ Menu menu = Menu.builder(title, 3)
 zero.ui().open(player, menu);
 ```
 
-在消息文件中定义 `shop.title`，例如 `"<gold>Shop for <name>"`。这里的 `Arg` 指 `com.ultikits.zero.kernel.text.Arg`。菜单构建器接收 `Text`，不带参数的消息键可用 `Text.key(...)`。
+在消息文件中定义 `shop.title`，例如 `"<gold>Shop for <name>"`。这里的 `Arg` 指 `dev.akinova.zero.kernel.text.Arg`。菜单构建器接收 `Text`，不带参数的消息键可用 `Text.key(...)`。
 
 ### 无闪烁的分页菜单
 
@@ -286,7 +286,7 @@ PagedMenu<Material> shop = PagedMenu.builder(Text.key(messages.key("shop.title")
 shop.open(zero.ui(), player, 0);
 ```
 
-`PagedMenu` 预留最后一行用于刷新导航按钮。用 `previous(slot, icon)` 和 `next(slot, icon)` 在这一行指定不同的槽位。页码越界时会自动调整到最近的有效页。空列表保留一个空页，只有一页时隐藏导航按钮。完整示例见 [ShopCommand.java](https://github.com/UltiKits/Zero/blob/main/examples/zero-demo/src/main/java/com/example/zerodemo/ShopCommand.java)。
+`PagedMenu` 预留最后一行用于刷新导航按钮。用 `previous(slot, icon)` 和 `next(slot, icon)` 在这一行指定不同的槽位。页码越界时会自动调整到最近的有效页。空列表保留一个空页，只有一页时隐藏导航按钮。完整示例见 [ShopCommand.java](https://github.com/qianmo2233/Zero/blob/main/examples/zero-demo/src/main/java/com/example/zerodemo/ShopCommand.java)。
 
 ### 关闭菜单时清理会话
 

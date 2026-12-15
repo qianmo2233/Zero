@@ -8,7 +8,7 @@
 - 状态：accepted
 - 日期：2026-12-09
 - 决策者：maintainer / entry owner
-- 关联：`docs/ultikits-zero-design.md` §2.4、§5.2；ADR-0003；ADR-0014；`ARCH-Z02`、`ARCH-Z07`、`ARCH-Z10`、`ARCH-Z22`
+- 关联：`docs/zero-design.md` §2.4、§5.2；ADR-0003；ADR-0014；`ARCH-Z02`、`ARCH-Z07`、`ARCH-Z10`、`ARCH-Z22`
 
 ## 背景
 
@@ -35,7 +35,7 @@ public final class MyPlugin extends ZeroPlugin {
 
 ## 决策
 
-1. **新增 `com.ultikits.zero.api.entry.PlatformFactory`**：
+1. **新增 `dev.akinova.zero.api.entry.PlatformFactory`**：
    ```java
    @FunctionalInterface
    public interface PlatformFactory {

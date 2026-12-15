@@ -6,8 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        UltiKits Zero is deliberately small. Please check the non-goals in
-        [COMPATIBILITY.md](https://github.com/UltiKits/Zero/blob/main/COMPATIBILITY.md) and the design
+        Zero is deliberately small. Please check the non-goals in
+        [COMPATIBILITY.md](https://github.com/qianmo2233/Zero/blob/main/COMPATIBILITY.md) and the design
         document before proposing a feature. "UltiTools has it" is not by itself a reason to add it.
   - type: textarea
     id: problem

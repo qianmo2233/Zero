@@ -4,7 +4,7 @@ This log follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The [compatibility policy](COMPATIBILITY.md) describes the experimental 0.x API.
 See [release notes](website/content/docs/en/development/releases/index.md) for upgrade steps.
 
-## Unreleased
+## [0.9.0] - 2026-12-15
 
 ### Added
 
@@ -35,9 +35,11 @@ See [release notes](website/content/docs/en/development/releases/index.md) for u
 
 ### Changed
 
-- **One Paper-family artifact.** The `folia` module merges into `paper`; `UltiKits-Zero` and
-  `UltiKits-Zero-Folia` are gone and `UltiKits-Zero-Paper` serves both servers with runtime backend
-  detection. `ZeroPlugin` moves to `com.ultikits.zero.platform.paper` and declares its own platform;
+- The project is now **Zero**: Maven group `dev.akinova`, Java package root `dev.akinova.zero`,
+  published coordinate `dev.akinova:zero-paper`, and `[Zero]` as the runtime log prefix.
+- **One Paper-family artifact.** The `folia` module merges into `paper`; `zero` and
+  `zero-folia` are gone and `zero-paper` serves both servers with runtime backend
+  detection. `ZeroPlugin` moves to `dev.akinova.zero.platform.paper` and declares its own platform;
   `PaperPlatform`/`FoliaPlatform` become factory classes and `UniversalPlatform` is removed
   (ADR-0022). The repository gates move to the non-published `qa` module.
 - A temporary listener registers on the global thread only (`ZERO-5001`) and refuses use after
@@ -122,7 +124,7 @@ additive API release.
 
 ### Added
 
-- The signal API (`com.ultikits.zero.api.runtime.signal`): `SignalScope`, `Signal`,
+- The signal API (`dev.akinova.zero.api.runtime.signal`): `SignalScope`, `Signal`,
   `ReadOnlySignal`, `Ref`, `Subscription`, `AsyncSignal` and `AsyncValue`. The root scope is
   created by the composition root, obtained from `Zero.signals()` and injected into components.
 - Writable state with configurable equality, lazy memoized `computed` values, dependency tracking,
@@ -165,10 +167,10 @@ entry change plus a new runtime API; existing slice behaviour is unchanged.
 
 ### Added
 
-- `PlatformFactory` (`com.ultikits.zero.api.entry`): a plugin-carried factory that `ZeroPlugin`
+- `PlatformFactory` (`dev.akinova.zero.api.entry`): a plugin-carried factory that `ZeroPlugin`
   resolves, so a plugin class can declare `implements UniversalPlatform` instead of overriding
   `platform()`.
-- The selection API (`com.ultikits.zero.api.runtime.selection`): `SelectionService`,
+- The selection API (`dev.akinova.zero.api.runtime.selection`): `SelectionService`,
   `Selection`/`LiveSelection`/`SnapshotSelection`/`SingleSelection`,
   `PlayerHandle`/`EntityHandle`/`ReadOnlyProperty`/`NumericProperty`, with deterministic ordering and
   live/snapshot semantics; obtained from `Zero.selection()` or by injection, with
@@ -208,17 +210,17 @@ breaking change.
 
 ### Added
 
-- `Platform` composition SPI (`com.ultikits.zero.api.entry`) plus the `CommandInstaller` and
+- `Platform` composition SPI (`dev.akinova.zero.api.entry`) plus the `CommandInstaller` and
   `ConfigBinder` ports; `ZeroRuntime` obtains every adapter through it.
 - `Zero.builder(JavaPlugin, Platform)` and `ZeroPlugin.platform()`; Paper, Folia and universal
   platform entries (`PaperPlatform`, `FoliaPlatform`, `UniversalPlatform.create`).
 - `UiBackend.shutdown()` default method so the composition root no longer needs a concrete UI
   implementation.
-- `UltiKits-Zero-Paper` and `UltiKits-Zero-Folia` coordinates; the universal `UltiKits-Zero` now
+- `zero-paper` and `zero-folia` coordinates; the universal `zero` now
   detects Folia at runtime and selects the matching platform.
 - Folia runtime backend using `GlobalRegionScheduler`, `AsyncScheduler` and `isGlobalTickThread`.
 - Package split: `game.*` → `api.*`, `platform.data.*` → `data.*`, Bukkit adapters under
-  `com.ultikits.zero.bukkit.*`, Paper/Folia under `com.ultikits.zero.platform.{paper,folia}.*`.
+  `dev.akinova.zero.bukkit.*`, Paper/Folia under `dev.akinova.zero.platform.{paper,folia}.*`.
 - ADR-0013 (ten modules, three artifacts, package renames) and ADR-0014 (`Platform` SPI and
   explicit injection); `ARCH-Z22` raises the rule budget to 27.
 - Aggregate JaCoCo coverage gate, platform isolation artifact ITs, Folia MockBukkit lane and a
@@ -237,8 +239,8 @@ breaking change.
 
 ### Removed
 
-- `Zero.builder(JavaPlugin)` and the four-module topology (`ultikits-zero-kernel`,
-  `ultikits-zero-game`, `ultikits-zero-platform`, `ultikits-zero-distribution`).
+- `Zero.builder(JavaPlugin)` and the four-module topology (`zero-kernel`,
+  `zero-game`, `zero-platform`, `zero-distribution`).
 - `platform.data.json.internal` and the Paper-prefixed adapter class names.
 
 ### Fixed
@@ -379,9 +381,9 @@ windows and fuzzy matching, paginated and refreshable menus, player caches and a
 - `Query.Condition` carries a `Query.Op`; `Query.where/and(column, value)` remain equality.
 - `Messages.send` renders once per recipient, so a forwarding audience (for example the server) is
   localized per player instead of once with the fallback locale.
-- Moved the data contracts from `com.ultikits.zero.game.data` to
-  `com.ultikits.zero.kernel.data`; the JSON backend now lives in
-  `com.ultikits.zero.platform.data.json.internal`.
+- Moved the data contracts from `dev.akinova.zero.game.data` to
+  `dev.akinova.zero.kernel.data`; the JSON backend now lives in
+  `dev.akinova.zero.platform.data.json.internal`.
 - `Entity` is generic: `Entity<String>` for UUID identifiers and `Entity<Long>` for JSON
   auto-increment identifiers. `Repository` and every repository lookup carry the identifier type.
 - `Zero.data(Class)` replaces the standalone `DataStore` constructor; the composition root opens,
@@ -441,7 +443,7 @@ windows and fuzzy matching, paginated and refreshable menus, player caches and a
 ### Added
 
 - Four-module Maven reactor (`kernel`, `game`, `platform`, `distribution`) with compile-enforced
-  layer direction and a single published coordinate, `com.ultikits:UltiKits-Zero`.
+  layer direction and a single published coordinate, `dev.akinova:zero`.
 - Maven Wrapper 3.3.4 pinned to Maven 3.9.11; builds require JDK 25.
 - Spotless (google-java-format 1.32.0, AOSP style) and Maven Enforcer gates.
 - ArchUnit layer/slice/cycle/internal-leak/kernel-purity/Bukkit-access rules with violation

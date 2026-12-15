@@ -1,14 +1,14 @@
 package com.example.zerodemo;
 
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.api.item.Items;
-import com.ultikits.zero.api.text.Messages;
-import com.ultikits.zero.api.ui.PagedMenu;
-import com.ultikits.zero.kernel.command.annotation.Command;
-import com.ultikits.zero.kernel.command.annotation.Sender;
-import com.ultikits.zero.kernel.command.annotation.Subcommand;
-import com.ultikits.zero.kernel.text.Arg;
-import com.ultikits.zero.kernel.text.Text;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.api.item.Items;
+import dev.akinova.zero.api.text.Messages;
+import dev.akinova.zero.api.ui.PagedMenu;
+import dev.akinova.zero.kernel.command.annotation.Command;
+import dev.akinova.zero.kernel.command.annotation.Sender;
+import dev.akinova.zero.kernel.command.annotation.Subcommand;
+import dev.akinova.zero.kernel.text.Arg;
+import dev.akinova.zero.kernel.text.Text;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import java.util.Arrays;
 import java.util.List;

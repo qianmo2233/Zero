@@ -8,16 +8,16 @@ If you already have a plugin, you can keep its main class and
 ## 1. Add the library
 
 Start with JDK 25, Maven and a test server matching the [requirements](../website/content/docs/en/%28documentation%29/getting-started/requirements.md).
-The example uses Paper, `UltiKits-Zero-Paper` and Maven Shade. Only your plugin JAR goes in
+The example uses Paper, `zero-paper` and Maven Shade. Only your plugin JAR goes in
 `plugins/`. Zero has no plugin descriptor and needs no `depend` entry.
 
 ### Choose one distribution
 
-| Target | Artifact in group `com.ultikits` | Import for your main class |
+| Target | Artifact in group `dev.akinova` | Import for your main class |
 | --- | --- | --- |
-| Paper and Folia | `UltiKits-Zero-Paper` | `com.ultikits.zero.platform.paper.ZeroPlugin` |
+| Paper and Folia | `zero-paper` | `dev.akinova.zero.platform.paper.ZeroPlugin` |
 
-`UltiKits-Zero-Paper` is the one published coordinate, and it serves both server families. It
+`zero-paper` is the one published coordinate, and it serves both server families. It
 selects the adapter when your plugin starts, so the artifact and the import stay the same for a
 Folia build. A plugin targeting Folia must also meet
 [Folia's threading requirements](../website/content/docs/en/%28documentation%29/advanced/folia-and-regions.md)
@@ -72,8 +72,8 @@ Zero in the shaded plugin. The server provides the Paper API and Adventure at ru
 
   <dependencies>
     <dependency>
-      <groupId>com.ultikits</groupId>
-      <artifactId>UltiKits-Zero-Paper</artifactId>
+      <groupId>dev.akinova</groupId>
+      <artifactId>zero-paper</artifactId>
       <version>0.9.0</version>
     </dependency>
     <dependency>
@@ -106,7 +106,7 @@ Zero in the shaded plugin. The server provides the Paper API and Adventure at ru
               <createDependencyReducedPom>false</createDependencyReducedPom>
               <relocations>
                 <relocation>
-                  <pattern>com.ultikits.zero</pattern>
+                  <pattern>dev.akinova.zero</pattern>
                   <shadedPattern>com.example.libs.hellozero.zero</shadedPattern>
                 </relocation>
               </relocations>
@@ -146,7 +146,7 @@ the server can reach it on the first start. Remove `maven-shade-plugin` from the
 
 ```yaml
 libraries:
-  - com.ultikits:UltiKits-Zero-Paper:0.9.0
+  - dev.akinova:zero-paper:0.9.0
 ```
 
 Paper resolves the library before the plugin main class loads. A resolution failure there prevents
@@ -184,7 +184,7 @@ public final class ZeroLoader implements PluginLoader {
         resolver.addRepository(new RemoteRepository.Builder(
                 "central", "default", MavenLibraryResolver.MAVEN_CENTRAL_DEFAULT_MIRROR).build());
         resolver.addDependency(new Dependency(
-                new DefaultArtifact("com.ultikits:UltiKits-Zero-Paper:0.9.0"), null));
+                new DefaultArtifact("dev.akinova:zero-paper:0.9.0"), null));
         builder.addLibrary(resolver);
     }
 }
@@ -235,8 +235,8 @@ includes `com.example.hellozero` and its subpackages in this JAR.
 ```java
 package com.example.hellozero;
 
-import com.ultikits.zero.ZeroBuilder;
-import com.ultikits.zero.platform.paper.ZeroPlugin;
+import dev.akinova.zero.ZeroBuilder;
+import dev.akinova.zero.platform.paper.ZeroPlugin;
 import java.io.File;
 
 public final class HelloZero extends ZeroPlugin {
@@ -267,10 +267,10 @@ doesn't have to be online.
 ```java
 package com.example.hellozero;
 
-import com.ultikits.zero.api.text.Messages;
-import com.ultikits.zero.kernel.command.annotation.Arg;
-import com.ultikits.zero.kernel.command.annotation.Command;
-import com.ultikits.zero.kernel.command.annotation.Subcommand;
+import dev.akinova.zero.api.text.Messages;
+import dev.akinova.zero.kernel.command.annotation.Arg;
+import dev.akinova.zero.kernel.command.annotation.Command;
+import dev.akinova.zero.kernel.command.annotation.Subcommand;
 import org.bukkit.command.CommandSender;
 
 @Command(name = "hello", description = "Greet someone")
@@ -284,7 +284,7 @@ public final class HelloCommand {
     @Subcommand("<name>")
     public void hello(CommandSender sender, @Arg("name") String name) {
         messages.send(sender, "hello.greeting",
-                com.ultikits.zero.kernel.text.Arg.string("name", name));
+                dev.akinova.zero.kernel.text.Arg.string("name", name));
     }
 }
 ```
@@ -307,7 +307,7 @@ jar tf target/hello-zero-1.0.0.jar
    plugin classes. With Shade it also contains `com/example/libs/hellozero/zero/Zero.class`.
 2. Stop the test server and copy **only** `target/hello-zero-1.0.0.jar` into `plugins/`.
    Skip the `original-` JAR that Shade retains.
-3. Start Paper. Find the `[UltiKits Zero] Scanned` line and check that it reports one command
+3. Start Paper. Find the `[Zero] Scanned` line and check that it reports one command
    with one route. Check that `plugins/HelloZero/messages/en.yml` exists.
 4. Run `hello Alex` in the console or `/hello Alex` in game. The sender should see
    **Hello, Alex!**. Run `/hello help` to see the generated usage.
@@ -318,9 +318,9 @@ jar tf target/hello-zero-1.0.0.jar
 
 | Symptom | Check |
 | --- | --- |
-| Maven cannot resolve `com.ultikits` | Install this checkout locally with the same Maven settings used to build the plugin. |
+| Maven cannot resolve `dev.akinova` | Install this checkout locally with the same Maven settings used to build the plugin. |
 | `NoClassDefFoundError` for a Zero class | With Shade, inspect the packaged JAR and remove `provided` from Zero. With Paper resolution, check the server log, mirror and version. |
-| `ZeroPlugin` cannot be resolved | Use `com.ultikits.zero.platform.paper.ZeroPlugin` and keep `UltiKits-Zero-Paper` on the compile classpath. |
+| `ZeroPlugin` cannot be resolved | Use `dev.akinova.zero.platform.paper.ZeroPlugin` and keep `zero-paper` on the compile classpath. |
 | No commands were found | Put `HelloCommand` in the scanned package as a top-level class. An ordinary `JavaPlugin` needs an explicit declaration or scan. |
 | `ZERO-1101` at startup | Remove duplicate command definitions from the descriptor or choose a root name unused by other plugins. |
 | `ZERO-1102` at startup | Make the route a public instance method returning `void`. |

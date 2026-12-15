@@ -7,7 +7,7 @@ and every slice keeps its contract packages separate from its `.internal` packag
 
 ## Owners
 
-Owners are currently role-based: the maintainers of the UltiKits organisation fill every role. A named
+Owners are currently role-based: the maintainers of this repository fill every role. A named
 individual replaces a role by changing this table in a pull request; an owner post may not stay empty.
 
 | Slice | Owner | Responsible for | Changes that must be reviewed |

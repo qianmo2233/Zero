@@ -1,9 +1,9 @@
 ---
 title: "从 UltiTools 迁移"
-description: "逐项把 UltiTools 模块迁移到 UltiKits Zero，并规划数据导入和行为验证。"
+description: "逐项把 UltiTools 模块迁移到 Zero，并规划数据导入和行为验证。"
 ---
 
-逐项将 UltiTools 模块迁移到 UltiKits Zero。本指南针对当前仓库中的 Zero API，并取代原始设计文档的附录 B。已经使用 Zero 的插件请参阅[升级记录](../../development/deprecation.md)。
+逐项将 UltiTools 模块迁移到 Zero。本指南针对当前仓库中的 Zero API，并取代原始设计文档的附录 B。已经使用 Zero 的插件请参阅[升级记录](../../development/deprecation.md)。
 
 ## 规划迁移
 
@@ -20,7 +20,7 @@ description: "逐项把 UltiTools 模块迁移到 UltiKits Zero，并规划数�
 | --- | --- |
 | `UltiToolsPlugin` / `@UltiToolsModule` | 继承 `ZeroPlugin` 以自动扫描并管理关闭流程，或在普通 `JavaPlugin` 上调用 `Zero.builder(this, PaperPlatform.create(this))`（也可以实现 `PlatformFactory` 并保留 `Zero.builder(this)`） |
 | `UltiToolsAPI.connect(this)` | 不需要连接；每个插件各有一个 `Zero` 实例 |
-| `@Service` / `@Component` / `@Autowired` | 同名注解，位于 `com.ultikits.zero.kernel.runtime` |
+| `@Service` / `@Component` / `@Autowired` | 同名注解，位于 `dev.akinova.zero.kernel.runtime` |
 | `@CmdExecutor` / `@CmdMapping` / `@CmdParam` | `@Command` / `@Subcommand` / `@Arg` |
 | `@CmdSender` | 可选 `@Sender`；`CommandSender` 子类型参数也会推断为发送者 |
 | `@CmdTarget(PLAYER/CONSOLE/BOTH)` | 使用 `Player` / `ConsoleCommandSender` / `CommandSender` 参数 |
@@ -52,7 +52,7 @@ description: "逐项把 UltiTools 模块迁移到 UltiKits Zero，并规划数�
 | 会话检查 | `zero.ui().isOpen(player)` / `current(player)` |
 | `plugin.getConfig(Class)` | `zero.config(Class)` |
 | `TransactionManager` / `@Transactional` | `zero.dataStore().transaction(tx -> ...)`；核心库不包含 AOP 代理 |
-| `Messages` / `MessageKey` / `Text` / `Arg` | `com.ultikits.zero.*` 下的同名类型；`Text.of(key, args...)` 会延迟携带参数 |
+| `Messages` / `MessageKey` / `Text` / `Arg` | `dev.akinova.zero.*` 下的同名类型；`Text.of(key, args...)` 会延迟携带参数 |
 | `Messages.forEachRecipient` / `sendActionBar` | 方法保留 |
 | `Messages#isDefined(MessageKey, Locale)` | `messages.has(key)` / `has(path)`，检查任意已加载语言 |
 | `NotificationService#sendTitleNotification` / `sendSubTitleNotification` | `messages.sendTitle(audience, title, subtitle, fadeIn, stay, fadeOut, args...)`，两个 `Text` 和三个 `Duration` |
@@ -64,7 +64,7 @@ description: "逐项把 UltiTools 模块迁移到 UltiKits Zero，并规划数�
 | `Players.of(uuid)` / `Entities.of(uuid)` | `selection.player(uuid)` / `selection.entity(uuid)`；操作实时句柄前检查 `isPresent()` |
 | `Entities.near(location, radius)` / `Entities.type(type)` / `Entities.inWorld(world)` | `selection.entitiesNear(location, radius)` / `selection.entitiesOfType(type)` / `selection.entitiesInWorld(world)` |
 | `Chunks.inRadius(location, radius)` | `selection.loadedChunksNear(location, radius)`；只选择已加载区块 |
-| `Selection` / `LiveSelection` / `SnapshotSelection` / `SingleSelection` / `Handle` / `ReadOnlyProperty` / `NumericProperty` | 同名类型位于 `com.ultikits.zero.api.runtime.selection` |
+| `Selection` / `LiveSelection` / `SnapshotSelection` / `SingleSelection` / `Handle` / `ReadOnlyProperty` / `NumericProperty` | 同名类型位于 `dev.akinova.zero.api.runtime.selection` |
 | `@EventListener` | `@Component` 加 `Listener` |
 | `@CmdMapping(requireOp = true)` | `@Subcommand(value = "reload", requireOp = true)` |
 | `@CmdSuggest` | `ZeroBuilder.suggestion(key, provider)` 加 `@Arg(suggest = "key")`；不再扫描建议注解 |
@@ -82,9 +82,9 @@ description: "逐项把 UltiTools 模块迁移到 UltiKits Zero，并规划数�
 ```java
 package com.example.hellozero;
 
-import com.ultikits.zero.kernel.command.annotation.Arg;
-import com.ultikits.zero.kernel.command.annotation.Command;
-import com.ultikits.zero.kernel.command.annotation.Subcommand;
+import dev.akinova.zero.kernel.command.annotation.Arg;
+import dev.akinova.zero.kernel.command.annotation.Command;
+import dev.akinova.zero.kernel.command.annotation.Subcommand;
 import org.bukkit.command.CommandSender;
 
 @Command(name = "hello", description = "Greet someone")
@@ -107,9 +107,9 @@ public final class HelloCommand {
 ```java
 package com.example.hellozero;
 
-import com.ultikits.zero.kernel.config.ConfigFile;
-import com.ultikits.zero.kernel.config.ConfigModel;
-import com.ultikits.zero.kernel.config.Entry;
+import dev.akinova.zero.kernel.config.ConfigFile;
+import dev.akinova.zero.kernel.config.ConfigModel;
+import dev.akinova.zero.kernel.config.Entry;
 
 @ConfigFile("greetings.yml")
 public final class GreetingConfig extends ConfigModel {
@@ -127,10 +127,10 @@ public final class GreetingConfig extends ConfigModel {
 ```java
 package com.example.hellozero;
 
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.api.text.Messages;
-import com.ultikits.zero.kernel.runtime.Service;
-import com.ultikits.zero.kernel.text.Arg;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.api.text.Messages;
+import dev.akinova.zero.kernel.runtime.Service;
+import dev.akinova.zero.kernel.text.Arg;
 import org.bukkit.command.CommandSender;
 
 @Service
@@ -159,9 +159,9 @@ public final class GreetingService {
 ```java
 package com.example.hellozero;
 
-import com.ultikits.zero.kernel.data.Column;
-import com.ultikits.zero.kernel.data.Entity;
-import com.ultikits.zero.kernel.data.Table;
+import dev.akinova.zero.kernel.data.Column;
+import dev.akinova.zero.kernel.data.Entity;
+import dev.akinova.zero.kernel.data.Table;
 
 @Table("greetings")
 public final class Greeting extends Entity<String> {

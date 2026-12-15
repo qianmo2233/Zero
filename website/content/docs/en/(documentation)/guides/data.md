@@ -16,15 +16,15 @@ wallets. This guide defines two tables and records an order and a debit in one t
   open table. Account for this work when sizing a table or deciding how often to commit.
 - Use one store per directory. A second live store fails with `ZERO-3106`.
 
-The examples use the data contracts from `com.ultikits.zero.kernel.data`. Place each public
+The examples use the data contracts from `dev.akinova.zero.kernel.data`. Place each public
 class in its own file in the plugin package.
 
 ## 2. Declare an entity
 
 ```java
-import com.ultikits.zero.kernel.data.Column;
-import com.ultikits.zero.kernel.data.Entity;
-import com.ultikits.zero.kernel.data.Table;
+import dev.akinova.zero.kernel.data.Column;
+import dev.akinova.zero.kernel.data.Entity;
+import dev.akinova.zero.kernel.data.Table;
 
 @Table("orders")
 public final class Order extends Entity<String> {
@@ -257,9 +257,9 @@ Use `Order` from section 2. This example gives a new wallet 100 coins, debits it
 the order. Inventory delivery and pricing are application concerns.
 
 ```java
-import com.ultikits.zero.kernel.data.Column;
-import com.ultikits.zero.kernel.data.Entity;
-import com.ultikits.zero.kernel.data.Table;
+import dev.akinova.zero.kernel.data.Column;
+import dev.akinova.zero.kernel.data.Entity;
+import dev.akinova.zero.kernel.data.Table;
 
 @Table("wallets")
 public final class Wallet extends Entity<String> {
@@ -279,10 +279,10 @@ public final class Wallet extends Entity<String> {
 ```
 
 ```java
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.kernel.data.DataStore;
-import com.ultikits.zero.kernel.data.Repository;
-import com.ultikits.zero.kernel.runtime.Component;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.kernel.data.DataStore;
+import dev.akinova.zero.kernel.data.Repository;
+import dev.akinova.zero.kernel.runtime.Component;
 import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;

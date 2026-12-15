@@ -10,7 +10,7 @@
     <packaging>jar</packaging>
 
     <name>Zero Demo</name>
-    <description>A standalone plugin compiled against the published UltiKits Zero artifact.</description>
+    <description>A standalone plugin compiled against the published Zero artifact.</description>
 
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
@@ -29,8 +29,8 @@
 
     <dependencies>
         <dependency>
-            <groupId>com.ultikits</groupId>
-            <artifactId>UltiKits-Zero-Paper</artifactId>
+            <groupId>dev.akinova</groupId>
+            <artifactId>zero-paper</artifactId>
             <version>${zero.version}</version>
             <scope>provided</scope>
         </dependency>

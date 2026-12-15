@@ -10,7 +10,7 @@ that implements `PlatformFactory`.
 
 ## `Zero`
 
-`com.ultikits.zero.Zero` — final class, one instance per plugin.
+`dev.akinova.zero.Zero` — final class, one instance per plugin.
 
 | Member | Returns | Notes |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ inject into.
 
 ## `ZeroBuilder`
 
-`com.ultikits.zero.ZeroBuilder` — single use. `ZeroPlugin` creates and enables one for you; a manual
+`dev.akinova.zero.ZeroBuilder` — single use. `ZeroPlugin` creates and enables one for you; a manual
 lifecycle calls `Zero.builder(plugin, platform)`, or `Zero.builder(plugin)` when the plugin
 implements `PlatformFactory`.
 
@@ -66,7 +66,7 @@ found twice is installed once. `enable()` aggregates declaration errors into one
 
 ## `ZeroPlugin`
 
-`com.ultikits.zero.platform.paper.ZeroPlugin` — abstract `JavaPlugin` subclass.
+`dev.akinova.zero.platform.paper.ZeroPlugin` — abstract `JavaPlugin` subclass.
 
 | Member | Notes |
 | --- | --- |
@@ -82,7 +82,7 @@ subclass with no platform override runs on both server families.
 
 ## `Platform` and `PlatformFactory`
 
-`com.ultikits.zero.api.entry.Platform` is the composition SPI. `runtime()`/`scheduler()` are called
+`dev.akinova.zero.api.entry.Platform` is the composition SPI. `runtime()`/`scheduler()` are called
 while the runtime is constructed; the other factories are called when the port is first needed,
 which is during activation for an injected declaration or on the first accessor call. `close()` is
 called once after the data store closes.

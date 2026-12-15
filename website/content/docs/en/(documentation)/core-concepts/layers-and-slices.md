@@ -63,7 +63,7 @@ as `.annotation`. The selection and signal APIs both belong to `runtime` (ADR-00
 | `paper` | platform | no |
 | `bootstrap` | bootstrap | no |
 | `qa` | gate | no |
-| `distribution/paper` | distribution | **yes** — `UltiKits-Zero-Paper` |
+| `distribution/paper` | distribution | **yes** — `zero-paper` |
 
 Maven keeps implementation dependencies out of contract modules. `kernel` has no
 `paper-api` on its classpath, `api` has no implementation module, and `bootstrap` has no

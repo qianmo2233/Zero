@@ -3,7 +3,7 @@
 Status: living document. Baseline: `0.9.0` (temporary listeners and execution contexts). Owner: architecture
 owner. Review: every release and whenever a package, port or gate changes.
 
-Use this map to locate the code for a change. The [original proposal](../ultikits-zero-design.md)
+Use this map to locate the code for a change. The [original proposal](../zero-design.md)
 records the initial design. [Accepted decisions](../adr/README.md), [repository rules](../../PROJECT.md)
 and [automated checks](rules.md) describe how that design evolved.
 
@@ -18,7 +18,7 @@ and [automated checks](rules.md) describe how that design evolved.
 | platform | `paper` | `paper/` | no (shaded) |
 | bootstrap | `bootstrap` | `bootstrap/` | no |
 | gate | `qa` | `qa/` | no |
-| distribution | `UltiKits-Zero-Paper` | `distribution/paper/` | **yes** |
+| distribution | `zero-paper` | `distribution/paper/` | **yes** |
 
 `distribution/pom.xml` is an internal `pom` aggregator and shared build parent; it never deploys.
 Dependency direction: `paper → bootstrap → api → kernel`; `paper → bukkit → data → api → kernel`.
@@ -28,14 +28,14 @@ production classes and never publishes.
 
 ## 2. Package map
 
-Short package names below are relative to `com.ultikits.zero`. A package ending in
+Short package names below are relative to `dev.akinova.zero`. A package ending in
 `.internal` is an implementation detail. See the [public API index](../../compatibility/api-index.json)
 for the full names of consumer types.
 
 | Layer | Slice | Package | Kind |
 | --- | --- | --- | --- |
-| bootstrap | entry | `com.ultikits.zero` | contract: `Zero`, `ZeroBuilder` |
-| bootstrap | entry | `com.ultikits.zero.bootstrap.internal` | composition root |
+| bootstrap | entry | `dev.akinova.zero` | contract: `Zero`, `ZeroBuilder` |
+| bootstrap | entry | `dev.akinova.zero.bootstrap.internal` | composition root |
 | kernel | runtime | `kernel.runtime` | contract (container types, diagnostics, error codes, annotations) |
 | kernel | runtime | `kernel.runtime.spi` | port: `RuntimeBackend`, `TaskHandle`, `Affinity` |
 | kernel | runtime | `kernel.runtime.internal` | container, scanner, ledger, scheduled tasks |
@@ -113,15 +113,15 @@ Paper-family artifact in ADR-0022.
 
 ### Follow a declaration through the code
 
-1. [ZeroPlugin](../../paper/src/main/java/com/ultikits/zero/platform/paper/ZeroPlugin.java) adds the
-   main package. [ZeroBuilder](../../bootstrap/src/main/java/com/ultikits/zero/ZeroBuilder.java)
+1. [ZeroPlugin](../../paper/src/main/java/dev/akinova/zero/platform/paper/ZeroPlugin.java) adds the
+   main package. [ZeroBuilder](../../bootstrap/src/main/java/dev/akinova/zero/ZeroBuilder.java)
    collects explicit classes, optional scan prefixes and application settings.
-2. [ZeroDeclarations](../../bootstrap/src/main/java/com/ultikits/zero/bootstrap/internal/ZeroDeclarations.java)
+2. [ZeroDeclarations](../../bootstrap/src/main/java/dev/akinova/zero/bootstrap/internal/ZeroDeclarations.java)
    combines explicit and discovered names for each declaration kind.
-3. [ZeroRuntime](../../bootstrap/src/main/java/com/ultikits/zero/bootstrap/internal/ZeroRuntime.java)
+3. [ZeroRuntime](../../bootstrap/src/main/java/dev/akinova/zero/bootstrap/internal/ZeroRuntime.java)
    registers external services, binds configs, creates components and installs commands,
    listeners and scheduled tasks. Its registration ledger tracks cleanup.
-4. [ZeroServices](../../bootstrap/src/main/java/com/ultikits/zero/bootstrap/internal/ZeroServices.java)
+4. [ZeroServices](../../bootstrap/src/main/java/dev/akinova/zero/bootstrap/internal/ZeroServices.java)
    initializes services on demand. [Lifecycle and rollback](../../website/content/docs/en/%28documentation%29/core-concepts/lifecycle.md)
    explains how shutdown handles partially initialized state.
 
@@ -137,7 +137,7 @@ Paper-family artifact in ADR-0022.
 | `ItemSpec.glint`, fluent `Query`, `Confirm.Answer` | `glow()`, immutable `Query` with `Op`, `Consumer<Player>` callbacks | implementation feedback recorded before 0.1.0 |
 | seven ports | nine ports | ADR-0014 adds `Platform`, `CommandInstaller` and `ConfigBinder`; `DataStore` and `TextBackend` stay; ADR-0020 adds `ListenerRegistrar` |
 | four modules, one artifact | ten leaf modules, three artifacts | ADR-0013; the artifact count returns to one in ADR-0022 |
-| Folia is a non-goal | `paper` carries both backends and `UltiKits-Zero-Paper` serves both | ADR-0022; the seed stays historical |
+| Folia is a non-goal | `paper` carries both backends and `zero-paper` serves both | ADR-0022; the seed stays historical |
 | `bootstrap` constructs Paper adapters | `bootstrap` asks `Platform` | ADR-0014 |
 | the seed design says player queries are not abstracted behind an interface | `zero.selection()` exposes live player/entity/chunk queries and handles with a global-thread contract | ADR-0017; the seed stays historical |
 | the seed design's `ZeroPlugin` example only overrides `configure(...)` and requires `scan(...)` | the platform is the only required decision, declared by extending `ZeroPlugin`; the plugin main class package is scanned by default | ADR-0016/ADR-0022; the seed stays historical |

@@ -29,8 +29,8 @@
 
     <dependencies>
         <dependency>
-            <groupId>com.ultikits</groupId>
-            <artifactId>UltiKits-Zero-Paper</artifactId>
+            <groupId>dev.akinova</groupId>
+            <artifactId>zero-paper</artifactId>
             <version>${zero.version}</version>
             <scope>provided</scope>
         </dependency>

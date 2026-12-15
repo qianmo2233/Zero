@@ -15,7 +15,7 @@ description: "实现 Platform 以检查适配器创建、替换后端或为测�
 
 ## 包装已发布的平台
 
-仓库包含一个[完整的转发实现](https://github.com/UltiKits/Zero/blob/main/paper/src/test/java/com/ultikits/zero/testfixtures/progressive/CountingPlatform.java)。它会委派给真实平台，同时统计调用次数，适用于验证可选功能是否保持未启用状态。将该包装器复制到插件中后，可按以下方式在 Paper 插件里安装。
+仓库包含一个[完整的转发实现](https://github.com/qianmo2233/Zero/blob/main/paper/src/test/java/dev/akinova/zero/testfixtures/progressive/CountingPlatform.java)。它会委派给真实平台，同时统计调用次数，适用于验证可选功能是否保持未启用状态。将该包装器复制到插件中后，可按以下方式在 Paper 插件里安装。
 
 ```java
 public final class MyPlugin extends ZeroPlugin {
@@ -34,7 +34,7 @@ public final class MyPlugin extends ZeroPlugin {
 }
 ```
 
-`CountingPlatform` 是测试夹具。请将此模式复制到自己的插件或测试中。导入 `com.ultikits.zero.api.entry` 中的 [Platform 接口](https://github.com/UltiKits/Zero/blob/main/api/src/main/java/com/ultikits/zero/api/entry/Platform.java)。务必将 `close()` 转发给委托对象，确保已发布的调度器可以取消任务。
+`CountingPlatform` 是测试夹具。请将此模式复制到自己的插件或测试中。导入 `dev.akinova.zero.api.entry` 中的 [Platform 接口](https://github.com/qianmo2233/Zero/blob/main/api/src/main/java/dev/akinova/zero/api/entry/Platform.java)。务必将 `close()` 转发给委托对象，确保已发布的调度器可以取消任务。
 
 ## 工厂调用时机
 
@@ -54,7 +54,7 @@ Zero 自行通过运行时的线程检查创建根信号作用域和临时监听
 
 ## 测试适配器
 
-激活测试可使用 MockBukkit 等插件宿主。仓库的[渐进式接入测试](https://github.com/UltiKits/Zero/blob/main/bootstrap/src/test/java/com/ultikits/zero/bootstrap/ProgressiveAdoptionTest.java)覆盖了以下检查。
+激活测试可使用 MockBukkit 等插件宿主。仓库的[渐进式接入测试](https://github.com/qianmo2233/Zero/blob/main/bootstrap/src/test/java/dev/akinova/zero/bootstrap/ProgressiveAdoptionTest.java)覆盖了以下检查。
 
 1. 启用空构建器，验证 UI 和数据等可选工厂调用次数为零。
 2. 连续访问同一服务两次，验证复用同一实例。

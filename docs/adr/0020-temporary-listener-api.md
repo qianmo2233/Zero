@@ -8,7 +8,7 @@
 - 状态：accepted
 - 日期：2026-12-14
 - 决策者：architecture owner / runtime owner
-- 关联：`docs/ultikits-zero-design.md` §3.7、§3.8、§5.10；ADR-0003；ADR-0012；ADR-0014；ADR-0019；`ARCH-Z05`、`ARCH-Z07`、`ARCH-Z09`、`ARCH-Z14`、`ARCH-Z15`
+- 关联：`docs/zero-design.md` §3.7、§3.8、§5.10；ADR-0003；ADR-0012；ADR-0014；ADR-0019；`ARCH-Z05`、`ARCH-Z07`、`ARCH-Z09`、`ARCH-Z14`、`ARCH-Z15`
 
 ## 背景
 

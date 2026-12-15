@@ -1,7 +1,7 @@
 package com.example.zeroplain;
 
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.platform.paper.PaperPlatform;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.platform.paper.PaperPlatform;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**

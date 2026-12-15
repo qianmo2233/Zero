@@ -10,10 +10,10 @@ keys to the file. This guide adds a shop limit, a list of worlds and a custom mo
 ## 1. The smallest configuration
 
 ```java
-import com.ultikits.zero.kernel.config.ConfigFile;
-import com.ultikits.zero.kernel.config.ConfigModel;
-import com.ultikits.zero.kernel.config.Entry;
-import com.ultikits.zero.kernel.config.Range;
+import dev.akinova.zero.kernel.config.ConfigFile;
+import dev.akinova.zero.kernel.config.ConfigModel;
+import dev.akinova.zero.kernel.config.Entry;
+import dev.akinova.zero.kernel.config.Range;
 
 @ConfigFile("config.yml")
 public final class ShopConfig extends ConfigModel {

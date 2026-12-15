@@ -8,7 +8,7 @@
 - 状态：accepted
 - 日期：2026-12-14
 - 决策者：runtime owner / architecture owner
-- 关联：`docs/ultikits-zero-design.md` §3.5、§3.7、§5.3、§6.4；ADR-0014；ADR-0017；ADR-0020；`ARCH-Z03`、`ARCH-Z05`、`ARCH-Z07`、`ARCH-Z15`
+- 关联：`docs/zero-design.md` §3.5、§3.7、§5.3、§6.4；ADR-0014；ADR-0017；ADR-0020；`ARCH-Z03`、`ARCH-Z05`、`ARCH-Z07`、`ARCH-Z15`
 
 ## 背景
 
@@ -37,7 +37,7 @@
 ## 决策
 
 1. **归属 `runtime` 切片，不新增切片、模块或发布坐标。** 新增契约包
-   `com.ultikits.zero.api.runtime.execution`，公共顶层类型恰好 3 个：`ExecutionService`、
+   `dev.akinova.zero.api.runtime.execution`，公共顶层类型恰好 3 个：`ExecutionService`、
    `Executor`、`Execution`。内部实现 `ExecutionImpl` 放在同切片 `.internal`。公共类型预算从
    ADR-0020 交付后的 92 增至 **95/100**。
 2. **一个 `Executor` 类型，四种上下文实例。** `ExecutionService` 提供 `global()`、`async()`、

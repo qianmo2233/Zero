@@ -11,7 +11,7 @@ declaring Folia support.
 
 ## Choose the artifact
 
-Use `UltiKits-Zero-Paper` for Paper and Folia. The same artifact checks for
+Use `zero-paper` for Paper and Folia. The same artifact checks for
 `io.papermc.paper.threadedregions.RegionizedServer` at runtime and selects the regionized backend
 on Folia. Both server families target the same [Paper API baseline](./compatibility.md).
 
@@ -104,7 +104,7 @@ handle requires the global thread; prefer the live `Player` in a region callback
   cleanup explicitly with `executors().global()`. Root signal disposal happens during Zero shutdown.
 - **Testing.** Exercise players in different regions, movement between regions, quit during queued
   work and disable with outstanding async tasks. The optional
-  [Folia smoke script](https://github.com/UltiKits/Zero/blob/main/scripts/folia-smoke.sh) checks for a console success marker.
+  [Folia smoke script](https://github.com/qianmo2233/Zero/blob/main/scripts/folia-smoke.sh) checks for a console success marker.
   A CI run without `FOLIA_DOWNLOAD_URL` skips the server step. Even a successful console check
   leaves player and region interactions untested.
 

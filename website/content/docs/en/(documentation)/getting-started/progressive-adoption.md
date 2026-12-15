@@ -42,8 +42,8 @@ and class name.
 ```java
 package com.example.hellozero;
 
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.platform.paper.PaperPlatform;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.platform.paper.PaperPlatform;
 import java.io.File;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -123,7 +123,7 @@ once. Keep `onDisable()` while you own the lifecycle.
 
 Use the [original HelloZero main class](./first-plugin.md#prepare-the-catalog-before-activation)
 when you want Zero to manage activation and shutdown. `ZeroPlugin` lives in
-`com.ultikits.zero.platform.paper`; import it from there. The superclass registers the main
+`dev.akinova.zero.platform.paper`; import it from there. The superclass registers the main
 package from the plugin descriptor as its default scan prefix. Additional prefixes and
 declarations in `configure(ZeroBuilder)` are merged with it.
 

@@ -79,7 +79,7 @@ converter registration is rejected.
 
 ## `ConfigModel`
 
-`com.ultikits.zero.kernel.config.ConfigModel` — the base class. The binder owns the internals; a
+`dev.akinova.zero.kernel.config.ConfigModel` — the base class. The binder owns the internals; a
 model overrides only the hooks it needs.
 
 | Member | Meaning |
@@ -93,7 +93,7 @@ Calling `reload()` or `save()` before binding throws `IllegalStateException`.
 
 ## `ConfigBinder`
 
-`com.ultikits.zero.api.config.spi.ConfigBinder` is the platform port for binding. Plugin code
+`dev.akinova.zero.api.config.spi.ConfigBinder` is the platform port for binding. Plugin code
 normally does not use it; a custom `Platform` returns an implementation from `config(...)`.
 
 | Method | Meaning |

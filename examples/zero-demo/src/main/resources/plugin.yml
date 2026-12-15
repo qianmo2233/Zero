@@ -2,5 +2,5 @@ name: ZeroDemo
 version: 0.9.0
 main: com.example.zerodemo.ZeroDemoPlugin
 api-version: '1.21'
-author: UltiKits
-description: Sample plugin built on UltiKits Zero.
+author: Zero
+description: Sample plugin built on Zero.

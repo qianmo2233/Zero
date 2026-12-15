@@ -241,13 +241,13 @@ effect. Copying its current value into a new state signal would disconnect the m
 later stock changes.
 
 ```java
-import com.ultikits.zero.api.item.Items;
-import com.ultikits.zero.api.runtime.signal.ReadOnlySignal;
-import com.ultikits.zero.api.runtime.signal.SignalScope;
-import com.ultikits.zero.api.ui.Menu;
-import com.ultikits.zero.api.ui.UiService;
-import com.ultikits.zero.kernel.runtime.Component;
-import com.ultikits.zero.kernel.text.Text;
+import dev.akinova.zero.api.item.Items;
+import dev.akinova.zero.api.runtime.signal.ReadOnlySignal;
+import dev.akinova.zero.api.runtime.signal.SignalScope;
+import dev.akinova.zero.api.ui.Menu;
+import dev.akinova.zero.api.ui.UiService;
+import dev.akinova.zero.kernel.runtime.Component;
+import dev.akinova.zero.kernel.text.Text;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 

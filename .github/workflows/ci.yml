@@ -69,7 +69,7 @@ jobs:
           path: |
             distribution/paper/target/structure-report.md
             distribution/paper/target/structure-report.json
-            distribution/paper/target/UltiKits-Zero-Paper-*.jar
+            distribution/paper/target/zero-paper-*.jar
             distribution/paper/.flattened-pom.xml
 
   kernel-lane:
@@ -144,7 +144,7 @@ jobs:
         run: |
           ./mvnw -B -ntp -pl bootstrap -am dependency:tree -Dscope=compile \
             -DoutputFile=bootstrap-tree.txt
-          if grep -qE 'com\.ultikits:(data|bukkit|paper):.*:(compile|runtime)' \
+          if grep -qE 'dev\.akinova:(data|bukkit|paper):.*:(compile|runtime)' \
               bootstrap/bootstrap-tree.txt; then
             cat bootstrap/bootstrap-tree.txt
             echo 'bootstrap must not depend on a data or platform implementation module.' >&2

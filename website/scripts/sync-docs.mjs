@@ -16,7 +16,7 @@ import { siteI18n } from '../lib/locales.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const content = 'website/content';
-const github = 'https://github.com/UltiKits/Zero';
+const github = 'https://github.com/qianmo2233/Zero';
 const read = (file) => readFileSync(path.join(root, file), 'utf8').replace(/^\uFEFF/, '').replaceAll('\r\n', '\n');
 const list = (dir, recursive = false) => readdirSync(path.join(root, dir), { recursive }).sort();
 const markdown = remark().use(remarkGfm);
@@ -137,7 +137,7 @@ function repositoryLink(source, url, image) {
     const slug = getSlugs(page.file.split('/').slice(1).join('/')).join('/');
     return '/docs' + (slug ? '/' + slug : '') + query + (anchor ? '#' + anchor : '');
   }
-  const base = image ? 'https://raw.githubusercontent.com/UltiKits/Zero/main'
+  const base = image ? 'https://raw.githubusercontent.com/qianmo2233/Zero/main'
     : github + (directory ? '/tree/main' : '/blob/main');
   return `${base}/${target}${query}${hash ? '#' + hash : ''}`;
 }

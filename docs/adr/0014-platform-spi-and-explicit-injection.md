@@ -8,13 +8,13 @@
 - 状态：accepted
 - 日期：2026-12-09
 - 决策者：maintainer / architecture owner / runtime owner
-- 关联：`docs/ultikits-zero-design.md` §3.3、§3.5；ADR-0003；ADR-0006；ADR-0013；`ARCH-Z02`、`ARCH-Z03`、`ARCH-Z07`、`ARCH-Z10`、`ARCH-Z22`
+- 关联：`docs/zero-design.md` §3.3、§3.5；ADR-0003；ADR-0006；ADR-0013；`ARCH-Z02`、`ARCH-Z03`、`ARCH-Z07`、`ARCH-Z10`、`ARCH-Z22`
 
 ## 背景
 
 `0.4.0` 的组合根 `ZeroRuntime` 直接 `new PaperRuntimeBackend`、`new PaperTextBackend`、
 `new JsonDataStore`、`new PaperCommandInstaller`、`new PaperUiBackend` 等。它位于
-`ultikits-zero-distribution`，所以当时没有「bootstrap 依赖实现」的问题；但 ADR-0013 把入口与
+`zero-distribution`，所以当时没有「bootstrap 依赖实现」的问题；但 ADR-0013 把入口与
 组合根拆到独立的 `bootstrap` 模块后，这些 `new` 会迫使 `bootstrap` 依赖 `data`、`bukkit`、
 `paper` 或 `folia`，直接违反「只依赖抽象」。
 
@@ -28,14 +28,14 @@
 
 ## 决策
 
-1. **新增 `com.ultikits.zero.api.entry.Platform`**，作为组合 SPI。它按端口创建
+1. **新增 `dev.akinova.zero.api.entry.Platform`**，作为组合 SPI。它按端口创建
    `RuntimeBackend`、`Scheduler`、`TextBackend`、`DataStore`、`ConfigBinder`、
    `CommandInstaller`、`ItemRenderer`、`UiBackend`、玩家缓存清理监听器，并在 `close()` 中释放
    调度器。它放在 `api.entry`（entry 切片）而不是 `api.runtime.spi`：`Platform` 同时引用
    command/config/runtime/text/item/ui 六个切片的契约，放在任何单一业务切片都会制造切片环；
    `entry` 允许依赖全部切片，且没有切片反向依赖它。
-2. **新增两个端口。** `com.ultikits.zero.api.command.spi.CommandInstaller`
-   （`install(List<Object>)`/`uninstallAll()`）与 `com.ultikits.zero.api.config.spi.ConfigBinder`
+2. **新增两个端口。** `dev.akinova.zero.api.command.spi.CommandInstaller`
+   （`install(List<Object>)`/`uninstallAll()`）与 `dev.akinova.zero.api.config.spi.ConfigBinder`
    （`bind(ConfigModel, Class<?>)`）。组合根只依赖接口，`BukkitCommandInstaller` 与
    `YamlConfigBinder` 实现它们。`UiBackend` 增加 `default void shutdown()`。
 3. **入口签名改为显式注入。** 删除 `Zero.builder(JavaPlugin)`；新增
@@ -43,14 +43,14 @@
    `protected abstract Platform platform()`，在 `onEnable` 中调用一次并把结果交给 builder。
    `Platform`、`CommandInstaller`、`ConfigBinder` 都是 experimental、`@since 0.5.0`。
 4. **平台实现与入口。** `paper` 模块提供
-   `com.ultikits.zero.platform.paper.PaperPlatform`（可接收显式 `RuntimeBackend`）；
-   `folia` 模块提供 `com.ultikits.zero.platform.folia.FoliaPlatform`，内部组合
+   `dev.akinova.zero.platform.paper.PaperPlatform`（可接收显式 `RuntimeBackend`）；
+   `folia` 模块提供 `dev.akinova.zero.platform.folia.FoliaPlatform`，内部组合
    `PaperPlatform(plugin, new FoliaRuntimeBackend(plugin))` 并只替换调度与全局线程判定；
    `distribution/universal` 提供
-   `com.ultikits.zero.platform.universal.UniversalPlatform.create(plugin)`。
+   `dev.akinova.zero.platform.universal.UniversalPlatform.create(plugin)`。
 5. **唯一运行时探测。** `UniversalPlatform` 用
    `Class.forName("io.papermc.paper.threadedregions.RegionizedServer")` 判断 Folia。该字面量不属于
-   `com.ultikits.zero` 命名空间，不触发 `ARCH-Z10` 的包名字面量禁令，也不会被 shade 重定位；
+   `dev.akinova.zero` 命名空间，不触发 `ARCH-Z10` 的包名字面量禁令，也不会被 shade 重定位；
    它是库中唯一的平台探测，其他选择全部显式。
 6. **强制 bootstrap 的抽象依赖。** `bootstrap` 的 **compile** 依赖只允许 `kernel`、`api` 与
    provided 的 `paper-api`；Enforcer、`DependencyPolicyTest` 与新增 ArchUnit 规则 `ARCH-Z22` 三重

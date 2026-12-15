@@ -11,7 +11,7 @@ Use a clean Paper test directory for the [HelloZero tutorial](./installation.md)
 
 1. In the Zero checkout, run `./mvnw --version`. The Java version should be 25. If it differs
    from `java -version`, check `JAVA_HOME` and your IDE's Maven runner.
-2. Compare the version in your plugin POM with the [root POM](https://github.com/UltiKits/Zero/blob/main/pom.xml). A release note
+2. Compare the version in your plugin POM with the [root POM](https://github.com/qianmo2233/Zero/blob/main/pom.xml). A release note
    in a checkout does not tell you whether a repository already serves the artifact.
 3. For a local build, run `./mvnw -B -ntp install` in the Zero checkout. Rebuild the plugin
    using the same local repository and Maven settings. The `package` phase alone leaves JARs
@@ -43,7 +43,7 @@ The server uses its own repository settings and cache.
 
 ## Zero starts but the command is missing
 
-Find the line containing `[UltiKits Zero] Scanned`. The tutorial should report one command
+Find the line containing `[Zero] Scanned`. The tutorial should report one command
 and one route. The class count measures scanning only. Explicit declarations can register
 commands even when it says `Scanned 0 classes`.
 
@@ -74,4 +74,4 @@ and [reload diagnostics](../guides/errors.md).
 Record the exact Java and server builds, Zero version or commit, artifact, loading method,
 first relevant exception, diagnostic codes and the smallest reproduction. Remove secrets,
 player data and private paths. Search the [error catalog](../../development/error-codes.md) and
-[existing issues](https://github.com/UltiKits/Zero/issues) before opening a report.
+[existing issues](https://github.com/qianmo2233/Zero/issues) before opening a report.

@@ -5,19 +5,19 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.ultikits</groupId>
-        <artifactId>UltiKits-Zero-Parent</artifactId>
+        <groupId>dev.akinova</groupId>
+        <artifactId>zero-parent</artifactId>
         <version>0.9.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
     <artifactId>api</artifactId>
-    <name>UltiKits Zero :: API</name>
+    <name>Zero :: API</name>
     <description>Plugin-author contracts and ports; controlled Paper types appear in signatures only.</description>
 
     <dependencies>
         <dependency>
-            <groupId>com.ultikits</groupId>
+            <groupId>dev.akinova</groupId>
             <artifactId>kernel</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -65,15 +65,15 @@
                                 <bannedDependencies>
                                     <searchTransitive>true</searchTransitive>
                                     <excludes>
-                                        <exclude>com.ultikits:data</exclude>
-                                        <exclude>com.ultikits:bukkit</exclude>
-                                        <exclude>com.ultikits:paper</exclude>
-                                        <exclude>com.ultikits:folia</exclude>
-                                        <exclude>com.ultikits:bootstrap</exclude>
-                                        <exclude>com.ultikits:distributions</exclude>
-                                        <exclude>com.ultikits:UltiKits-Zero</exclude>
-                                        <exclude>com.ultikits:UltiKits-Zero-Paper</exclude>
-                                        <exclude>com.ultikits:UltiKits-Zero-Folia</exclude>
+                                        <exclude>dev.akinova:data</exclude>
+                                        <exclude>dev.akinova:bukkit</exclude>
+                                        <exclude>dev.akinova:paper</exclude>
+                                        <exclude>dev.akinova:folia</exclude>
+                                        <exclude>dev.akinova:bootstrap</exclude>
+                                        <exclude>dev.akinova:distributions</exclude>
+                                        <exclude>dev.akinova:zero</exclude>
+                                        <exclude>dev.akinova:zero-paper</exclude>
+                                        <exclude>dev.akinova:zero-folia</exclude>
                                     </excludes>
                                 </bannedDependencies>
                             </rules>

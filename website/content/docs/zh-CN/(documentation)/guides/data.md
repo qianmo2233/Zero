@@ -12,14 +12,14 @@ description: "使用内置 JSON 存储来保存实体、查询数据，并在事
 - `flush()` 和事务提交会等待写入器。关闭时会同步重写所有已打开的表。选择表大小和提交频率时要考虑这项工作。
 - 每个目录只能有一个存储实例。第二个同时运行的存储实例会抛出 `ZERO-3106`。
 
-示例使用 `com.ultikits.zero.kernel.data` 中的数据类型。每个 public 类应放在插件包下的独立文件中。
+示例使用 `dev.akinova.zero.kernel.data` 中的数据类型。每个 public 类应放在插件包下的独立文件中。
 
 ## 2. 声明实体
 
 ```java
-import com.ultikits.zero.kernel.data.Column;
-import com.ultikits.zero.kernel.data.Entity;
-import com.ultikits.zero.kernel.data.Table;
+import dev.akinova.zero.kernel.data.Column;
+import dev.akinova.zero.kernel.data.Entity;
+import dev.akinova.zero.kernel.data.Table;
 
 @Table("orders")
 public final class Order extends Entity<String> {
@@ -225,9 +225,9 @@ v1 不会自动迁移表结构。
 下面复用第 2 节的 `Order` 实体。新钱包初始有 100 个金币，购买时扣除对应金额并记录订单。物品发放和定价由插件负责。
 
 ```java
-import com.ultikits.zero.kernel.data.Column;
-import com.ultikits.zero.kernel.data.Entity;
-import com.ultikits.zero.kernel.data.Table;
+import dev.akinova.zero.kernel.data.Column;
+import dev.akinova.zero.kernel.data.Entity;
+import dev.akinova.zero.kernel.data.Table;
 
 @Table("wallets")
 public final class Wallet extends Entity<String> {
@@ -247,10 +247,10 @@ public final class Wallet extends Entity<String> {
 ```
 
 ```java
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.kernel.data.DataStore;
-import com.ultikits.zero.kernel.data.Repository;
-import com.ultikits.zero.kernel.runtime.Component;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.kernel.data.DataStore;
+import dev.akinova.zero.kernel.data.Repository;
+import dev.akinova.zero.kernel.runtime.Component;
 import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;

@@ -49,6 +49,6 @@ try {
 
 ## 升级实验性 API
 
-[API 索引](https://github.com/UltiKits/Zero/blob/main/compatibility/api-index.json)记录每个公共类型的状态。[API 参考](../../api-reference/index.mdx)按用途分组，并链接到类型源码。当前 0.x API 仍属实验性，次版本可能调整签名。移除公共类型前必须登记弃用信息并更新变更日志。
+[API 索引](https://github.com/qianmo2233/Zero/blob/main/compatibility/api-index.json)记录每个公共类型的状态。[API 参考](../../api-reference/index.mdx)按用途分组，并链接到类型源码。当前 0.x API 仍属实验性，次版本可能调整签名。移除公共类型前必须登记弃用信息并更新变更日志。
 
 升级依赖前，请阅读[变更日志](../../development/changelog.md)和[弃用记录](../../development/deprecation.md)，重新构建插件，并检查打包后的 JAR 和支持的服务器版本。特别留意 `ZeroPlugin` 基类、平台工厂以及自定义平台端口的实现。

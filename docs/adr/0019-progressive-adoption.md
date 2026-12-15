@@ -8,7 +8,7 @@
 - 状态：accepted
 - 日期：2026-12-10
 - 决策者：maintainer / architecture owner / entry owner
-- 关联：`docs/ultikits-zero-design.md` §1.1、§1.2、§2、§5.2；ADR-0014；ADR-0015；ADR-0016；ADR-0018；`ARCH-Z14`、`ARCH-Z22`
+- 关联：`docs/zero-design.md` §1.1、§1.2、§2、§5.2；ADR-0014；ADR-0015；ADR-0016；ADR-0018；`ARCH-Z14`、`ARCH-Z22`
 
 ## 背景
 
@@ -58,7 +58,7 @@ ADR-0016 做出的默认扫描决定仍然正确：`ZeroPlugin` 一级应当零�
 7. **`ZeroPlugin` 语义不变。** 它仍是全托管一级：扫描主类包、自动开关实例。惰性创建只影响
    “未被声明或未被访问的切片”，因此已有项目行为不变。
 8. **不新增公共类型。** 新增的 `ZeroSettings`、`ZeroDeclarations`、`ZeroServices` 全部位于
-   `com.ultikits.zero.bootstrap.internal`，不进入 API 索引；公共类型预算保持 90/100。新增方法均带
+   `dev.akinova.zero.bootstrap.internal`，不进入 API 索引；公共类型预算保持 90/100。新增方法均带
    `@since 0.8.0`，没有删除或签名变更。
 
 ## 后果

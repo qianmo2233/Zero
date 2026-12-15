@@ -103,7 +103,7 @@ ZERO-2102 plugins/UltiShop/config.yml:shop.name: must not be empty
 - 使用注入的 `Logger`。它是带插件名称的插件级 logger。
 - 不调用 `Bukkit.getLogger()`、`System.out` 或 `printStackTrace()`。
 - 不记录密码、令牌、聊天内容、完整文件路径或 IP 地址。
-- 日志行使用 `[UltiKits Zero] <CODE> <message>` 格式。框架日志已经符合此格式。自定义警告要提供足以定位对象的信息，例如玩家 UUID、表名或路由，同时避免泄露个人数据。
+- 日志行使用 `[Zero] <CODE> <message>` 格式。框架日志已经符合此格式。自定义警告要提供足以定位对象的信息，例如玩家 UUID、表名或路由，同时避免泄露个人数据。
 - 新增运行时错误时，要同时添加目录代码、触发测试和修复说明。目录检查会在生产源码中的错误代码字面量没有登记时失败。
 
 ## 6. 在业务代码中处理错误
@@ -119,7 +119,7 @@ public void buy(Player player,
         shops.buy(player, item, amount);
     } catch (InsufficientFunds failure) {
         messages.send(player, messages.key("shop.no-funds"),
-                com.ultikits.zero.kernel.text.Arg.number("missing", failure.missing()));
+                dev.akinova.zero.kernel.text.Arg.number("missing", failure.missing()));
     }
     // Let unexpected exceptions propagate: the command layer logs ZERO-1106
     // and sends command.error with the code and a short message.

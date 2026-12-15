@@ -9,7 +9,7 @@
 - 状态：accepted
 - 日期：2026-12-09
 - 决策者：maintainer / entry owner
-- 关联：`docs/ultikits-zero-design.md` §5.2；ADR-0015；ADR-0019；`ARCH-Z07`
+- 关联：`docs/zero-design.md` §5.2；ADR-0015；ADR-0019；`ARCH-Z07`
 
 ## 背景
 

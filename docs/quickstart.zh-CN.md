@@ -4,15 +4,15 @@
 
 ## 1. 添加依赖
 
-请准备 JDK 25、Maven 和一台符合[环境要求](/docs/getting-started/requirements)的测试服务器。本例使用 Paper、`UltiKits-Zero-Paper` 和 Maven Shade。只需将插件 JAR 放入 `plugins/`。Zero 本身没有插件描述文件，也无需在 `depend` 中声明。
+请准备 JDK 25、Maven 和一台符合[环境要求](/docs/getting-started/requirements)的测试服务器。本例使用 Paper、`zero-paper` 和 Maven Shade。只需将插件 JAR 放入 `plugins/`。Zero 本身没有插件描述文件，也无需在 `depend` 中声明。
 
 ### 选择发行包 [#choose-one-distribution]
 
-| 目标平台 | `com.ultikits` 组下的构件 | 主类中要导入的类 |
+| 目标平台 | `dev.akinova` 组下的构件 | 主类中要导入的类 |
 | --- | --- | --- |
-| Paper 和 Folia | `UltiKits-Zero-Paper` | `com.ultikits.zero.platform.paper.ZeroPlugin` |
+| Paper 和 Folia | `zero-paper` | `dev.akinova.zero.platform.paper.ZeroPlugin` |
 
-`UltiKits-Zero-Paper` 是唯一的已发布坐标，同时服务两类服务器。它会在插件启动时选择适配器，因此面向 Folia 时构件和导入语句都保持不变。面向 Folia 的插件还须满足 [Folia 的线程要求](/docs/advanced/folia-and-regions)，之后才能在插件描述文件中声明 `folia-supported: true`。
+`zero-paper` 是唯一的已发布坐标，同时服务两类服务器。它会在插件启动时选择适配器，因此面向 Folia 时构件和导入语句都保持不变。面向 Folia 的插件还须满足 [Folia 的线程要求](/docs/advanced/folia-and-regions)，之后才能在插件描述文件中声明 `folia-supported: true`。
 
 ### 解析依赖 [#resolve-the-dependency]
 
@@ -55,8 +55,8 @@
 
   <dependencies>
     <dependency>
-      <groupId>com.ultikits</groupId>
-      <artifactId>UltiKits-Zero-Paper</artifactId>
+      <groupId>dev.akinova</groupId>
+      <artifactId>zero-paper</artifactId>
       <version>0.9.0</version>
     </dependency>
     <dependency>
@@ -89,7 +89,7 @@
               <createDependencyReducedPom>false</createDependencyReducedPom>
               <relocations>
                 <relocation>
-                  <pattern>com.ultikits.zero</pattern>
+                  <pattern>dev.akinova.zero</pattern>
                   <shadedPattern>com.example.libs.hellozero.zero</shadedPattern>
                 </relocation>
               </relocations>
@@ -123,7 +123,7 @@ api-version: '1.21'
 
 ```yaml
 libraries:
-  - com.ultikits:UltiKits-Zero-Paper:0.9.0
+  - dev.akinova:zero-paper:0.9.0
 ```
 
 Paper 会在加载插件主类之前解析依赖。若此时解析失败，`onEnable()` 将不会执行。可使用 [libraries 示例](/docs/cookbook/libraries-sample)做一次最小化的类路径检查。
@@ -155,7 +155,7 @@ public final class ZeroLoader implements PluginLoader {
         resolver.addRepository(new RemoteRepository.Builder(
                 "central", "default", MavenLibraryResolver.MAVEN_CENTRAL_DEFAULT_MIRROR).build());
         resolver.addDependency(new Dependency(
-                new DefaultArtifact("com.ultikits:UltiKits-Zero-Paper:0.9.0"), null));
+                new DefaultArtifact("dev.akinova:zero-paper:0.9.0"), null));
         builder.addLibrary(resolver);
     }
 }
@@ -199,8 +199,8 @@ hello:
 ```java
 package com.example.hellozero;
 
-import com.ultikits.zero.ZeroBuilder;
-import com.ultikits.zero.platform.paper.ZeroPlugin;
+import dev.akinova.zero.ZeroBuilder;
+import dev.akinova.zero.platform.paper.ZeroPlugin;
 import java.io.File;
 
 public final class HelloZero extends ZeroPlugin {
@@ -225,10 +225,10 @@ public final class HelloZero extends ZeroPlugin {
 ```java
 package com.example.hellozero;
 
-import com.ultikits.zero.api.text.Messages;
-import com.ultikits.zero.kernel.command.annotation.Arg;
-import com.ultikits.zero.kernel.command.annotation.Command;
-import com.ultikits.zero.kernel.command.annotation.Subcommand;
+import dev.akinova.zero.api.text.Messages;
+import dev.akinova.zero.kernel.command.annotation.Arg;
+import dev.akinova.zero.kernel.command.annotation.Command;
+import dev.akinova.zero.kernel.command.annotation.Subcommand;
 import org.bukkit.command.CommandSender;
 
 @Command(name = "hello", description = "Greet someone")
@@ -242,7 +242,7 @@ public final class HelloCommand {
     @Subcommand("<name>")
     public void hello(CommandSender sender, @Arg("name") String name) {
         messages.send(sender, "hello.greeting",
-                com.ultikits.zero.kernel.text.Arg.string("name", name));
+                dev.akinova.zero.kernel.text.Arg.string("name", name));
     }
 }
 ```
@@ -261,7 +261,7 @@ jar tf target/hello-zero-1.0.0.jar
 
 1. 确认 Maven 报告使用 Java 25。JAR 中应包含插件描述文件、`messages/en.yml` 和两个插件类。若使用 Shade，还应包含 `com/example/libs/hellozero/zero/Zero.class`。
 2. 停止测试服务器，将 `target/hello-zero-1.0.0.jar` 复制到 `plugins/`。**只复制这一份 JAR**，跳过 Shade 保留的 `original-` 前缀文件。
-3. 启动 Paper。找到包含 `[UltiKits Zero] Scanned` 的日志行，确认其中显示一条命令和一条路由。检查 `plugins/HelloZero/messages/en.yml` 是否存在。
+3. 启动 Paper。找到包含 `[Zero] Scanned` 的日志行，确认其中显示一条命令和一条路由。检查 `plugins/HelloZero/messages/en.yml` 是否存在。
 4. 在控制台执行 `hello Alex`，或在游戏内执行 `/hello Alex`。发送者应该看到 **Hello, Alex!**。执行 `/hello help` 可查看自动生成的用法说明。
 5. 修改服务器上 `en.yml` 中的问候语并重启。下一次执行命令时应显示新内容。若修改了命令树，也需要重启服务器。
 
@@ -269,9 +269,9 @@ jar tf target/hello-zero-1.0.0.jar
 
 | 现象 | 检查方法 |
 | --- | --- |
-| Maven 无法解析 `com.ultikits` | 使用构建插件时的同一套 Maven 设置，将当前检出的版本安装到本地。 |
+| Maven 无法解析 `dev.akinova` | 使用构建插件时的同一套 Maven 设置，将当前检出的版本安装到本地。 |
 | Zero 类触发 `NoClassDefFoundError` | 使用 Shade 时，检查打包后的 JAR，并从 Zero 依赖中移除 `provided`。交由 Paper 解析时，检查服务器日志、镜像和版本。 |
-| 无法解析 `ZeroPlugin` | 使用 `com.ultikits.zero.platform.paper.ZeroPlugin`，并确保编译类路径包含 `UltiKits-Zero-Paper`。 |
+| 无法解析 `ZeroPlugin` | 使用 `dev.akinova.zero.platform.paper.ZeroPlugin`，并确保编译类路径包含 `zero-paper`。 |
 | 没有找到命令 | 将 `HelloCommand` 作为顶层类放在扫描范围内。普通 `JavaPlugin` 需要显式声明或扫描。 |
 | 启动时出现 `ZERO-1101` | 从插件描述文件中删除重复的命令定义，或选择其他插件尚未使用的根命令名。 |
 | 启动时出现 `ZERO-1102` | 将路由方法改为返回 `void` 的公开实例方法。 |
