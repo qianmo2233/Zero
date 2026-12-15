@@ -24,6 +24,9 @@
 
     <properties>
         <maven.deploy.skip>false</maven.deploy.skip>
+        <!-- The shaded modules contribute their own compiled JARs. The source and Javadoc
+             archives are assembled from the modules' source trees, so compile nothing here. -->
+        <maven.main.skip>true</maven.main.skip>
     </properties>
 
     <dependencies>
@@ -66,6 +69,30 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>aggregate-sources</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>add-source</goal>
+                        </goals>
+                        <configuration>
+                            <sources>
+                                <source>${project.basedir}/../../kernel/src/main/java</source>
+                                <source>${project.basedir}/../../api/src/main/java</source>
+                                <source>${project.basedir}/../../data/src/main/java</source>
+                                <source>${project.basedir}/../../bukkit/src/main/java</source>
+                                <source>${project.basedir}/../../bootstrap/src/main/java</source>
+                                <source>${project.basedir}/../../paper/src/main/java</source>
+                            </sources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>

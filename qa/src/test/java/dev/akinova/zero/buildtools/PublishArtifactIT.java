@@ -109,4 +109,28 @@ class PublishArtifactIT {
                     .isEqualTo(RepoLayout.projectVersion());
         }
     }
+
+    @Test
+    void releaseArchivesAttachSourcesAndJavadocs() throws IOException {
+        String version = RepoLayout.projectVersion();
+        Path target = RepoLayout.distributionTarget();
+        Path sources = target.resolve("zero-paper-" + version + "-sources.jar");
+        Path javadocs = target.resolve("zero-paper-" + version + "-javadoc.jar");
+        assertThat(sources).as("source archive").isRegularFile();
+        assertThat(javadocs).as("Javadoc archive").isRegularFile();
+
+        try (JarFile archive = new JarFile(sources.toFile())) {
+            assertThat(archive.stream().map(ZipEntry::getName))
+                    .as("the source archive must carry every shaded module")
+                    .contains(
+                            "dev/akinova/zero/Zero.java",
+                            "dev/akinova/zero/api/entry/Platform.java",
+                            "dev/akinova/zero/kernel/runtime/ErrorCode.java");
+        }
+        try (JarFile archive = new JarFile(javadocs.toFile())) {
+            assertThat(archive.stream().map(ZipEntry::getName))
+                    .as("the Javadoc archive must document the public entry")
+                    .contains("dev/akinova/zero/Zero.html");
+        }
+    }
 }

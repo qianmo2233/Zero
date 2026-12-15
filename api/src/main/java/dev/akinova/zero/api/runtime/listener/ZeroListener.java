@@ -11,8 +11,8 @@ import org.bukkit.event.EventPriority;
  * <p>{@code Zero.listener(EventClass)} returns a {@link Builder}. The builder carries the event
  * type, an optional {@link Builder#filter(Predicate) filter}, a {@link Builder#priority priority},
  * the cancelled-event policy, an optional {@link Builder#expiresAfter(Ticks) deadline} and the
- * required {@link Builder#eventHandler(EventHandler) handler}. {@link #build()} creates the handle;
- * {@link #register()} installs it.
+ * required {@link Builder#eventHandler(EventHandler) handler}. {@link Builder#build()} creates the
+ * handle; {@link #register()} installs it.
  *
  * <pre>{@code
  * ZeroListener listener = zero.listener(PlayerInteractEvent.class)

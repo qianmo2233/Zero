@@ -108,7 +108,7 @@ public final class RepoLayout {
         if (!Files.isRegularFile(candidate.resolve("pom.xml"))
                 || !Files.isDirectory(candidate.resolve("kernel"))) {
             throw new IllegalStateException(
-                    "Configured repository root is not an Zero checkout: " + candidate);
+                    "Configured repository root is not a Zero checkout: " + candidate);
         }
         return candidate;
     }
