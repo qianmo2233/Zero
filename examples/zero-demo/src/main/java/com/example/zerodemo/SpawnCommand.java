@@ -1,10 +1,10 @@
 package com.example.zerodemo;
 
-import com.ultikits.zero.api.text.Messages;
-import com.ultikits.zero.kernel.command.annotation.Command;
-import com.ultikits.zero.kernel.command.annotation.Cooldown;
-import com.ultikits.zero.kernel.command.annotation.Subcommand;
-import com.ultikits.zero.kernel.text.Text;
+import dev.akinova.zero.api.text.Messages;
+import dev.akinova.zero.kernel.command.annotation.Command;
+import dev.akinova.zero.kernel.command.annotation.Cooldown;
+import dev.akinova.zero.kernel.command.annotation.Subcommand;
+import dev.akinova.zero.kernel.text.Text;
 import org.bukkit.entity.Player;
 
 @Command(name = "spawn", aliases = "hub", description = "Teleport to the world spawn")

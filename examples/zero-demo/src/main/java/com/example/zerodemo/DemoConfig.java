@@ -1,10 +1,10 @@
 package com.example.zerodemo;
 
-import com.ultikits.zero.kernel.config.ConfigFile;
-import com.ultikits.zero.kernel.config.ConfigModel;
-import com.ultikits.zero.kernel.config.Entry;
-import com.ultikits.zero.kernel.config.NotEmpty;
-import com.ultikits.zero.kernel.config.Range;
+import dev.akinova.zero.kernel.config.ConfigFile;
+import dev.akinova.zero.kernel.config.ConfigModel;
+import dev.akinova.zero.kernel.config.Entry;
+import dev.akinova.zero.kernel.config.NotEmpty;
+import dev.akinova.zero.kernel.config.Range;
 import java.time.Duration;
 import java.util.UUID;
 

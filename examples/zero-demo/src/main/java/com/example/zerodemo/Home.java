@@ -1,8 +1,8 @@
 package com.example.zerodemo;
 
-import com.ultikits.zero.kernel.data.Column;
-import com.ultikits.zero.kernel.data.Entity;
-import com.ultikits.zero.kernel.data.Table;
+import dev.akinova.zero.kernel.data.Column;
+import dev.akinova.zero.kernel.data.Entity;
+import dev.akinova.zero.kernel.data.Table;
 import org.bukkit.Location;
 import org.bukkit.World;
 

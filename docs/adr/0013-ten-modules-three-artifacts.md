@@ -3,17 +3,17 @@
 > English summary: the reactor is split into ten leaf modules under a shared `distribution/`
 > aggregator; `kernel` keeps its name, `game` becomes `api`, `platform.data` becomes `data`, the
 > Paper adapters split into `bukkit`/`paper`/`folia`, and three self-contained artifacts are
-> published: `UltiKits-Zero`, `UltiKits-Zero-Paper` and `UltiKits-Zero-Folia`.
+> published: `zero`, `zero-paper` and `zero-folia`.
 
 - 状态：accepted
 - 日期：2026-12-09
 - 决策者：maintainer / architecture owner
-- 关联：`docs/ultikits-zero-design.md` §3.1、§3.2、§3.4；ADR-0001；ADR-0004；ADR-0007；ADR-0014；`ARCH-Z02`、`ARCH-Z11`
+- 关联：`docs/zero-design.md` §3.1、§3.2、§3.4；ADR-0001；ADR-0004；ADR-0007；ADR-0014；`ARCH-Z02`、`ARCH-Z11`
 
 ## 背景
 
-`0.4.0` 的 reactor 只有四个模块：`ultikits-zero-kernel`、`ultikits-zero-game`、
-`ultikits-zero-platform`、`ultikits-zero-distribution`。`platform` 同时包含
+`0.4.0` 的 reactor 只有四个模块：`zero-kernel`、`zero-game`、
+`zero-platform`、`zero-distribution`。`platform` 同时包含
 JSON 存储、纯 Bukkit 适配器和 Paper Dialog API，一个发布物承载全部内容，Folia 与 Spigot 都是明确
 的非目标。这个形状在「只支持 Paper」时是合理的，但它把两种需求绑死了：
 
@@ -33,17 +33,17 @@ JSON 存储、纯 Bukkit 适配器和 Paper Dialog API，一个发布物承载�
    `distribution/universal`、`distribution/paper`、
    `distribution/folia`。`distribution/pom.xml` 是 `packaging=pom` 的聚合器与共享
    父 POM，自身继承 `maven.deploy.skip=true`；只有三个子模块覆盖为 `false`。
-2. **包名随模块改名。** `com.ultikits.zero.game.*` → `com.ultikits.zero.api.*`；
-   `com.ultikits.zero.platform.data.json.internal` → `com.ultikits.zero.data.internal`；纯 Bukkit
-   适配器进入 `com.ultikits.zero.bukkit.<slice>.internal`；Paper 专有代码保留
-   `com.ultikits.zero.platform.paper.*`；Folia 使用 `com.ultikits.zero.platform.folia.*`。
-   `kernel` 包名不变。平台入口公共类位于 `com.ultikits.zero.platform.{paper,folia,universal}`。
+2. **包名随模块改名。** `dev.akinova.zero.game.*` → `dev.akinova.zero.api.*`；
+   `dev.akinova.zero.platform.data.json.internal` → `dev.akinova.zero.data.internal`；纯 Bukkit
+   适配器进入 `dev.akinova.zero.bukkit.<slice>.internal`；Paper 专有代码保留
+   `dev.akinova.zero.platform.paper.*`；Folia 使用 `dev.akinova.zero.platform.folia.*`。
+   `kernel` 包名不变。平台入口公共类位于 `dev.akinova.zero.platform.{paper,folia,universal}`。
 3. **三个发布坐标。**
-   - `com.ultikits:UltiKits-Zero`：通用产物，shade 全部模块，运行时在 Paper/Folia 之间选择；
-   - `com.ultikits:UltiKits-Zero-Paper`：shade `paper`（含 `bukkit`、`data`、`bootstrap`）链；
-   - `com.ultikits:UltiKits-Zero-Folia`：shade `folia`（含 `paper` 与共享链）链。
+   - `dev.akinova:zero`：通用产物，shade 全部模块，运行时在 Paper/Folia 之间选择；
+   - `dev.akinova:zero-paper`：shade `paper`（含 `bukkit`、`data`、`bootstrap`）链；
+   - `dev.akinova:zero-folia`：shade `folia`（含 `paper` 与共享链）链。
    三个产物的 flattened POM 都必须无 parent、无 dependencies、无 repositories；JAR 只含
-   `com/ultikits/zero/` 类，且平台产物不得夹带排他平台类。
+   `dev/akinova/zero/` 类，且平台产物不得夹带排他平台类。
 4. **模块依赖方向。** `bootstrap → api → kernel`；`data → api, kernel`；`bukkit → data, api, kernel`；
    `paper → bukkit, data, api, kernel`；`folia → paper, bukkit, data, api, kernel`。只有三个
    distribution 依赖 `bootstrap` 与各自平台链。`data` 依赖 `api` 仅因为异步写入需要 `Scheduler`

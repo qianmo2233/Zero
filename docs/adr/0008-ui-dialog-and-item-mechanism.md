@@ -6,7 +6,7 @@
 - 状态：accepted
 - 日期：2026-12-08
 - 决策者：ui owner / item owner / architecture owner
-- 关联：ADR-0003；`docs/ultikits-zero-design.md` §5.7、§5.9；`ARCH-Z05`、`ARCH-Z09`、`ARCH-Z21`
+- 关联：ADR-0003；`docs/zero-design.md` §5.7、§5.9；`ARCH-Z05`、`ARCH-Z09`、`ARCH-Z21`
 
 ## 背景
 

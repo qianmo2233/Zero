@@ -6,7 +6,7 @@
 - 状态：accepted
 - 日期：2026-12-08
 - 决策者：architecture owner / data owner
-- 关联：`docs/ultikits-zero-design.md` §3.5、§5.8；`ARCH-Z02`、`ARCH-Z09`、`ARCH-Z20`
+- 关联：`docs/zero-design.md` §3.5、§5.8；`ARCH-Z02`、`ARCH-Z09`、`ARCH-Z20`
 
 ## 背景
 

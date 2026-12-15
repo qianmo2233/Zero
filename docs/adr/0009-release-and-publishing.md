@@ -6,7 +6,7 @@
 - 状态：accepted
 - 日期：2026-12-08
 - 决策者：release owner / maintainer
-- 关联：ADR-0004；`docs/ultikits-zero-design.md` §3.4、§6.9；`GOV-Z04`
+- 关联：ADR-0004；`docs/zero-design.md` §3.4、§6.9；`GOV-Z04`
 
 ## 背景
 
@@ -16,7 +16,7 @@ consumer, and the second access mode (`plugin.yml libraries`) had no repository 
 
 ## 决策
 
-1. The distribution module publishes `com.ultikits:UltiKits-Zero` to Maven Central through the
+1. The distribution module publishes `dev.akinova:zero` to Maven Central through the
    Central publishing plugin in the `release` profile.
 2. Every release attaches `-sources.jar`, `-javadoc.jar`, the flattened POM, signatures and a
    `SHA256SUMS` file.

@@ -7,7 +7,7 @@
 - 状态：accepted
 - 日期：2026-12-08
 - 决策者：maintainer
-- 关联：`docs/ultikits-zero-design.md` §3.3、§5.6；`ARCH-Z01`、`ARCH-Z11`
+- 关联：`docs/zero-design.md` §3.3、§5.6；`ARCH-Z01`、`ARCH-Z11`
 
 ## 背景
 

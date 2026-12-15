@@ -1,12 +1,12 @@
 package com.example.zerodemo;
 
-import com.ultikits.zero.Zero;
-import com.ultikits.zero.api.item.Items;
-import com.ultikits.zero.kernel.command.annotation.Command;
-import com.ultikits.zero.kernel.command.annotation.Sender;
-import com.ultikits.zero.kernel.command.annotation.Subcommand;
-import com.ultikits.zero.kernel.data.Repository;
-import com.ultikits.zero.kernel.text.Text;
+import dev.akinova.zero.Zero;
+import dev.akinova.zero.api.item.Items;
+import dev.akinova.zero.kernel.command.annotation.Command;
+import dev.akinova.zero.kernel.command.annotation.Sender;
+import dev.akinova.zero.kernel.command.annotation.Subcommand;
+import dev.akinova.zero.kernel.data.Repository;
+import dev.akinova.zero.kernel.text.Text;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.inventory.ItemStack;
@@ -15,7 +15,7 @@ import org.bukkit.inventory.ItemStack;
  * A console-runnable smoke check used by the real Paper CI job. It exercises commands, messages,
  * data and items without needing a player client.
  */
-@Command(name = "zero-smoke", description = "Run the UltiKits Zero smoke check")
+@Command(name = "zero-smoke", description = "Run the Zero smoke check")
 public final class SmokeCommand {
 
     private final Zero zero;
@@ -36,7 +36,8 @@ public final class SmokeCommand {
         if (stack.getType() != Material.STONE) {
             throw new IllegalStateException("item rendering failed");
         }
-        sender.sendMessage("ZERO-SMOKE OK");
-        zero.logger().info("ZERO-SMOKE OK");
+        int online = zero.selection().onlinePlayers().count();
+        sender.sendMessage("ZERO-SMOKE OK selection=" + online);
+        zero.logger().info("ZERO-SMOKE OK selection=" + online);
     }
 }
