@@ -26,7 +26,7 @@ Use the injected plugin logger. Framework log entries often include `[Zero]`.
 Keep credentials, chat content, private paths, IPs and player data out of public reports.
 Match on the stable code when writing assertions. The wording can change.
 
-The [code definitions](../../kernel/src/main/java/dev/akinova/zero/kernel/runtime/ErrorCode.java)
+The [code definitions](../../zero-kernel/src/main/java/dev/akinova/zero/kernel/runtime/ErrorCode.java)
 and this table are reviewed together. Each active row names a relevant test. A planned row
 reserves a code for a future check. The repository policy test checks uniqueness, segment,
 required fields, test name format and coverage of literal codes in production sources.

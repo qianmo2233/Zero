@@ -24,16 +24,16 @@ API so bootstrap can create adapters without a compile-time dependency on their 
 | --- | --- | --- | --- |
 | `kernel` | Pure contracts and mechanisms | Java and Adventure value types | `org.bukkit`, `io.papermc`, `com.mojang`, `net.minecraft` |
 | `api` | Plugin-author contracts, ports, `Platform` | `kernel` | Any implementation module |
-| `platform` | `data`, `bukkit`, `paper` adapters, including the Paper and Folia runtime backends | `api`, `kernel` (and lower platform modules) | `bootstrap` |
+| `platform` | `zero-data`, `zero-bukkit`, `zero-paper-platform` adapters, including the Paper and Folia runtime backends | `api`, `kernel` (and lower platform modules) | `bootstrap` |
 | `bootstrap` | `Zero`, `ZeroBuilder`, composition | `api` and `kernel` | Implementation modules in its compile classpath (test scope may use them) |
 
 Bootstrap is the composition root. It wires lower-layer internals under the exception in
 ADR-0006. Platform entry packages can also assemble lower-layer implementations under ADR-0014.
 Ordinary code crosses slice boundaries through contracts.
 
-The `distribution/paper` module packages the relevant modules into one self-contained JAR. The
-`ZeroPlugin` base class and the `PaperPlatform` factory live in the `paper` platform module;
-`FoliaPlatform` lives in `platform.folia`. The non-published `qa` module carries the repository
+The `zero-distribution/zero-paper` module packages the relevant modules into one self-contained JAR. The
+`ZeroPlugin` base class and the `PaperPlatform` factory live in the `zero-paper-platform` module;
+`FoliaPlatform` lives in `platform.folia`. The non-published `zero-qa` module carries the repository
 gates.
 
 ## The eight slices
@@ -56,17 +56,17 @@ as `.annotation`. The selection and signal APIs both belong to `runtime` (ADR-00
 
 | Directory | Layer | Published independently? |
 | --- | --- | --- |
-| `kernel` | kernel | no |
-| `api` | api | no |
-| `data` | platform | no |
-| `bukkit` | platform | no |
-| `paper` | platform | no |
-| `bootstrap` | bootstrap | no |
-| `qa` | gate | no |
-| `distribution/paper` | distribution | **yes** — `zero-paper` |
+| `zero-kernel` | kernel | no |
+| `zero-api` | api | no |
+| `zero-data` | platform | no |
+| `zero-bukkit` | platform | no |
+| `zero-paper-platform` | platform | no |
+| `zero-bootstrap` | bootstrap | no |
+| `zero-qa` | gate | no |
+| `zero-distribution/zero-paper` | distribution | **yes** — `zero-paper` |
 
-Maven keeps implementation dependencies out of contract modules. `kernel` has no
-`paper-api` on its classpath, `api` has no implementation module, and `bootstrap` has no
+Maven keeps implementation dependencies out of contract modules. `zero-kernel` has no
+`paper-api` on its classpath, `zero-api` has no implementation module, and `zero-bootstrap` has no
 implementation module in its compile classpath (`ARCH-Z22`). The published POM declares no
 third-party runtime dependency.
 

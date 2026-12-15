@@ -26,12 +26,12 @@ Run from the repository root. Start with the smallest relevant module while iter
 
 ```bash
 ./mvnw --version
-./mvnw -B -ntp -pl kernel test
-./mvnw -B -ntp -pl bootstrap -am test
+./mvnw -B -ntp -pl zero-kernel test
+./mvnw -B -ntp -pl zero-bootstrap -am test
 ./mvnw -B -ntp clean verify
 ```
 
-The full reactor needs `verify` on a clean checkout. The `qa` coverage gate consumes JaCoCo
+The full reactor needs `verify` on a clean checkout. The `zero-qa` coverage gate consumes JaCoCo
 reports written by earlier modules at `verify`. A root `test` can miss these reports or reuse
 old ones. Use `./mvnw spotless:apply` to format Java changes and inspect the diff before committing.
 For packaging or class loading changes, also run `./mvnw -B -ntp -P relocation verify`.
@@ -45,7 +45,7 @@ Document audience, lifecycle, thread requirements and `@since`. Check that the d
 to a contract package, then regenerate the index and inspect the diff.
 
 ```bash
-./mvnw -B -ntp -pl qa -am test -Dzero.api-index.write=true
+./mvnw -B -ntp -pl zero-qa -am test -Dzero.api-index.write=true
 git diff -- compatibility/api-index.json
 ```
 
@@ -56,7 +56,7 @@ If a slice is split across several reference pages, assign the new type to one c
 
 ### Sample plugins and quick start
 
-The examples and [benchmarks](benchmarks/README.md) build separately against the installed artifact.
+The examples and [benchmarks](zero-benchmarks/README.md) build separately against the installed artifact.
 From a fresh checkout, run the following to reproduce the sample job.
 
 ```bash

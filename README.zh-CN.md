@@ -107,7 +107,7 @@ public final class HelloZero extends JavaPlugin {
 ## 参与开发
 
 使用 JDK 25 执行 `./mvnw -B -ntp clean verify`。发行包位于
-`distribution/paper/target/`。`qa` 模块还会生成 `structure-report.md`。
+`zero-distribution/zero-paper/target/`。`zero-qa` 模块还会生成 `structure-report.md`。
 [仓库结构](docs/architecture/current-tree.md) 说明了各模块的边界和它们与公共 API 的关系。
 
 [文档地图](docs/README.md) · [构建与检查](PROJECT.md) · [贡献指南](CONTRIBUTING.md) · [文档站开发](website/README.md) · [MIT 许可证](LICENSE)

@@ -20,12 +20,12 @@ platform  ──┬──▶ api
 | --- | --- | --- | --- |
 | `kernel` | 纯契约和机制 | Java 与 Adventure 值类型 | `org.bukkit`、`io.papermc`、`com.mojang`、`net.minecraft` |
 | `api` | 面向插件作者的契约、端口、`Platform` | `kernel` | 任何实现模块 |
-| `platform` | `data`、`bukkit`、`paper` 适配器，包括 Paper 与 Folia 运行时后端 | `api`、`kernel` 及更底层的平台模块 | `bootstrap` |
+| `platform` | `zero-data`、`zero-bukkit`、`zero-paper-platform` 适配器，包括 Paper 与 Folia 运行时后端 | `api`、`kernel` 及更底层的平台模块 | `bootstrap` |
 | `bootstrap` | `Zero`、`ZeroBuilder` 和组合逻辑 | `api` 与 `kernel` | 编译类路径中的实现模块，测试范围可使用这些模块 |
 
 Bootstrap 是组合根。它依据 ADR-0006 的例外规则连接底层实现。平台入口包也可依据 ADR-0014 组装底层实现。普通代码通过契约跨越切片边界。
 
-`distribution/paper` 模块会将相关模块打包为一个自包含 JAR。`ZeroPlugin` 基类和 `PaperPlatform` 工厂位于 `paper` 平台模块，`FoliaPlatform` 位于 `platform.folia`。不参与发布的 `qa` 模块承载仓库门禁。
+`zero-distribution/zero-paper` 模块会将相关模块打包为一个自包含 JAR。`ZeroPlugin` 基类和 `PaperPlatform` 工厂位于 `zero-paper-platform` 模块，`FoliaPlatform` 位于 `platform.folia`。不参与发布的 `zero-qa` 模块承载仓库门禁。
 
 ## 八个功能切片
 
@@ -46,16 +46,16 @@ Bootstrap 是组合根。它依据 ADR-0006 的例外规则连接底层实现。
 
 | 目录 | 层 | 是否独立发布 |
 | --- | --- | --- |
-| `kernel` | kernel | 否 |
-| `api` | api | 否 |
-| `data` | platform | 否 |
-| `bukkit` | platform | 否 |
-| `paper` | platform | 否 |
-| `bootstrap` | bootstrap | 否 |
-| `qa` | gate | 否 |
-| `distribution/paper` | distribution | **是**，`zero-paper` |
+| `zero-kernel` | kernel | 否 |
+| `zero-api` | api | 否 |
+| `zero-data` | platform | 否 |
+| `zero-bukkit` | platform | 否 |
+| `zero-paper-platform` | platform | 否 |
+| `zero-bootstrap` | bootstrap | 否 |
+| `zero-qa` | gate | 否 |
+| `zero-distribution/zero-paper` | distribution | **是**，`zero-paper` |
 
-Maven 会将实现依赖排除在契约模块之外。`kernel` 的类路径不包含 `paper-api`，`api` 不依赖实现模块，`bootstrap` 的编译类路径也不包含实现模块（`ARCH-Z22`）。发布的 POM 不声明第三方运行时依赖。
+Maven 会将实现依赖排除在契约模块之外。`zero-kernel` 的类路径不包含 `paper-api`，`zero-api` 不依赖实现模块，`zero-bootstrap` 的编译类路径也不包含实现模块（`ARCH-Z22`）。发布的 POM 不声明第三方运行时依赖。
 
 ## 受约束的平台类型
 

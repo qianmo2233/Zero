@@ -187,7 +187,14 @@ function catalogs() {
 
   const kinds = { interface: '接口', class: '类', annotation: '注解', record: '记录类', enum: '枚举' };
   const status = { experimental: '实验性', provisional: '暂定', stable: '稳定' };
-  const modules = ['api', 'kernel', 'bootstrap', 'data', 'bukkit', 'paper'];
+  const modules = [
+    'zero-api',
+    'zero-kernel',
+    'zero-bootstrap',
+    'zero-data',
+    'zero-bukkit',
+    'zero-paper-platform',
+  ];
   for (const locale of siteI18n.languages) {
     const zh = locale === 'zh-CN';
     const summary = [zh ? '## 参考目录' : '## Reference map', '',

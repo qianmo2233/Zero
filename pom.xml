@@ -6,11 +6,12 @@
 
     <!--
         Aggregator and parent for the Zero reactor. One artifact is published:
-        dev.akinova:zero-paper, built under distribution/. This POM produces no JAR and
+        dev.akinova:zero-paper, built under zero-distribution/. This POM produces no JAR and
         never deploys (maven.deploy.skip=true, overridden only by that distribution).
 
-        Layer direction is enforced physically by the modules: kernel has no paper-api on its
-        classpath, api has no platform implementation, data has no Bukkit, bootstrap has no
+        Layer direction is enforced physically by the modules: zero-kernel has no paper-api on its
+        classpath, zero-api has no platform implementation, zero-data has no Bukkit,
+        zero-bootstrap has no
         implementation module, and platform implementations only depend downward.
         ArchitectureTest and SourceRulesTest add the slice-level checks.
     -->
@@ -46,15 +47,15 @@
 
     <modules>
         <!-- Kernel and api first: every other module compiles against them. -->
-        <module>kernel</module>
-        <module>api</module>
-        <module>data</module>
-        <module>bukkit</module>
-        <module>bootstrap</module>
-        <module>paper</module>
+        <module>zero-kernel</module>
+        <module>zero-api</module>
+        <module>zero-data</module>
+        <module>zero-bukkit</module>
+        <module>zero-bootstrap</module>
+        <module>zero-paper-platform</module>
         <!-- Aggregator for the published distribution, then the repository gates. -->
-        <module>distribution</module>
-        <module>qa</module>
+        <module>zero-distribution</module>
+        <module>zero-qa</module>
     </modules>
 
     <properties>

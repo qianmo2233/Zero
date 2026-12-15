@@ -69,7 +69,7 @@ Bukkit / 平台无关数据」四种边界需要在编译期表达。`0.9.0` 的
 
 - 正面：用户只面对一个坐标和一种声明方式，选错产物导致的运行时差异消失。
 - 正面：模块数从 10 降到 8（`kernel`、`api`、`data`、`bukkit`、`bootstrap`、`paper`、`qa`、
-  `distribution/paper`），发布物从 3 个降到 1 个，sources/javadoc 只维护一份。
+  `zero-distribution/zero-paper`），发布物从 3 个降到 1 个，sources/javadoc 只维护一份。
 - 正面：Folia 支持不再是「另一个产物」，而是 `PaperPlatform` 的运行时分支，测试与文档只有
   一条主线。
 - 负面：Paper 用户会下载 91 行 Folia 后端代码（每个 JAR 约几 KB）。
@@ -77,8 +77,8 @@ Bukkit / 平台无关数据」四种边界需要在编译期表达。`0.9.0` 的
   且 `ZeroPlugin` 的 import 变为 `dev.akinova.zero.platform.paper.ZeroPlugin`。
 - 负面：`bootstrap` 的集成测试必须搬到 `paper`，否则 `paper → bootstrap` 与
   `bootstrap(test) → paper` 会形成 reactor 环；组合根的端到端覆盖因此位于平台模块。
-- 中性：`qa` 模块晚于 `distribution/paper` 构建，`PublishArtifactIT` 依赖已产出的 shaded JAR；
-  单独 `-pl qa` 需要先构建发行物。
+- 中性：`qa` 模块晚于 `zero-distribution/zero-paper` 构建，`PublishArtifactIT` 依赖已产出的 shaded JAR；
+  单独 `-pl zero-qa` 需要先构建发行物。
 
 ## 替代方案
 

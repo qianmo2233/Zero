@@ -113,7 +113,7 @@ thread requirements and the two-argument builder for custom platforms.
 ## Work on Zero
 
 Run `./mvnw -B -ntp clean verify` with JDK 25. The library JAR is built under
-`distribution/paper/target/`. The `qa` module also writes a `structure-report.md`. The [repository map](docs/architecture/current-tree.md) explains the
+`zero-distribution/zero-paper/target/`. The `zero-qa` module also writes a `structure-report.md`. The [repository map](docs/architecture/current-tree.md) explains the
 module boundaries and how they map to the public API.
 
 [Documentation map](docs/README.md) · [Build and checks](PROJECT.md) · [Contributing](CONTRIBUTING.md) · [Docs site](website/README.md) · [MIT license](LICENSE)

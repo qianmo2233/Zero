@@ -13,11 +13,13 @@ in [`COMPATIBILITY.md`](COMPATIBILITY.md); rule status lives in
 The build checks these constraints to the extent recorded in the [rule inventory](docs/architecture/rules.md).
 Exceptions require an ADR and an expiring debt entry.
 
-1. **Four layers.** The platform layer contains `data`, `bukkit` and `paper`; `bootstrap` is the
-   composition root and `paper` depends on it. `kernel` has no `paper-api` on its classpath, `api`
-   has no implementation module, and the `bootstrap` **compile** classpath contains no implementation
-   module (`ARCH-Z22`). The resulting graph is `paper → bootstrap → api → kernel` and
-   `paper → bukkit → data → api → kernel`. The `qa` module sits outside the layers: it carries the
+1. **Four layers.** The platform layer contains `zero-data`, `zero-bukkit` and
+   `zero-paper-platform`; `zero-bootstrap` is the composition root and `zero-paper-platform` depends
+   on it. `zero-kernel` has no `paper-api` on its classpath, `zero-api` has no implementation module,
+   and the `zero-bootstrap` **compile** classpath contains no implementation module (`ARCH-Z22`).
+   The resulting graph is `zero-paper-platform → zero-bootstrap → zero-api → zero-kernel` and
+   `zero-paper-platform → zero-bukkit → zero-data → zero-api → zero-kernel`. The `zero-qa` module
+   sits outside the layers: it carries the
    repository gates and ships no production classes.
 2. **Eight owned slices.** `runtime`, `command`, `config`, `text`, `item`, `data`, `ui`, `entry`.
    A slice may import another slice's contract packages (its root package, `.spi` and declared
@@ -34,10 +36,12 @@ Exceptions require an ADR and an expiring debt entry.
 7. **No `ServiceLoader`, `META-INF/services`, package-name string literals, relative resource paths,
    runtime downloads or Bukkit internals.** Shade relocation only rewrites bytecode references.
 8. **No `Bukkit.*` static call outside `platform` and `bootstrap`.** `platform` includes the
-   `bukkit` and `paper` modules. Direct Bukkit use by consumer plugins is always allowed; the rule
+   `zero-bukkit` and `zero-paper-platform` modules. Direct Bukkit use by consumer plugins is always
+   allowed; the rule
    constrains this library's layers, not its users.
 9. **One published coordinate:** `dev.akinova:zero-paper`, which carries the Paper and
-   Folia runtime backends and the composition root. Internal modules, `qa` and the `distribution`
+   Folia runtime backends and the composition root. Internal modules, `zero-qa` and the
+   `zero-distribution`
    aggregator never deploy.
 10. **No baseline file.** A rule violation fails the build; exceptions are ADR + debt rows with an
     owner, an expiry version and an exit condition.
@@ -63,15 +67,15 @@ required 4-space indentation.
 export JAVA_HOME=/path/to/jdk-25
 
 ./mvnw -B -ntp clean verify                 # full gate set: Enforcer, tests, package, POM/JAR ITs, Spotless
-./mvnw -B -ntp -pl bootstrap -am test        # activation, integrations and upstream tests
-./mvnw -B -ntp -pl kernel test              # kernel lane: no Paper on the classpath
-./mvnw -B -ntp -pl bootstrap -am dependency:tree -Dscope=compile   # composition root: no implementation on the compile classpath
-./mvnw -B -ntp -pl distribution/paper -am verify
+./mvnw -B -ntp -pl zero-bootstrap -am test        # activation, integrations and upstream tests
+./mvnw -B -ntp -pl zero-kernel test              # kernel lane: no Paper on the classpath
+./mvnw -B -ntp -pl zero-bootstrap -am dependency:tree -Dscope=compile   # composition root: no implementation on the compile classpath
+./mvnw -B -ntp -pl zero-distribution/zero-paper -am verify
 ./mvnw spotless:apply                        # rewrite Java sources with the canonical format
 cd website && pnpm install --frozen-lockfile && pnpm build   # docs site (static export)
 ```
 
-Use `verify` when the reactor includes the `qa` gates. The coverage test reads the reports from
+Use `verify` when the reactor includes the `zero-qa` gates. The coverage test reads the reports from
 upstream modules, which generate them in their `verify` phase. Standalone examples,
 the tutorial project and benchmarks have [separate build steps](CONTRIBUTING.md#sample-plugins-and-quick-start).
 
@@ -79,10 +83,10 @@ the tutorial project and benchmarks have [separate build steps](CONTRIBUTING.md#
 
 | File | Produced by |
 | --- | --- |
-| `distribution/paper/target/structure-report.md` / `.json` | `StructureReportIT` |
-| `distribution/paper/target/zero-paper-<version>.jar` | jar + shade |
-| `distribution/paper/target/zero-paper-<version>-sources.jar` | source plugin |
-| `distribution/paper/.flattened-pom.xml` | flatten plugin (gitignored) |
+| `zero-distribution/zero-paper/target/structure-report.md` / `.json` | `StructureReportIT` |
+| `zero-distribution/zero-paper/target/zero-paper-<version>.jar` | jar + shade |
+| `zero-distribution/zero-paper/target/zero-paper-<version>-sources.jar` | source plugin |
+| `zero-distribution/zero-paper/.flattened-pom.xml` | flatten plugin (gitignored) |
 
 ## 4. Gate map
 

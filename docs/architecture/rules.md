@@ -53,13 +53,13 @@ on review, an optional environment or a missing test. **Deferred** means there i
 | Forbidden APIs, package names, resource paths, static state, file length | `SourceRulesTest` | `test` |
 | Contract packages, docs presence, ADR shape, error catalog, debt expiry | `RepositoryPolicyTest` | `test` |
 | POM scopes and allowlists | `DependencyPolicyTest` | `test` |
-| Kernel lane classpath | `KernelLaneTest` | `test` (kernel module) |
+| Kernel lane classpath | `KernelLaneTest` | `test` (`zero-kernel` module) |
 | Composition-root classpath (no implementation module) | `DependencyPolicyTest`, `ARCH-Z22` ArchUnit rule | `test` (validate + qa gate) |
-| Platform ports, catalog rendering, Paper/Folia backend wiring | `AdventureTextBackendTest`, `TaskSchedulerTest`, `PaperPlatformTest`, `FoliaRuntimeBackendTest`, `FoliaPlatformTest` | `test` (paper module) |
-| End-to-end activation, listeners, tasks, close | `ZeroIntegrationTest` (MockBukkit) | `test` (bootstrap) |
+| Platform ports, catalog rendering, Paper/Folia backend wiring | `AdventureTextBackendTest`, `TaskSchedulerTest`, `PaperPlatformTest`, `FoliaRuntimeBackendTest`, `FoliaPlatformTest` | `test` (`zero-paper-platform` module) |
+| End-to-end activation, listeners, tasks, close | `ZeroIntegrationTest` (MockBukkit) | `test` (`zero-bootstrap` module) |
 | Self-contained POM, third-party-free JAR, size budget, platform isolation | `PublishArtifactIT` (one per distribution) | `verify` (Failsafe) |
 | Structure report | `StructureReportIT` | `verify` (Failsafe) |
-| Aggregate coverage (all library modules summed) | `CoverageGateTest` reading each module report | `test` in `qa`, after upstream `verify` |
+| Aggregate coverage (all library modules summed) | `CoverageGateTest` reading each module report | `test` in `zero-qa`, after upstream `verify` |
 
 ## 3. Zero baseline
 

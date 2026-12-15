@@ -4,6 +4,14 @@ This log follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The [compatibility policy](COMPATIBILITY.md) describes the experimental 0.x API.
 See [release notes](website/content/docs/en/development/releases/index.md) for upgrade steps.
 
+## Unreleased
+
+### Changed
+
+- Maven modules now carry the `zero-` prefix: `zero-kernel`, `zero-api`, `zero-data`,
+  `zero-bukkit`, `zero-bootstrap`, `zero-paper-platform`, `zero-distribution` and `zero-qa`. Their
+  directories match the artifactIds. The published coordinate remains `dev.akinova:zero-paper`.
+
 ## [0.9.0] - 2026-12-15
 
 ### Added

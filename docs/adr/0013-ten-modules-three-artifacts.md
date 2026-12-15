@@ -30,8 +30,8 @@ JSON 存储、纯 Bukkit 适配器和 Paper Dialog API，一个发布物承载�
 
 1. **十个叶子模块 + 一个 `distribution/` 聚合器。** 目录与 artifactId：
    `kernel`、`api`、`data`、`bukkit`、`paper`、`folia`、`bootstrap`，以及
-   `distribution/universal`、`distribution/paper`、
-   `distribution/folia`。`distribution/pom.xml` 是 `packaging=pom` 的聚合器与共享
+   `distribution/universal`、`zero-distribution/zero-paper`、
+   `distribution/folia`。`zero-distribution/pom.xml` 是 `packaging=pom` 的聚合器与共享
    父 POM，自身继承 `maven.deploy.skip=true`；只有三个子模块覆盖为 `false`。
 2. **包名随模块改名。** `dev.akinova.zero.game.*` → `dev.akinova.zero.api.*`；
    `dev.akinova.zero.platform.data.json.internal` → `dev.akinova.zero.data.internal`；纯 Bukkit
@@ -77,7 +77,7 @@ JSON 存储、纯 Bukkit 适配器和 Paper Dialog API，一个发布物承载�
   代码；这正是本 ADR 要消除的重复。
 - **发布全部十个模块的 thin JAR。** 消费者需要声明多个坐标并自行对齐版本，与「一条依赖」的目标
   冲突；且 `kernel`/`api` 的公共面会被当成稳定契约。
-- **三个 distribution 各自复制全部构建配置。** 可行但重复；`distribution/pom.xml` 的
+- **三个 distribution 各自复制全部构建配置。** 可行但重复；`zero-distribution/pom.xml` 的
   pluginManagement 已经承担 shade/flatten/failsafe 配置，子模块只声明依赖。
 
 ## 复核日期

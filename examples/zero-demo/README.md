@@ -18,7 +18,7 @@ use the [Maven Shade configuration](../../docs/quickstart.md#package-zero-with-m
 ./mvnw -B -ntp install
 ./mvnw -B -ntp -f examples/zero-demo/pom.xml clean package
 out=examples/zero-demo/target
-jar --extract --file distribution/paper/target/zero-paper-0.9.0.jar \
+jar --extract --file zero-distribution/zero-paper/target/zero-paper-0.9.0.jar \
     --dir "$out/zero" dev/akinova/zero
 jar --create --file "$out/zero-demo-local.jar" \
     -C "$out/classes" . -C "$out/zero" dev/akinova/zero -C . LICENSE

@@ -93,8 +93,8 @@ jobs:
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           mkdir -p dist
-          cp distribution/paper/target/zero-paper-*.jar dist/
-          cp distribution/paper/.flattened-pom.xml "dist/zero-paper-${VERSION}.pom"
+          cp zero-distribution/zero-paper/target/zero-paper-*.jar dist/
+          cp zero-distribution/zero-paper/.flattened-pom.xml "dist/zero-paper-${VERSION}.pom"
           (cd dist && sha256sum ./*.jar ./*.pom > SHA256SUMS)
 
       - name: Create the release

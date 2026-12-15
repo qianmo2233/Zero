@@ -11,7 +11,7 @@ From the repository root, set `JAVA_HOME` to JDK 25 and run the wrapper.
 ./mvnw -B -ntp clean verify
 ```
 
-The structure report is in `distribution/paper/target/structure-report.md`.
+The structure report is in `zero-distribution/zero-paper/target/structure-report.md`.
 For a failing check, use the [rule inventory](./architecture-rules.md) to find the test
 class, responsible reviewer and any limits to its coverage.
 

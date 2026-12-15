@@ -13,7 +13,7 @@ The following commands put the sample and Zero classes in one JAR for a local te
 ./mvnw -B -ntp install
 ./mvnw -B -ntp -f examples/zero-plain/pom.xml clean package
 out=examples/zero-plain/target
-jar --extract --file distribution/paper/target/zero-paper-0.9.0.jar \
+jar --extract --file zero-distribution/zero-paper/target/zero-paper-0.9.0.jar \
     --dir "$out/zero" dev/akinova/zero
 jar --create --file "$out/zero-plain-local.jar" \
     -C "$out/classes" . -C "$out/zero" dev/akinova/zero -C . LICENSE

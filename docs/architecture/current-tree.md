@@ -11,19 +11,21 @@ and [automated checks](rules.md) describe how that design evolved.
 
 | Layer | Module | Directory | Published |
 | --- | --- | --- | --- |
-| kernel | `kernel` | `kernel/` | no |
-| api | `api` | `api/` | no |
-| platform | `data` | `data/` | no |
-| platform | `bukkit` | `bukkit/` | no |
-| platform | `paper` | `paper/` | no (shaded) |
-| bootstrap | `bootstrap` | `bootstrap/` | no |
-| gate | `qa` | `qa/` | no |
-| distribution | `zero-paper` | `distribution/paper/` | **yes** |
+| kernel | `zero-kernel` | `zero-kernel/` | no |
+| api | `zero-api` | `zero-api/` | no |
+| platform | `zero-data` | `zero-data/` | no |
+| platform | `zero-bukkit` | `zero-bukkit/` | no |
+| platform | `zero-paper-platform` | `zero-paper-platform/` | no (shaded) |
+| bootstrap | `zero-bootstrap` | `zero-bootstrap/` | no |
+| gate | `zero-qa` | `zero-qa/` | no |
+| distribution | `zero-paper` | `zero-distribution/zero-paper/` | **yes** |
 
-`distribution/pom.xml` is an internal `pom` aggregator and shared build parent; it never deploys.
-Dependency direction: `paper → bootstrap → api → kernel`; `paper → bukkit → data → api → kernel`.
-The platform implementation depends on the composition root; `bootstrap` keeps no compile dependency
-on `data`/`bukkit`/`paper` (`ARCH-Z22`). `qa` depends on every module at test scope, ships no
+`zero-distribution/pom.xml` is an internal `pom` aggregator and shared build parent; it never deploys.
+Dependency direction: `zero-paper-platform → zero-bootstrap → zero-api → zero-kernel`;
+`zero-paper-platform → zero-bukkit → zero-data → zero-api → zero-kernel`.
+The platform implementation depends on the composition root; `zero-bootstrap` keeps no compile
+dependency on `zero-data`/`zero-bukkit`/`zero-paper-platform` (`ARCH-Z22`). `zero-qa` depends on
+every module at test scope, ships no
 production classes and never publishes.
 
 ## 2. Package map
@@ -113,15 +115,15 @@ Paper-family artifact in ADR-0022.
 
 ### Follow a declaration through the code
 
-1. [ZeroPlugin](../../paper/src/main/java/dev/akinova/zero/platform/paper/ZeroPlugin.java) adds the
-   main package. [ZeroBuilder](../../bootstrap/src/main/java/dev/akinova/zero/ZeroBuilder.java)
+1. [ZeroPlugin](../../zero-paper-platform/src/main/java/dev/akinova/zero/platform/paper/ZeroPlugin.java) adds the
+   main package. [ZeroBuilder](../../zero-bootstrap/src/main/java/dev/akinova/zero/ZeroBuilder.java)
    collects explicit classes, optional scan prefixes and application settings.
-2. [ZeroDeclarations](../../bootstrap/src/main/java/dev/akinova/zero/bootstrap/internal/ZeroDeclarations.java)
+2. [ZeroDeclarations](../../zero-bootstrap/src/main/java/dev/akinova/zero/bootstrap/internal/ZeroDeclarations.java)
    combines explicit and discovered names for each declaration kind.
-3. [ZeroRuntime](../../bootstrap/src/main/java/dev/akinova/zero/bootstrap/internal/ZeroRuntime.java)
+3. [ZeroRuntime](../../zero-bootstrap/src/main/java/dev/akinova/zero/bootstrap/internal/ZeroRuntime.java)
    registers external services, binds configs, creates components and installs commands,
    listeners and scheduled tasks. Its registration ledger tracks cleanup.
-4. [ZeroServices](../../bootstrap/src/main/java/dev/akinova/zero/bootstrap/internal/ZeroServices.java)
+4. [ZeroServices](../../zero-bootstrap/src/main/java/dev/akinova/zero/bootstrap/internal/ZeroServices.java)
    initializes services on demand. [Lifecycle and rollback](../../website/content/docs/en/%28documentation%29/core-concepts/lifecycle.md)
    explains how shutdown handles partially initialized state.
 
@@ -137,8 +139,8 @@ Paper-family artifact in ADR-0022.
 | `ItemSpec.glint`, fluent `Query`, `Confirm.Answer` | `glow()`, immutable `Query` with `Op`, `Consumer<Player>` callbacks | implementation feedback recorded before 0.1.0 |
 | seven ports | nine ports | ADR-0014 adds `Platform`, `CommandInstaller` and `ConfigBinder`; `DataStore` and `TextBackend` stay; ADR-0020 adds `ListenerRegistrar` |
 | four modules, one artifact | ten leaf modules, three artifacts | ADR-0013; the artifact count returns to one in ADR-0022 |
-| Folia is a non-goal | `paper` carries both backends and `zero-paper` serves both | ADR-0022; the seed stays historical |
-| `bootstrap` constructs Paper adapters | `bootstrap` asks `Platform` | ADR-0014 |
+| Folia is a non-goal | `zero-paper-platform` carries both backends and `zero-paper` serves both | ADR-0022; the seed stays historical |
+| `zero-bootstrap` constructs Paper adapters | `zero-bootstrap` asks `Platform` | ADR-0014 |
 | the seed design says player queries are not abstracted behind an interface | `zero.selection()` exposes live player/entity/chunk queries and handles with a global-thread contract | ADR-0017; the seed stays historical |
 | the seed design's `ZeroPlugin` example only overrides `configure(...)` and requires `scan(...)` | the platform is the only required decision, declared by extending `ZeroPlugin`; the plugin main class package is scanned by default | ADR-0016/ADR-0022; the seed stays historical |
 | the entry scans a package and activates every slice eagerly | `scan` is optional, explicit `command`/`component`/`config` declarations are available, and unused slices are created on first use; `Zero.builder(JavaPlugin)` is the ordinary-plugin entry | ADR-0019; `ZeroPlugin` remains the full-lifecycle tier |

@@ -54,7 +54,7 @@ jobs:
       - name: Add the structure report to the job summary
         if: always()
         run: |
-          REPORT="distribution/paper/target/structure-report.md"
+          REPORT="zero-distribution/zero-paper/target/structure-report.md"
           if [ -f "$REPORT" ]; then
             cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -67,10 +67,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
           path: |
-            distribution/paper/target/structure-report.md
-            distribution/paper/target/structure-report.json
-            distribution/paper/target/zero-paper-*.jar
-            distribution/paper/.flattened-pom.xml
+            zero-distribution/zero-paper/target/structure-report.md
+            zero-distribution/zero-paper/target/structure-report.json
+            zero-distribution/zero-paper/target/zero-paper-*.jar
+            zero-distribution/zero-paper/.flattened-pom.xml
 
   kernel-lane:
     name: Kernel lane (no Paper)
@@ -99,11 +99,11 @@ jobs:
             maven-${{ runner.os }}-${{ runner.arch }}-kernel-
 
       - name: Test the kernel module without Paper
-        run: ./mvnw -B -ntp -pl kernel test
+        run: ./mvnw -B -ntp -pl zero-kernel test
 
       - name: Assert paper-api is absent from the kernel dependency graph
         run: |
-          ./mvnw -B -ntp -pl kernel dependency:tree \
+          ./mvnw -B -ntp -pl zero-kernel dependency:tree \
             -Dincludes=io.papermc.paper:paper-api > kernel-tree.txt
           if grep -q 'io.papermc.paper:paper-api' kernel-tree.txt; then
             cat kernel-tree.txt
@@ -138,15 +138,15 @@ jobs:
             maven-${{ runner.os }}-${{ runner.arch }}-bootstrap-
 
       - name: Test the composition root without an implementation module
-        run: ./mvnw -B -ntp -pl bootstrap -am test
+        run: ./mvnw -B -ntp -pl zero-bootstrap -am test
 
       - name: Assert no implementation module reaches bootstrap
         run: |
-          ./mvnw -B -ntp -pl bootstrap -am dependency:tree -Dscope=compile \
+          ./mvnw -B -ntp -pl zero-bootstrap -am dependency:tree -Dscope=compile \
             -DoutputFile=bootstrap-tree.txt
-          if grep -qE 'dev\.akinova:(data|bukkit|paper):.*:(compile|runtime)' \
-              bootstrap/bootstrap-tree.txt; then
-            cat bootstrap/bootstrap-tree.txt
+          if grep -qE 'dev\.akinova:zero-(data|bukkit|paper-platform):.*:(compile|runtime)' \
+              zero-bootstrap/bootstrap-tree.txt; then
+            cat zero-bootstrap/bootstrap-tree.txt
             echo 'bootstrap must not depend on a data or platform implementation module.' >&2
             exit 1
           fi
@@ -227,7 +227,7 @@ jobs:
         run: ./mvnw -B -ntp -DskipTests -Djacoco.skip=true install
 
       - name: Build the JMH suite
-        run: ./mvnw -B -ntp -f benchmarks/pom.xml package
+        run: ./mvnw -B -ntp -f zero-benchmarks/pom.xml package
 
   paper-smoke:
     name: Real Paper smoke

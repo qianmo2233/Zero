@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>dev.akinova</groupId>
+        <artifactId>zero-parent</artifactId>
+        <version>0.9.0</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>zero-bootstrap</artifactId>
+    <name>Zero :: Bootstrap</name>
+    <description>Entry points and composition root; depends on abstractions only, never on an implementation module.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>dev.akinova</groupId>
+            <artifactId>zero-kernel</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.akinova</groupId>
+            <artifactId>zero-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- The entry contract references JavaPlugin; the server provides it. -->
+        <dependency>
+            <groupId>io.papermc.paper</groupId>
+            <artifactId>paper-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains</groupId>
+            <artifactId>annotations</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mockbukkit.mockbukkit</groupId>
+            <artifactId>mockbukkit-v26.3</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>ban-implementation-dependencies</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <!-- Direct dependencies: the composition root must not compile
+                                         against a platform or data implementation. The paper
+                                         edge exists in test scope only for the integration tests,
+                                         so it is covered by the POM policy and ARCH-Z22 instead of
+                                         this coordinate-only rule. -->
+                                    <searchTransitive>false</searchTransitive>
+                                    <excludes>
+                                        <exclude>dev.akinova:zero-data</exclude>
+                                        <exclude>dev.akinova:zero-bukkit</exclude>
+                                        <exclude>dev.akinova:zero-paper-platform</exclude>
+                                        <exclude>dev.akinova:zero-distribution</exclude>
+                                        <exclude>dev.akinova:zero-qa</exclude>
+                                        <exclude>dev.akinova:zero-paper</exclude>
+                                    </excludes>
+                                </bannedDependencies>
+                            </rules>
+                            <fail>true</fail>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

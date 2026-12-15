@@ -3,7 +3,7 @@
 Status: living record. Baseline: `0.9.0`. Owner: performance owner. Review: every release and
 whenever a start-up or per-call hot path changes.
 
-[StartupBenchmark.resolveAndClose](../benchmarks/src/main/java/dev/akinova/zero/benchmarks/StartupBenchmark.java)
+[StartupBenchmark.resolveAndClose](../zero-benchmarks/src/main/java/dev/akinova/zero/benchmarks/StartupBenchmark.java)
 measures container creation, resolution of three components and close. This standalone JMH
 project uses the locally installed `zero-paper` JAR. The benchmark excludes JAR scanning,
 server startup, catalog reads and data file access. See the
@@ -15,8 +15,8 @@ From the repository root with JDK 25 on `PATH`, build the library and the standa
 
 ```bash
 ./mvnw -B -ntp install
-./mvnw -B -ntp -f benchmarks/pom.xml package
-java -jar benchmarks/target/zero-benchmarks-0.9.0.jar StartupBenchmark.resolveAndClose \
+./mvnw -B -ntp -f zero-benchmarks/pom.xml package
+java -jar zero-benchmarks/target/zero-benchmarks-0.9.0.jar StartupBenchmark.resolveAndClose \
     -f 1 -wi 1 -i 1 -w 1s -r 1s
 ```
 

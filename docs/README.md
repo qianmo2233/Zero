@@ -41,7 +41,7 @@ Use the [development index](../website/content/docs/en/development/index.md) for
 | Diagnostics | [Error codes](error-codes/README.md) and trigger tests | Diagnostics owner |
 | Module boundaries or a structural rule | [Current tree](architecture/current-tree.md), [rules](architecture/rules.md), [decisions](adr/README.md), [debt](architecture/debt.md) | Architecture owner and [slice owners](architecture/owners.md) |
 | UltiTools parity | [Comparison](architecture/ultitools-gap-audit.md) and [migration guide](migration/ultitools.md) | Architecture and release owners |
-| Startup or a hot path | [Benchmark method](benchmarks.md) and [JMH harness](../benchmarks/README.md) | Performance owner |
+| Startup or a hot path | [Benchmark method](benchmarks.md) and [JMH harness](../zero-benchmarks/README.md) | Performance owner |
 | A release | [Release checklist](../website/content/docs/en/development/releases/index.md), [notes](releases/) and [changelog](../CHANGELOG.md) | Release owner |
 | Documentation or site routing | [Site workflow](../website/content/docs/en/development/docs-site.md), [shared source map](../website/docs.config.mjs) and [local setup](../website/README.md) | Documentation owner |
 
@@ -59,7 +59,7 @@ date for measurements.
 | Output | Produced by | Commit |
 | --- | --- | --- |
 | `compatibility/api-index.json` | [API index refresh](../CONTRIBUTING.md#public-api-changes) | Yes, after review |
-| `distribution/*/target/` and `.flattened-pom.xml` | Maven packaging and verification | No |
+| `zero-distribution/zero-paper/target/` and `.flattened-pom.xml` | Maven packaging and verification | No |
 | `target/hello-zero.zip` | [Quick-start exporter](../scripts/quickstart.py) | No |
 | `website/content/docs/` | Authored Markdown, MDX and navigation for both languages | Yes |
 | `website/content/generated/` and `website/content/generated-assets/` | `pnpm sync` in `website/` | No |
