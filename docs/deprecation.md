@@ -1,6 +1,6 @@
 # Deprecation and migration ledger
 
-Status: active. Baseline: `0.9.0`.
+Status: active. Baseline: `0.10.0`.
 
 `0.x` releases are experimental, but a public type is still never removed without a changelog entry
 and a replacement. From 1.0, removal requires `@Deprecated(forRemoval = true)`, a replacement API, a
@@ -141,7 +141,9 @@ to 92 of the 100 allowed types ([ADR-0020](adr/0020-temporary-listener-api.md)).
 
 The execution-context API adds three more top-level types, `ExecutionService`, `Executor` and
 `Execution`, and one `Handle#execute` method ([ADR-0021](adr/0021-execution-contexts.md)). The
-surface moves from 92 to 95 of the 100 allowed types.
+planned surface moves from 92 to 95 of the 100 allowed types. The platform consolidation in this
+same release removes the `UniversalPlatform` entry interface (see [0.9.0 breaking
+changes](#090-breaking-changes)), so the released API index counts **94** of the 100 allowed types.
 
 | Item | Before | After |
 | --- | --- | --- |
@@ -175,6 +177,46 @@ Plugin code that used an entry interface must be recompiled.
 `PlatformFactory` remains in `api.entry`, but only as the custom-platform extension point; the
 shipped `ZeroPlugin` base class declares its platform directly. `PaperPlatform.create(plugin,
 runtimeBackend)` replaces the removed two-argument constructor for an explicit backend.
+
+## 0.10.0 additions and source-incompatible port method
+
+The resource-scope and database APIs are additive for plugin authors. No public type is removed
+and no existing method signature changes. ADR-0024 adds `ZeroScope`; ADR-0027 adds the optional
+`zero-database` coordinate, the `DataBackend` SPI, the staged query DSL and the explicit
+SQL/MongoDB migration APIs, raising the surface from 94 to 109 of the 112 allowed top-level types.
+Neither change adds a new layer, slice, platform port or controlled platform type
+([ADR-0024](adr/0024-resource-scopes.md)).
+
+The public-surface accounting also changes in this release: public nested types (builders,
+registration handles, failure records and value variants) become first-class API entries with
+`@since`, Javadoc and status, and the budget is split into 112 top-level and 40 nested public types
+([ADR-0025](adr/0025-nested-api-budget.md), top-level budget raised by
+[ADR-0027](adr/0027-zero-database.md)). `typeCount` in the index is the sum of both counts.
+
+| Item | Before | After |
+| --- | --- | --- |
+| Grouped cleanup | listeners, tasks, commands and closeable values had separate handles and owners | `zero.scope()` returns a `ZeroScope`; `listen`, `scheduler`, `command`, `own`, `onClose`, `signals` and `child` register resources and close them as a tree |
+| Command lifecycle | commands were installed once at activation; `ZERO-1201` described any command added after activation | activation `install(List)` is still one-shot; `CommandInstaller.register(Object)` registers one command at runtime for a scope and returns an individual removal handle |
+| Command port | `CommandInstaller` has `install(List)` and `uninstallAll()` | the required `register(Object)` method and nested `Registration` type are added |
+| Cleanup failure | no scope-level failure list | `closeWithFailures()` returns `ZeroScope.Failure` entries; `close()` logs with `ZERO-5007` |
+| Shutdown ordering | registration ledger, container, root signals, data/platform | outstanding top-level scopes close first, then the existing order |
+
+Custom `CommandInstaller` implementations must add `register`. A platform that cannot support
+runtime commands must fail explicitly instead of leaving the method unimplemented:
+
+```java
+@Override
+public CommandInstaller.Registration register(Object commandInstance) {
+    throw new UnsupportedOperationException(
+            "runtime command registration is not supported by this platform");
+}
+```
+
+The built-in `BukkitCommandInstaller` implements the operation for both Paper and Folia.
+`Platform` itself is unchanged, so plugins that only consume the public API and platforms that
+delegate to the built-in installer require no migration. `ZERO-1201` now covers only a repeated
+activation `install(List)`; scope commands use `register(Object)` and are not a late activation
+command.
 
 ## Planned for 1.0
 

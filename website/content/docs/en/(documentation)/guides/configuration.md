@@ -64,12 +64,24 @@ Two consequences are worth remembering:
 
 - **A failed validation changes nothing.** The fields keep their previous values, and the exception
   carries one diagnostic per path.
+- **A failed save restores the last successful snapshot.** Validation and file-write failures put the
+  in-memory model back to the state of the last successful bind/reload, so a rejected edit cannot
+  leave invalid values installed.
 - **Missing keys use the current field value.** A fresh model starts with its initializer.
   During a reload the field may already hold an operator edit, so deleting a key and reloading
   can write that edit back. Set the desired value explicitly to reset it.
 
 Existing comments, unknown keys and key order are preserved. The binder only replaces values and
-appends missing entries; it does not rewrite the file from a map.
+appends missing entries; it does not rewrite the file from a map. Write-back supports block
+mappings at any indentation step (including 4-space files), block sequences, block scalars, flow
+sequences, quoted keys and flat dotted keys. Where a value must be regenerated, string values and
+converter output are always double-quoted, so YAML keywords (`yes`, `on`), number-like strings
+(`100.00`, `1e3`), dates and multi-line text round-trip. A UTF-8 BOM is stripped on read; CRLF line
+endings are preserved on write. Inserting a new key into a flow mapping (`{...}`) is rejected with a
+clear diagnostic instead of writing a corrupt document.
+
+Known limitation: comments that live *inside* a block sequence or block scalar are replaced together
+with that value block; top-level comments and key-line inline comments survive.
 
 ## 3. Fields, paths and nesting
 
@@ -94,6 +106,9 @@ shop.limits.max-items: 16
 
 One path may not be declared both ways in the same document; that is a duplicate-key error. Two
 fields may not bind the same path either. Path segments accept letters, digits, `_` and `-`.
+A model that declares a scalar path and a child of it (for example `a` and `a.b`) is rejected with
+`ZERO-2101` before anything is written; a file whose existing scalar parent blocks a child path is
+skipped with a warning during generation and a later save reports `ZERO-2101`.
 
 Fields are usually `private`. The binder accesses fields directly. Use writable instance fields and avoid
 static fields, which fail binding. Add getters for your own code when a field is read from another class.
@@ -113,6 +128,10 @@ static fields, which fail binding. Add getters for your own code when a field is
 
 A `List`/`Set` is converted element by element with the same rules and returned as an immutable
 copy. `Map` fields are not supported; model fixed keys as fields instead.
+
+Numeric conversion is strict: an integral field accepts only an exactly integral value (`16.9` for
+an `int` is a conversion error), 64-bit overflow and float overflow are errors instead of wrapping
+or `Infinity`, and `NaN`/`Infinity` are rejected for numeric fields.
 
 The `World` conversion looks the world up at binding time. On a server where the world is not loaded
 yet, that field fails validation; bind a string and resolve the world later if the config must load
@@ -195,6 +214,11 @@ shop:
 The converter is used for a scalar field and for each element of `List<Money>`/`Set<Money>`. Return a string, boolean, number or collection of these from `write`. Reject invalid input
 with `IllegalArgumentException` in `read`. Returning `null` also fails validation.
 
+The converter is resolved by the **declared** field or element type, so an interface- or
+abstract-class-typed field works when a converter is registered for that interface; a runtime-class
+lookup is only a fallback. Converter string output is written quoted, so a numeric-looking value
+such as `"100.00"` stays a string on the next reload.
+
 Converters also apply when a missing key is appended, so a custom type round-trips from the first
 start. Registering a second converter for one type throws `IllegalArgumentException` immediately.
 
@@ -223,7 +247,7 @@ dependency explicit and fails activation if the config is missing.
 | Operation | What it does |
 | --- | --- |
 | `reload()` | Re-reads the file, validates, swaps the fields on success; keeps the previous snapshot on failure |
-| `save()` | Validates the current field values, replaces values in place (comments and unknown keys survive), appends missing keys |
+| `save()` | Validates the current field values, replaces values in place (comments and unknown keys survive), appends missing keys; a validation or write failure restores the last successful in-memory snapshot |
 | `onReload()` | Hook called after a successful reload; override to invalidate caches derived from the model |
 
 `zero.reload()` reloads the message catalog and every bound configuration in one call and returns a
@@ -265,6 +289,7 @@ to collide on a path.
 | --- | --- | --- |
 | `ZERO-2102` on start | A value failed a constraint or could not be converted | Read the `file:path` in the diagnostic |
 | `ZERO-2101` duplicate key | The same path is declared nested and flat, or by two fields | Keep one spelling |
+| `ZERO-2101` on save | A model path would become a child of an existing scalar, or a model declares a scalar and its child | Use a section for child paths and keep scalar/child names distinct; fix the model declaration |
 | Config file not created | The class was not scanned, or it is not a `@ConfigFile` | Check the package and the annotation |
 | Missing required config dependency | No registration before injection | Declare the model with `builder.config(...)` or scan it |
 | Deleted key comes back with the previous value | Reload reused the current model | Write the desired value explicitly |
@@ -278,7 +303,10 @@ to collide on a path.
 3. Run the reload command: values change without a restart; a bad value keeps the old snapshot.
 4. Change a list and confirm the order is preserved.
 5. Add an unknown key: it survives a save/reload.
-6. Remove the model from scanning and explicit declarations. A component requiring it should
+6. Round-trip the documented constructs: a block list, a `|` block scalar, a quoted key, a 4-space
+   section and a flat dotted key should still parse after `save()`, with the same values.
+7. Set a `String` field to `yes` or `100.00` and save; it must read back as the same string.
+8. Remove the model from scanning and explicit declarations. A component requiring it should
    fail activation. Without that dependency, check that the first `zero.config(...)` binds it.
 
 For a unit test, call the service with a hand-built model instead of the binder; the binder's own

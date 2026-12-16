@@ -31,4 +31,15 @@ public @interface Command {
 
     /** Whether the sender must be a server operator in addition to any permission. */
     boolean requireOp() default false;
+
+    /**
+     * Whether this class is a runtime-only command. Such a class is never discovered as an
+     * activation command and must be registered through {@code ZeroScope#command(Object)} on a
+     * scope; this keeps a per-session or per-round command in the same package as the static
+     * commands without the activation scan trying to construct it.
+     *
+     * @return {@code true} when the class is only installed by a scope
+     * @since 0.10.0
+     */
+    boolean runtimeOnly() default false;
 }

@@ -12,6 +12,11 @@ import org.bukkit.inventory.ItemStack;
 /**
  * The default platform renderer: literal and parsed text is rendered by {@link Items}, while
  * catalog keys are resolved through the plugin's {@link Messages} for the viewer's locale.
+ *
+ * <p>The renderer has exactly one marker identity: both overloads write and read the marker keys
+ * the renderer was constructed with ({@code zero.items()} receives {@link ItemMarker#forPlugin}).
+ * The no-viewer overload resolves catalog keys in the fallback locale, so a stack rendered for a
+ * console path reads back with the same {@code ItemMarker} instance (AUD-E2E-03).
  */
 public final class MessagesItemRenderer implements ItemRenderer {
 
@@ -29,7 +34,7 @@ public final class MessagesItemRenderer implements ItemRenderer {
 
     @Override
     public ItemStack render(ItemSpec spec) {
-        return Items.render(spec);
+        return Items.render(spec, messages, null, marker);
     }
 
     @Override

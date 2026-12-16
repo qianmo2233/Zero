@@ -58,7 +58,12 @@ zero.ui().open(player, menu);
 `fill` and `fillBorder` are applied at `build()` and use `putIfAbsent`: an explicit button always
 wins, whatever order you declared it in. Fill occupies every remaining slot; border occupies the
 outer ring and wins over fill on that ring. Both are inert `Button.refresh` buttons: a click is
-cancelled and keeps the menu open without doing anything.
+cancelled and keeps the menu open without doing anything. Menu buttons are returned in
+registration order by `Menu.buttons()` and slot order by the renderer.
+
+The backend cancels both clicks and drags inside its menu views. A drag that targets the player's
+own inventory while a Zero menu is open is cancelled as well, so drag behaviour is consistent with
+the click policy and cannot move rendered button icons out of the menu.
 
 ## 3. Buttons and clicks
 
@@ -108,8 +113,9 @@ Optional<Menu> current = zero.ui().current(player);
 ```
 
 `update` re-renders only when the new menu has the **same row count** as the open one. Otherwise it
-closes and reopens. This is a limitation of the inventory menu: an inventory's size is fixed when it
-is created, so a row change needs a new inventory. A same-size update preserves the displayed title. Call `open`
+closes and reopens, including the old session's `onClose` hook, exactly like `open`. This is a
+limitation of the inventory menu: an inventory's size is fixed when it is created, so a row change
+needs a new inventory. A same-size update preserves the displayed title. Call `open`
 explicitly to show a new title, and expect the previous session’s close hook to run. Build the menu with a stable row count if you want in-place
 refreshes.
 
@@ -127,13 +133,18 @@ Menu menu = Menu.builder(Text.plain("Shop"), 3)
 
 - `onClose` runs once per session, when the inventory closes, the player quits, or `close(player)` is
   called.
-- It does **not** run for `update`, and it does not run when the plugin shuts down (the backend drops
-  sessions without a close notification). Do not rely on it for persistence at shutdown; use a
-  component's `@PreDestroy` for that.
+- It does **not** run for a same-size `update`. A size-changing update counts as a reopen and runs it.
+- It **does** run when the plugin shuts down: `Zero.close()` closes open menu inventories, runs each
+  session's `onClose` exactly once and only then removes the listener. Persistence can run there,
+  but a component's `@PreDestroy` is still the better place for plugin-wide cleanup.
 - A session is bound to the player. If the player opens another menu with `open`, the previous
   session closes and its hook runs.
 - `UiService.current(player)` returns the last menu value opened or updated by this backend.
   With no session, `update` opens a menu. Check the current session before a delayed refresh.
+- A cancelled `InventoryOpenEvent` (another plugin vetoes the open) leaves no session: `isOpen` stays
+  false and `update` does not write to a detached inventory.
+- After `Zero.close()`, `open`, `update`, `notice`, `confirm` and `form` fail with `ZERO-5002`;
+  `close`, `isOpen` and `current` remain safe to call.
 
 ## 6. Pagination
 
@@ -192,6 +203,10 @@ zero.ui().confirm(player, confirm);
 `title`, `body`, `confirmLabel`, `cancelLabel`, `onConfirm` and `onCancel`; the default labels are
 English, so pass localised `Text` if your server is not English.
 
+A `Notice` can be dismissed with Escape (it has no callback). `Confirm` and `Form` disable Escape
+dismissal, so the cancel button is the only dismissal path and exactly one of the confirm/cancel
+callbacks always runs.
+
 ### Forms
 
 ```java
@@ -219,6 +234,14 @@ zero.ui().form(player, form);
 Answers arrive as `Map<String, String>`. A blank required field re-prompts instead of cancelling.
 `onCancel` runs for the cancel button. Parse the answers for your domain. Use `Double.parseDouble` for
 number inputs with fractional steps and check their range before use.
+Number answers are rendered from the Paper float value with the shortest decimal representation
+(`0.1` stays `0.1`, not `0.10000000149011612`); integer-valued numbers have no trailing `.0`.
+
+Paper's dialog API needs a live registry. On a server or test harness without it (for example
+MockBukkit) a dialog call fails with `ZERO-5008` and an actionable message instead of leaking a
+`NoSuchElementException`; use a real Paper server, or a custom `Platform` with a test presenter for
+dialog tests (the built-in builder has no presenter hook). Menus, items, commands and data still
+work under MockBukkit.
 
 ## 8. Threading
 
@@ -226,9 +249,9 @@ On Paper, call `UiService` on the main thread. Inventory callbacks execute on th
 delivery thread. A slow action blocks the server; move blocking work to
 an async task and apply the result back with `scheduler.sync`.
 
-The backend cancels inventory clicks for its own menus, removes the session on quit and releases
-sessions at shutdown. Do not keep a `Player` reference in a long-lived field; the session map is the
-only place that needs it.
+The backend cancels inventory clicks and drags for its own menus, removes the session on quit, and
+closes open inventories and runs their close hooks at shutdown. Do not keep a `Player` reference in
+a long-lived field; the session map is the only place that needs it.
 
 ## 9. Common mistakes
 
@@ -238,9 +261,10 @@ only place that needs it.
 | Menu does not refresh | Used `Button.refresh` but never called `update` | Call `UiService.update` in the action |
 | Title does not change | Inventory titles are fixed | Reopen with `open` |
 | Refresh reopens the menu | Row count changed | Keep the row count stable |
-| `onClose` never ran | Plugin shutdown does not notify | Persist in `@PreDestroy`, not in `onClose` |
+| `onClose` did not run | The plugin shut down before this version, or the session was replaced by another plugin | In `0.10.0` shutdown runs it; `Zero.close()` closes open sessions and their inventories exactly once |
 | Every slot is a gray pane | The displayed menu has no explicit buttons | Check the menu instance and slot numbers. Fill order is independent of explicit buttons |
 | Click does nothing | The slot has no button, or the click was in the player inventory | Add a button; only the top inventory is routed |
+| `ZERO-5008` on a dialog | Paper's dialog registry is unavailable (for example under MockBukkit) | Run on a real Paper server or inject a test presenter through a custom `Platform` |
 
 ## 10. How to verify it
 
@@ -248,8 +272,8 @@ only place that needs it.
 2. Right-click a button with a `BiConsumer` and check the `ClickKind`.
 3. Run an action that calls `update`; the inventory must not close.
 4. Change the row count and update; the menu reopens.
-5. Close with Escape, quit the server and run the plugin's shutdown; only the first two should call
-   `onClose`.
+5. Close the menu, quit and run the plugin's shutdown; each path should run `onClose` exactly once,
+   and shutdown should leave no open Zero inventory behind.
 6. Page through an empty, a one-page and a multi-page paged menu.
 7. Submit a form with a blank required field; it must re-prompt.
 8. Before enabling this feature on [Folia](../advanced/folia-and-regions.md), check the event

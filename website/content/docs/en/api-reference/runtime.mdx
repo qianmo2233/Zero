@@ -7,6 +7,11 @@ The runtime slice owns the container-facing types a plugin can use: scheduling, 
 annotations, diagnostics and the error model. The container itself is a mechanism; its public
 surface is small on purpose.
 
+`ZeroBuilder.enable()` is a `GLOBAL` operation: calling it off the server global thread fails with
+`ZERO-5001` before any declaration is constructed. `Zero.close()` has the same contract with one
+accepted exception — Folia disables plugins on its shutdown thread, and that context is allowed so
+cleanup still completes.
+
 ## Scheduling
 
 ### `Scheduler`
@@ -38,10 +43,10 @@ has no implicit player or region ownership.
 | Factory | Meaning |
 | --- | --- |
 | `Ticks.of(long)` | Tick count; negative is rejected. |
-| `Ticks.ofSeconds(double)` | Rounded to the nearest tick. |
-| `Ticks.of(Duration)` | Rounded from milliseconds. |
+| `Ticks.ofSeconds(double)` | Rounded to the nearest tick; `NaN`, infinity, negative and too-large values are rejected. |
+| `Ticks.of(Duration)` | Rounded from milliseconds; negative and overflowing durations are rejected. |
 | `Ticks.zero()` | Zero. |
-| `toDuration()` | Ticks as a `Duration` (50 ms per tick). |
+| `toDuration()` | Ticks as a `Duration` (50 ms per tick); never overflows to a negative duration. |
 
 ## Temporary listeners
 
@@ -89,6 +94,43 @@ registration.
 `register()` is global (`ZERO-5001` off-thread), `unregister()` and `isRegistered()` are
 caller-safe, and the filter and handler run on the event thread.
 
+## Resource scopes
+
+`zero.scope()` and `zero.scope(String name)` open independent top-level `ZeroScope` instances.
+`scope.child()` and `scope.child(String)` nest scopes. A scope owns listeners, tasks, commands,
+closeable values, cleanup callbacks and descendant scopes; its signal graph is a child of the
+enclosing scope's signal graph.
+
+| Method | Thread | Meaning |
+| --- | --- | --- |
+| `child()` / `child(String name)` | global | Create a child; a blank label is rejected, names are not unique. |
+| `isClosed()` | any | Whether the scope is closed or closing. |
+| `signals()` | global | The scope-owned `SignalScope`, created on demand; disposed last when the scope closes. |
+| `scheduler()` | any | A `Scheduler` view whose tasks belong to the scope. Scheduling follows `Scheduler`; a queued task callback does not start after close. |
+| `listen(Class, Consumer)` / `listen(Class, EventPriority, boolean, Consumer)` | global | Register one listener until close; default priority `NORMAL`. A handler failure is logged and the listener stays. |
+| `command(Object instance)` | global | Register one already-constructed `@Command` instance; no container injection or `@PostConstruct`. |
+| `own(AutoCloseable)` / `own(T, Consumer)` | global | Transfer a value and its release action to the scope. |
+| `onClose(Runnable)` | global | Add a cleanup action. |
+| `closeWithFailures()` | global | Close the subtree and return `List<ZeroScope.Failure>`; does not wait for running callbacks. |
+| `close()` | global | Same as `closeWithFailures()`, logging each failure with `ZERO-5007`. |
+
+Close order is: mark the whole subtree closed, close children in reverse creation order, release
+the parent's resources in reverse registration order, then dispose the scope's `SignalScope`.
+Cleanup failures do not stop the remaining work. Closing is idempotent; a closed scope rejects new
+work with `ZERO-5002` and scope operations off the global thread fail with `ZERO-5001`.
+`Zero.close()` closes remaining top-level scopes before the container's `@PreDestroy`; on Folia,
+hand a close from a region thread to the global context explicitly.
+
+Every mutating call returns either a `ZeroScope.Registration` or a `TaskHandle`. Closing a
+registration detaches it and releases it once; a command registration requires the global thread.
+`Registration.close()` reports its own release failure to the caller, while a scope-wide close
+collects it. `ZeroScope.Failure(scope, action, cause)` carries the diagnostic path.
+
+`scope.command(...)` registers an annotated command instance at runtime. The command shares the
+activation namespace, and removing it leaves other roots, cooldowns and async command tasks alone.
+The server command map is changed on the global thread; online command trees are refreshed on
+registration and individual removal, with refresh failures logged.
+
 ## Lifecycle annotations
 
 | Annotation | Target | Meaning |
@@ -98,10 +140,17 @@ caller-safe, and the filter and handler run on the event thread.
 | `@Autowired` | constructor, field, method, parameter | Selects an injection point. The container honors `required = false` for fields. |
 | `@Name("bean")` | type, field, parameter, method | Names a bean or selects a named one. |
 | `@Priority(n)` | type | Highest priority wins; ties are rejected. |
-| `@PostConstruct` | no-argument method | Runs once after injection. |
-| `@PreDestroy` | no-argument method | Runs once at close, in reverse component order. |
+| `@PostConstruct` | no-argument method | Runs once after injection; an overridden method annotated in both a superclass and its subclass runs once. |
+| `@PreDestroy` | no-argument method | Runs once at close, in reverse component order; override behavior is the same as `@PostConstruct`. |
 | `@PlayerCache` | field | Removes a quitting player's entry; supports `Map<UUID,?>`, `Set<UUID>`, `Map<?,UUID>`. |
-| `@Scheduled` | no-argument method | Schedules the method on the runtime scheduler. |
+| `@Scheduled` | no-argument method | Schedules the method on the runtime scheduler; parameters, `static` or a non-void return fail activation with `ZERO-4103`. |
+
+`@PlayerCache` cleanup runs on the quit-event thread when that is the global thread. On Paper that is
+the main thread; on Folia a quit event can be delivered on a region thread, and the runtime hands
+the whole purge (including an `AutoCloseable` value's `close()`, such as a `ZeroScope` or
+`SignalScope`) to the global thread with `scheduler.sync(...)`. It falls back to the event thread
+only when the scheduler is already closed during shutdown. Hand-written quit listeners must do the
+same hand-off with `zero.executors().global()`.
 
 ### `@Scheduled`
 
@@ -116,7 +165,8 @@ caller-safe, and the filter and handler run on the event thread.
 Exactly one of `period`/`periodKey` is required, and `delay`/`delayKey` cannot both be set. The
 method must be no-argument and lives on a component; private methods are accepted, static methods
 are not a component contract. A key-bound task is restarted by `Zero.reload()` with fresh timing; a
-provider failure keeps the previous schedule.
+provider failure keeps the previous schedule. A zero initial delay is valid on both server
+families: Folia normalises it to one tick, and Paper accepts zero directly.
 
 ## Diagnostics
 
@@ -199,5 +249,7 @@ and for result chains that return to a player's context, see
 [execution contexts](./execution.mdx).
 
 [Schedule work and manage player state](/docs/guides/scheduling) · [API reference](./index.mdx)
+
+[Group registrations into one lifetime](/docs/guides/scopes) · [API reference](./index.mdx)
 
 <include cwd>content/generated-assets/api-catalog/en/runtime.md</include>

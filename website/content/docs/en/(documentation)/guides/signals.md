@@ -112,13 +112,18 @@ Subscription subscription = signals.effect(ref -> {
 - The body runs immediately on the global thread, then again after any signal it read changed.
 - Writes performed by the body settle before the outer call returns.
 - `ref.onDispose(...)` registers cleanup for this evaluation.
-- The returned `Subscription` disposes the effect; `dispose()` is idempotent.
+- The returned `Subscription` disposes the effect; `dispose()` is idempotent, including after the
+  scope closed, and a disposed effect is released from the owning scope instead of being retained.
 - A first-run failure throws `ZERO-4205` and disposes the effect. A later failure is reported to the
-  scope's failure handler and the effect stays subscribed.
-- An effect must not create nodes, close scopes or dispose subscriptions; those operations fail with
-  `ZERO-4204`.
+  scope's failure handler and the effect keeps the dependencies it observed previously, so a later
+  change can retrigger recovery.
+- Creating nodes inside an effect still fails with `ZERO-4204`. Closing a scope from an effect is
+  accepted: the signal disposal is deferred until the current batch/dispatch finishes, so the
+  remaining shutdown steps still run.
 - If effects keep invalidating each other, the update guard stops after 100 dispatch rounds and
-  reports `ZERO-4206`. That is a bug in the graph, not a limit to work around.
+  reports `ZERO-4206`. The guard counts dispatch rounds, not individual effects, so a single write
+  with a large fan-out (one observer per online player) is fine. Effects run in creation order
+  within a round. That is a bug in the graph, not a limit to work around.
 
 Batch related writes so observers see one settled state:
 
@@ -150,7 +155,9 @@ Rules:
 - A child may depend on its own signals and on signals from its ancestors, including its parent.
 - A dependency on a child, a sibling or an unrelated graph fails with `ZERO-4201`.
 - Closing a child does not close the parent; closing the parent closes children first.
-- After close, using a node fails with `ZERO-4203`.
+- After close, using a node fails with `ZERO-4203`. During the scope's own close, cleanup actions
+  may write signals and dispose sibling subscriptions; the signal graph is disposed last and the
+  re-dispose of an already-disposed subscription stays a no-op.
 - `fork()` names are for failure messages only; they are not unique keys.
 
 The usual pattern is one root scope plus a child per player or per arena. `@PlayerCache` closes the
@@ -194,6 +201,9 @@ List<String> visible = names.get().valueOrElse(List.of());
 - `get().previousValue()` keeps the last successful value while a new load is in flight, so a
   view does not flash empty.
 - `refresh()` supersedes the in-flight load; a late result is discarded.
+- If the scheduler rejects the asynchronous submission (for example because the scheduler is
+  already closed), the signal publishes `AsyncValue.Error` and reports the failure instead of
+  staying in `Loading` forever.
 - Closing the scope stops delivery.
 - The loader may read an external file. Keep Bukkit objects and Zero repository calls on the
   owning server thread. Publish immutable results.

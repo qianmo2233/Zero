@@ -21,6 +21,7 @@ description: "按任务查阅 Zero 的功能指南、代码示例和 API 参考�
 | 等待玩家的下一次点击 | [调度与监听器](./scheduling.md) | [ZeroListener](../../api-reference/runtime.mdx) |
 | 库存变化时刷新已打开的菜单 | [响应式状态](./signals.md) | [SignalScope](../../api-reference/signals.mdx) |
 | 在范围内广播或查找玩家 | [选择查询](./selection.md) | [SelectionService](../../api-reference/selection.mdx) |
+| 比赛或会话结束时释放其中登记的全部资源 | [资源作用域](./scopes.md) | [ZeroScope](../../api-reference/runtime.mdx) |
 
 ## 将示例接入插件
 

@@ -8,8 +8,11 @@ import dev.akinova.zero.bukkit.runtime.internal.BukkitRuntimeBackend;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.ZeroException;
 import dev.akinova.zero.kernel.runtime.spi.TaskHandle;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -261,6 +264,51 @@ class BukkitExecutionServiceTest {
                         record ->
                                 assertThat(record.getMessage())
                                         .contains(ErrorCode.EXECUTION_FAILED.code()));
+    }
+
+    @Test
+    void aQueuedExecutionCompletesAsCancelledWhenTheServiceCloses() {
+        AtomicBoolean successRan = new AtomicBoolean();
+        AtomicReference<Throwable> error = new AtomicReference<>();
+        var execution = service.global().submit(() -> 1);
+        execution.then(value -> successRan.set(true)).onError(error::set);
+
+        service.close();
+        server.getScheduler().performTicks(2);
+
+        assertThat(execution.isDone()).isTrue();
+        assertThat(execution.handle().isCancelled()).isTrue();
+        assertThat(successRan).isFalse();
+        assertThat(error.get()).isInstanceOf(CancellationException.class);
+    }
+
+    @Test
+    void aRetiredEntityExecutionCompletesAsCancelled() {
+        Entity zombie = world.spawnEntity(new Location(world, 0, 64, 0), EntityType.ZOMBIE);
+        var execution = service.entity(zombie).submit(() -> "value");
+
+        zombie.remove();
+        server.getScheduler().performTicks(1);
+
+        assertThat(execution.isDone()).isTrue();
+        assertThat(execution.handle().isCancelled()).isTrue();
+    }
+
+    @Test
+    void cancelledAndCompletedExecutionsAreRemovedFromTheTrackingSet()
+            throws ReflectiveOperationException {
+        TaskHandle cancelled = service.global().execute(() -> {});
+        cancelled.cancel();
+        service.global().execute(() -> {});
+        server.getScheduler().performTicks(1);
+
+        assertThat(trackedTaskCount()).isZero();
+    }
+
+    private int trackedTaskCount() throws ReflectiveOperationException {
+        Field tasks = BukkitExecutionService.class.getDeclaredField("tasks");
+        tasks.setAccessible(true);
+        return ((Collection<?>) tasks.get(service)).size();
     }
 
     private boolean awaitCallback(CountDownLatch latch) throws InterruptedException {

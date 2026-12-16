@@ -25,7 +25,7 @@ public final class Order extends Entity<String> {
 | `id()` | `ID` | 实体标识符，类型为 `String`（UUID）或 `Long`（自增）。 |
 | `id(ID)` | `void` | 显式指定标识符，`save` 时会保留该值。 |
 
-实体必须是公开的具体类，有公开的无参构造器，并标注 `@Table`。根据标识符类型继承 `Entity<String>` 或 `Entity<Long>`。保存为列的字段不能标记为 static 或 transient。支持的类型有 `String`、`boolean`、`int`、`long`、`double`、`float`、对应的包装类、`UUID`、枚举和 `List`。JSON 适配器会把列表元素转换为字符串，因此请使用 `List<String>`。列名必须匹配 `[A-Za-z0-9_-]+`，且不能为 `id`。打开数据表时会执行验证。无效表名会报 `ZERO-3101`，无效的实体结构会报 `ZERO-3105`。
+实体必须是公开的具体类，有公开的无参构造器，并标注 `@Table`。根据标识符类型继承 `Entity<String>` 或 `Entity<Long>`。保存为列的字段不能标记为 static 或 transient。支持的类型有 `String`、`boolean`、`int`、`long`、`double`、`float`、对应的包装类、`UUID`、枚举和 `List`。`long`/`Long` 以精确的 64 位 JSON 整数保存，重启后不丢精度。JSON 适配器会把列表元素转换为字符串，因此请使用 `List<String>`；其他泛型元素类型会在打开表时被拒绝。列名必须匹配 `[A-Za-z0-9_-]+`，且不能为 `id`。打开数据表时会执行验证。无效表名会报 `ZERO-3101`，无效的实体结构会报 `ZERO-3105`。
 
 ## `@Table` 与 `@Column`
 
@@ -74,6 +74,8 @@ public final class Order extends Entity<String> {
 
 `Op` 的可选值包括 `EQUAL`、`NOT_EQUAL`、`GREATER`、`GREATER_OR_EQUAL`、`LESS`、`LESS_OR_EQUAL`、`IN` 和 `LIKE`。首个等值条件会使用该列按需建立的内存索引。没有等值条件的查询要扫描全表。`IN` 的参数必须是非空且不含 null 的集合。`LIKE` 不区分大小写，`%` 表示任意字符序列，`_` 表示单个字符。
 
+查询值会按声明的列类型校验：整型列传入小数或非标量值会被拒绝，而不是被静默匹配；对 null id 做相等查询返回空结果。enum 列按常量名排序。
+
 `limit` 和 `offset` 在过滤和排序之后生效。`page` 在这个窗口内分页，`count` 忽略窗口，`deleteAll(query)` 按窗口删除。
 
 ## `Page`
@@ -97,10 +99,10 @@ public final class Order extends Entity<String> {
 | `transaction()` | 打开 `Transaction`，手动提交或回滚。 |
 | `transaction(Consumer<Transaction>)` | 回调正常返回时提交，抛出异常时回滚。 |
 | `transactionReturning(Function<Transaction, R>)` | 执行带返回值的事务。 |
-| `flush()` | 等待写入线程完成，最多等待 `dataFlushTimeout`。超时会报 `ZERO-3104`。 |
+| `flush()` | 在调用线程上排空已排队批次（不需要调度器心跳），并最多等待 `dataFlushTimeout` 让另一个线程持有的写入器完成。超时会报 `ZERO-3104`。 |
 | `close()` | 同步写入所有已打开的数据表，不受刷新超时限制。交由 `Zero.close()` 调用。 |
 
-`Transaction` 提供 `commit()`、`rollback()` 和 `close()`。回调内首次打开的数据表也会加入同一事务。关闭尚未完成的事务会恢复内存快照。提交会结束事务并等待 `flush()` 完成。如果提交失败，内存与文件中的数据可能不一致。详见[事务与恢复](/docs/guides/data)。
+`Transaction` 提供 `commit()`、`rollback()` 和 `close()`。回调内首次打开的数据表也会加入同一事务。关闭尚未完成的事务会恢复内存快照。提交会结束事务、只把改动的表标记为脏并等待 `flush()` 完成。存储关闭时若仍有未完成的手动事务，会先回滚再执行关服 flush，因此未提交的行不会持久化。如果提交失败，内存与文件中的数据可能不一致。详见[事务与恢复](/docs/guides/data)。
 
 ```java
 zero.dataStore().transaction(tx -> {
@@ -112,8 +114,8 @@ zero.dataStore().transaction(tx -> {
 ## 持久化与故障处理
 
 - 文件路径为 `plugins/<Plugin>/data/<table>.json`，格式为 `{ "version": 1, "table": "...", "rows": [...] }`。
-- 损坏的文件会重命名为 `<table>.json.corrupt-<timestamp>`。数据表会以空表启动，并报告 `ZERO-3102`。
-- 写入时先强制将临时文件写入磁盘，再请求原子重命名。不支持原子移动的文件系统会改用普通替换。写入失败会报 `ZERO-3103`。
+- 损坏的文件会重命名为 `<table>.json.corrupt-<timestamp>`。数据表会以空表启动，并报告 `ZERO-3102`；JSON 解析器限制嵌套深度与文档大小，深层或超大文件会被隔离，而不是抛出 `StackOverflowError`。
+- 写入时先强制将临时文件写入磁盘，再请求原子重命名。不支持原子移动的文件系统会改用普通替换。写入失败会报 `ZERO-3103`。非有限浮点值会在写入前被拒绝，不会产生非法 JSON；唯一约束冲突会指出实际冲突的列。
 - 同一数据目录只能由一个活动的存储实例打开。第二个实例尝试打开会报 `ZERO-3106`。
 - 容量和表结构变更的说明请查阅[兼容性策略](/docs/advanced/compatibility)。
 

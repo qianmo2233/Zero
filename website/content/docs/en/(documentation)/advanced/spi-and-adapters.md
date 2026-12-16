@@ -48,7 +48,7 @@ relative to `dev.akinova.zero`.
 | `ItemRenderer` | `api.item.spi` | Render an `ItemSpec` as an `ItemStack`, including viewer-specific text. |
 | `UiBackend` | `api.ui.spi` | Track menu sessions, handle dialogs and release UI registrations on shutdown. |
 | `DataStore` | `kernel.data` | Own repositories, transactions and persistence. |
-| `CommandInstaller` | `api.command.spi` | Validate and install commands and support uninstallation. |
+| `CommandInstaller` | `api.command.spi` | Validate and install activation commands, support uninstallation, and register or remove one runtime command (`register(Object)`). |
 | `ConfigBinder` | `api.config.spi` | Bind a model and complete its initial binding after installing validated values. |
 | `ListenerRegistrar` | `api.runtime.spi` | Register one callback for one event type and remove exactly that registration. |
 

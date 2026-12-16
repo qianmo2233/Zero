@@ -263,6 +263,24 @@ class ItemsTest {
                 .isEqualTo("<untrusted>");
     }
 
+    // AUD-TEXT-01: rendering an item never throws for a malformed template; the literal is shown.
+    @Test
+    void renderingAMalformedItemTemplateNeverThrows() {
+        ItemSpec spec =
+                Items.builder(Material.DIAMOND_SWORD)
+                        .name(Text.parsed("<color:notacolor>bad"))
+                        .lore(Text.parsed("<gradient:>bad"))
+                        .build();
+
+        ItemStack stack = Items.render(spec);
+
+        assertThat(
+                        PlainTextComponentSerializer.plainText()
+                                .serialize(stack.getItemMeta().displayName()))
+                .isEqualTo("<color:notacolor>bad");
+        assertThat(Items.read(stack)).isPresent();
+    }
+
     @Test
     void specDefaultsAreStable() {
         ItemSpec spec = Items.builder(Material.STONE).build();
@@ -270,7 +288,14 @@ class ItemsTest {
         assertThat(spec.name()).isEqualTo(Optional.empty());
         assertThat(spec.lore()).isEmpty();
         assertThat(spec.glow()).isFalse();
+        assertThat(spec.glint()).isEmpty();
+        assertThat(spec.enchantments()).isEmpty();
+        assertThat(spec.tooltipHidden()).isFalse();
+        assertThat(spec.hiddenComponents()).isEmpty();
+        assertThat(spec.removedComponents()).isEmpty();
+        assertThat(spec.resetComponents()).isEmpty();
         assertThat(spec.customModelData()).isEmpty();
+        assertThat(spec.customModelDataComponent()).isEmpty();
         assertThat(spec.marker()).isEmpty();
     }
 

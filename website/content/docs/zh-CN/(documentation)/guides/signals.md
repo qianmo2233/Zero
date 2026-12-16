@@ -100,10 +100,10 @@ Subscription subscription = signals.effect(ref -> {
 - 创建后会立即在全局线程运行，此后每个已读取的 Signal 变化都会触发。
 - effect 内的写入会在外层调用返回前稳定下来。
 - `ref.onDispose(...)` 为本次求值注册 cleanup。
-- 返回的 `Subscription` 可释放 effect，`dispose()` 幂等。
-- 首次运行失败会抛出 `ZERO-4205` 并释放 effect。后续失败会报告给 scope failure handler，但 effect 仍保留订阅。
-- effect 中不能创建节点、关闭 scope 或释放 subscription，这些操作会抛出 `ZERO-4204`。
-- 若 effect 持续互相触发，更新保护会在 100 轮后停止并报告 `ZERO-4206`。应修复图中的循环，不要尝试绕过上限。
+- 返回的 `Subscription` 可释放 effect，`dispose()` 幂等（scope 关闭后再次 dispose 也是 no-op），已释放的 effect 会被移出所属 scope，不再被保留。
+- 首次运行失败会抛出 `ZERO-4205` 并释放 effect。后续失败会报告给 scope failure handler，effect 保留此前观察到的依赖，后续变化仍可触发恢复。
+- effect 中创建节点仍会抛出 `ZERO-4204`。在 effect 中关闭 scope 是允许的：信号释放会推迟到当前 batch/dispatch 结束后执行，因此剩余关闭步骤仍会完成。
+- 若 effect 持续互相触发，更新保护会在 100 个调度轮次后停止并报告 `ZERO-4206`。该上限按轮次而不是单个 effect 计数，因此一次写入带来大量观察者（例如每个在线玩家一个 effect）不会误触发；同一轮内的 effect 按创建顺序执行。应修复图中的循环，不要尝试绕过上限。
 
 将相关写入放进 batch，让观察者只看到稳定状态：
 
@@ -131,7 +131,7 @@ try (cart) {
 - 子 scope 可以依赖自身或任一祖先（含父 scope）的 Signal。
 - 依赖子节点、兄弟节点或无关图中的节点会抛出 `ZERO-4201`。
 - 关闭子 scope 不会关闭父 scope；关闭父 scope 时会先关闭子节点。
-- scope 关闭后继续使用节点会抛出 `ZERO-4203`。
+- scope 关闭后继续使用节点会抛出 `ZERO-4203`。在作用域自身关闭期间，cleanup 可以写入信号并释放兄弟 subscription；信号图最后释放，已被释放的 subscription 再次 dispose 仍为 no-op。
 - `fork()` 名称只用于错误消息，不是唯一键。
 
 常见模式是使用一个根 scope，并按玩家或竞技场创建子 scope。`@PlayerCache` 可自动关闭玩家 scope：
@@ -171,6 +171,7 @@ List<String> visible = names.get().valueOrElse(List.of());
 - `AsyncSignal<T>` 是 `ReadOnlySignal<AsyncValue<T>>`。`get()` 返回当前的 `AsyncValue.Loading`、`Data` 或 `Error`。
 - 新加载进行时，`get().previousValue()` 会保留上一次成功结果，避免界面闪为空。
 - `refresh()` 会取代正在执行的加载，迟到结果会丢弃。
+- 如果调度器拒绝异步提交（例如调度器已经关闭），信号会发布 `AsyncValue.Error` 并报告失败，不会永远停留在 `Loading`。
 - 关闭 scope 后停止投递结果。
 - loader 可以读取外部文件。Bukkit 对象和 Zero Repository 调用应留在拥有它们的服务端线程，发布不可变结果。
 

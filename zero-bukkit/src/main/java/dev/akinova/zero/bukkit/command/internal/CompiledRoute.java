@@ -182,13 +182,37 @@ final class CompiledRoute {
                 arguments[index] = context;
             } else {
                 int specIndex = parameterToSpec[index];
+                if (specIndex < 0) {
+                    // Defensive: a declaration bug must become a ZERO-1103 receipt, never an
+                    // IndexOutOfBoundsException escaping command dispatch.
+                    throw new CommandFailure(
+                            ErrorCode.INVALID_ARGUMENT,
+                            "Argument '"
+                                    + method.getParameters()[index].getName()
+                                    + "' is not bound to this route");
+                }
                 ArgumentSpec spec = specs.get(specIndex);
                 try {
                     arguments[index] = spec.parse(match.captured().get(specIndex), sender);
+                } catch (CommandFailure failure) {
+                    throw failure;
                 } catch (IllegalArgumentException failure) {
                     throw new CommandFailure(
                             ErrorCode.INVALID_ARGUMENT,
                             "Invalid <" + spec.name() + ">: " + failure.getMessage());
+                } catch (RuntimeException failure) {
+                    // A custom ArgumentType parser (or a built-in helper such as the duration
+                    // arithmetic) may throw anything; the documented contract turns every parser
+                    // failure into a ZERO-1103 binding receipt instead of crashing dispatch.
+                    throw new CommandFailure(
+                            ErrorCode.INVALID_ARGUMENT,
+                            "Invalid <"
+                                    + spec.name()
+                                    + ">: "
+                                    + failure.getClass().getSimpleName()
+                                    + (failure.getMessage() == null
+                                            ? ""
+                                            : ": " + failure.getMessage()));
                 }
             }
         }

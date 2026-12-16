@@ -15,13 +15,13 @@ Zero 是供 **Paper 和 Folia 插件开发者**使用的 Java 库。可以先在
 Paper 与 Folia 的差异保持显式：`zero.executors()` 提供 global、async、region 和 entity 四种执行
 上下文，`Execution` 链把异步结果送回玩家或实体所属的上下文，但不会假装所有 region 共享同一个线程。
 
-当前源码版本为 **0.9.0**，使用 **JDK 25**。1.0 前的 API 仍处于实验阶段。请先核对
+当前源码版本为 **0.10.0**，使用 **JDK 25**。1.0 前的 API 仍处于实验阶段。请先核对
 [支持的 Paper 版本](COMPATIBILITY.md) 和 [Folia 线程限制](website/content/docs/zh-CN/%28documentation%29/advanced/folia-and-regions.md)。
 本页与当前英文版同步，详细指南以英文为准。
 
 ## 在 Paper 上运行第一条命令
 
-[快速开始](docs/quickstart.md) 带你实现 `/hello Alex`，执行后会收到 **Hello, Alex!**。
+[快速开始](docs/quickstart.zh-CN.md) 带你实现 `/hello Alex`，执行后会收到 **Hello, Alex!**。
 教程包含 Maven 项目、两个 Java 类、消息文件和声明了 `api-version: '1.21'` 的 `plugin.yml`。
 Maven Shade 将 Zero 一起打进插件。
 
@@ -98,16 +98,17 @@ public final class HelloZero extends JavaPlugin {
 | 解析命令并注入 YAML 配置 | [命令](website/content/docs/zh-CN/%28documentation%29/guides/commands.md) · [配置](website/content/docs/zh-CN/%28documentation%29/guides/configuration.md) | [普通 JavaPlugin](examples/zero-plain/README.md) |
 | 多语言消息和物品展示 | [消息](website/content/docs/zh-CN/%28documentation%29/guides/messages.md) · [物品](website/content/docs/zh-CN/%28documentation%29/guides/items.md) | [综合示例](examples/zero-demo/README.md) |
 | 保存和查询 JSON 数据 | [数据存储](website/content/docs/zh-CN/%28documentation%29/guides/data.md) | [仓储与事务](website/content/docs/zh-CN/api-reference/data.mdx) |
+| 使用 MySQL、PostgreSQL、SQLite 或 MongoDB | [Zero Database](docs/database.md) | [显式迁移](docs/database.md#explicit-migrations) |
 | 库存变动时刷新菜单 | [菜单与对话框](website/content/docs/zh-CN/%28documentation%29/guides/menus-and-dialogs.md) · [响应式状态](website/content/docs/zh-CN/%28documentation%29/guides/signals.md) | [实用配方](docs/cookbook.md) |
 | 调度任务或筛选在线玩家 | [调度](website/content/docs/zh-CN/%28documentation%29/guides/scheduling.md) · [选择器](website/content/docs/zh-CN/%28documentation%29/guides/selection.md) | [线程模型](website/content/docs/zh-CN/%28documentation%29/core-concepts/runtime-and-threading.md) |
 | 等待玩家下一次点击或选取方块 | [调度与监听器](website/content/docs/zh-CN/%28documentation%29/guides/scheduling.md) | [实用配方](docs/cookbook.md) |
 | 排查故障 | [首次启动检查](website/content/docs/zh-CN/%28documentation%29/getting-started/troubleshooting.md) · [错误处理](website/content/docs/zh-CN/%28documentation%29/guides/errors.md) | [错误码表](docs/error-codes/README.md) |
-| 迁移或升级插件 | [从 UltiTools 迁移](docs/migration/ultitools.md) · [Zero 版本升级](docs/deprecation.md) | [0.9.0 说明](docs/releases/0.9.0.md) |
+| 迁移或升级插件 | [从 UltiTools 迁移](docs/migration/ultitools.md) · [Zero 版本升级](docs/deprecation.md) | [0.10.0 说明](docs/releases/0.10.0.md) |
 
 ## 参与开发
 
 使用 JDK 25 执行 `./mvnw -B -ntp clean verify`。发行包位于
-`zero-distribution/zero-paper/target/`。`zero-qa` 模块还会生成 `structure-report.md`。
+`zero-distribution/zero-paper/target/`，同时生成参考用的 `structure-report.md`。
 [仓库结构](docs/architecture/current-tree.md) 说明了各模块的边界和它们与公共 API 的关系。
 
 [文档地图](docs/README.md) · [构建与检查](PROJECT.md) · [贡献指南](CONTRIBUTING.md) · [文档站开发](website/README.md) · [MIT 许可证](LICENSE)

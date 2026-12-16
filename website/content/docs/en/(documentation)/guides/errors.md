@@ -60,9 +60,17 @@ code even when `diagnostics()` is empty.
 2. Fix every listed path. If a code is not familiar, look it up in
    [Error codes](../../development/error-codes.md).
 3. Restart. Activation is all-or-nothing; there is no partial instance to clean up.
-4. `ZERO-5003` (unsupported server) is planned, not emitted today: an unsupported Paper API
-   fails while the platform class loads, so check the server version and the artifact.
+4. An unsupported Paper API fails while the platform class loads, so check the server version and
+   the artifact.
 5. A `ZERO-5004` catalog warning alone allows activation. Check for a separate startup exception.
+
+### A dialog cannot be shown
+
+1. Look for `ZERO-5008`: Paper's dialog registry is unavailable — typically a MockBukkit test or a
+   server without the dialog API. Run the flow on a real Paper server, or supply a custom
+   `Platform`/`UiBackend` in tests; the built-in builder has no presenter hook.
+2. Dialogs rendered by the built-in Paper platform need a live server; menus, items, commands,
+   data and the rest of the library still work under MockBukkit.
 
 ### A command returns an error receipt
 

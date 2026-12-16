@@ -5,6 +5,10 @@ description: "运行时切片提供调度、生命周期注解、诊断、错误
 
 运行时切片提供插件与容器交互时使用的类型，涵盖调度、生命周期注解、诊断和错误模型。容器负责内部实现，只公开少量必要接口。
 
+`ZeroBuilder.enable()` 的线程约定为服务器启用线程：Paper 主线程或 Folia 的 `Server` 启用线程；在其他
+region/异步线程调用会在构造任何声明前以 `ZERO-5001` 失败。`Zero.close()` 遵循同一约定，但额外接受
+Folia 的关服线程（`server.isStopping()`），因此插件禁用仍能完成全部清理。
+
 ## 调度
 
 ### `Scheduler`
@@ -33,10 +37,10 @@ description: "运行时切片提供调度、生命周期注解、诊断、错误
 | 工厂方法 | 说明 |
 | --- | --- |
 | `Ticks.of(long)` | 通过 tick 数创建，拒绝负数。 |
-| `Ticks.ofSeconds(double)` | 将秒数四舍五入到最接近的 tick。 |
-| `Ticks.of(Duration)` | 根据毫秒数换算并四舍五入。 |
+| `Ticks.ofSeconds(double)` | 将秒数四舍五入到最接近的 tick；拒绝 `NaN`、无穷、负数与过大值。 |
+| `Ticks.of(Duration)` | 根据毫秒数换算并四舍五入；拒绝负数与溢出。 |
 | `Ticks.zero()` | 零 tick。 |
-| `toDuration()` | 返回对应的 `Duration`，每 tick 按 50 毫秒计算。 |
+| `toDuration()` | 返回对应的 `Duration`，每 tick 按 50 毫秒计算，且不会溢出为负值。 |
 
 ## 临时监听器
 
@@ -83,6 +87,38 @@ builder 背后的平台端口，由 `Platform#listenerRegistrar()` 返回。自�
 `register()` 要求全局线程（否则 `ZERO-5001`），`unregister()` 与 `isRegistered()` 可在任意线程调用，
 filter 与 handler 运行在事件线程。
 
+## 资源作用域
+
+`zero.scope()` 和 `zero.scope(String name)` 打开互相独立的顶层 `ZeroScope`；`scope.child()` 与
+`scope.child(String)` 创建嵌套作用域。作用域拥有监听器、任务、命令、可关闭值、清理回调和子作用域；
+它的信号图属于外层作用域信号图的子节点。
+
+| 方法 | 线程 | 含义 |
+| --- | --- | --- |
+| `child()` / `child(String name)` | 全局 | 创建子作用域；空白名称被拒绝，名称不要求唯一。 |
+| `isClosed()` | 任意 | 作用域是否已关闭或正在关闭。 |
+| `signals()` | 全局 | 按需创建归作用域所有的 `SignalScope`，在作用域关闭的最后释放。 |
+| `scheduler()` | 任意 | 返回任务归作用域所有的 `Scheduler` 视图；调度遵循 `Scheduler`，关闭后排队回调不会启动。 |
+| `listen(Class, Consumer)` / `listen(Class, EventPriority, boolean, Consumer)` | 全局 | 登记一个保持到关闭的监听器，默认优先级 `NORMAL`。处理器异常会记录日志，监听器保持注册。 |
+| `command(Object instance)` | 全局 | 登记一个已构造的 `@Command` 实例，不执行容器注入或 `@PostConstruct`。 |
+| `own(AutoCloseable)` / `own(T, Consumer)` | 全局 | 把值和释放动作交给作用域。 |
+| `onClose(Runnable)` | 全局 | 添加清理动作。 |
+| `closeWithFailures()` | 全局 | 关闭子树并返回 `List<ZeroScope.Failure>`；不等待正在运行的回调。 |
+| `close()` | 全局 | 与 `closeWithFailures()` 相同，但把每个失败按 `ZERO-5007` 记录为警告。 |
+
+关闭顺序为：标记整棵子树关闭，按创建逆序关闭子作用域，按登记逆序释放父作用域资源，最后释放
+本作用域的 `SignalScope`。清理失败不阻止其余清理。关闭幂等；关闭后的新操作报 `ZERO-5002`，
+在非全局线程执行作用域操作报 `ZERO-5001`。`Zero.close()` 会在容器 `@PreDestroy` 之前关闭
+仍未关闭的顶层作用域；Folia 区域线程中的关闭需要显式交给全局上下文。
+
+每个变更调用返回 `ZeroScope.Registration` 或 `TaskHandle`。关闭登记句柄会脱离并只释放一次；
+命令登记句柄必须在全局线程关闭。`Registration.close()` 把自己的释放失败抛给调用方，作用域
+整体关闭则收集失败。`ZeroScope.Failure(scope, action, cause)` 携带诊断路径。
+
+`scope.command(...)` 在运行期登记注解命令实例。命令与激活期命令共享命名空间；移除一条不影响
+其他根、冷却和异步命令任务。服务器命令表在全局线程修改；登记和单条移除会刷新在线玩家命令树，
+刷新失败只记录日志。
+
 ## 生命周期注解
 
 | 注解 | 标注位置 | 说明 |
@@ -92,10 +128,15 @@ filter 与 handler 运行在事件线程。
 | `@Autowired` | 构造器、字段、方法、参数 | 选择注入点。容器支持在字段上设置 `required = false`。 |
 | `@Name("bean")` | 类型、字段、参数、方法 | 为 Bean 命名或按名称选择 Bean。 |
 | `@Priority(n)` | 类型 | 选择优先级最高的实现，如果最高优先级并列则拒绝注入。 |
-| `@PostConstruct` | 无参方法 | 注入完成后执行一次。 |
-| `@PreDestroy` | 无参方法 | 关闭时按组件创建顺序的逆序执行一次。 |
+| `@PostConstruct` | 无参方法 | 注入完成后执行一次；父类与子类都标注的覆写方法只执行一次。 |
+| `@PreDestroy` | 无参方法 | 关闭时按组件创建顺序的逆序执行一次；继承规则同上。 |
 | `@PlayerCache` | 字段 | 移除退出玩家的缓存条目，支持 `Map<UUID,?>`、`Set<UUID>` 和 `Map<?,UUID>`。 |
-| `@Scheduled` | 无参方法 | 通过运行时调度器定时调用该方法。 |
+| `@Scheduled` | 无参方法 | 通过运行时调度器定时调用该方法；带参数、static 或非 void 返回会在激活期以 `ZERO-4103` 失败。 |
+
+`@PlayerCache` 的清理在退出事件线程就是全局线程时直接执行。Paper 上是主线程；Folia 的退出事件可能在
+region 线程触发，此时运行时会通过 `scheduler.sync(...)` 把整个 purge（含 `AutoCloseable` 值，例如
+`ZeroScope`、`SignalScope`，的 `close()`）交回全局线程；只有关服时调度器已关闭才回退到事件线程。
+手写的退出监听器必须自行通过 `zero.executors().global()` 交接。
 
 ### `@Scheduled`
 
@@ -107,7 +148,7 @@ filter 与 handler 运行在事件线程。
 | `delayKey` | `""` | 初始延迟提供器键。 |
 | `async` | `false` | 设置为 true 时在异步线程运行，默认在全局线程运行。 |
 
-`period` 和 `periodKey` 必须且只能设置一项。`delay` 和 `delayKey` 不能同时设置。方法必须是组件上的无参实例方法，允许使用私有方法。静态方法不属于组件契约。调用 `Zero.reload()` 后，使用提供器键的任务会按新时间重启。若提供器调用失败，原定时任务继续运行。
+`period` 和 `periodKey` 必须且只能设置一项。`delay` 和 `delayKey` 不能同时设置。方法必须是组件上的非 static、无参、返回 `void` 的实例方法；带参数、static 或非 void 返回会在激活期以 `ZERO-4103` 失败，允许使用私有方法。全局重复任务的初始延迟为 0 在两类服务端都合法：Folia 会归一化为 1 tick，Paper 直接接受 0。调用 `Zero.reload()` 后，使用提供器键的任务会按新时间重启。若提供器调用失败，原定时任务继续运行。
 
 ## 诊断
 

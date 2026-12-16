@@ -29,41 +29,9 @@ final class ExecutionTaskHandles {
         return handle == NONE;
     }
 
-    /** Wraps a Folia/Paper scheduled task. */
+    /** Wraps a Folia/Paper scheduled task; test-server shims may leave the state unimplemented. */
     static TaskHandle of(ScheduledTask task) {
         return new ScheduledTaskHandle(task);
-    }
-
-    /**
-     * A handle that exists before the platform returns the real task. The one-shot scheduler can
-     * therefore untrack itself even when the backend runs the action immediately.
-     */
-    static final class Mutable implements TaskHandle {
-
-        private volatile TaskHandle delegate;
-        private volatile boolean cancelled;
-
-        void attach(TaskHandle task) {
-            this.delegate = task;
-            if (cancelled) {
-                task.cancel();
-            }
-        }
-
-        @Override
-        public void cancel() {
-            cancelled = true;
-            TaskHandle current = delegate;
-            if (current != null) {
-                current.cancel();
-            }
-        }
-
-        @Override
-        public boolean isCancelled() {
-            TaskHandle current = delegate;
-            return cancelled || (current != null && current.isCancelled());
-        }
     }
 
     private static final class ScheduledTaskHandle implements TaskHandle {
@@ -78,7 +46,11 @@ final class ExecutionTaskHandles {
         @Override
         public void cancel() {
             cancelled = true;
-            task.cancel();
+            try {
+                task.cancel();
+            } catch (RuntimeException unsupported) {
+                // Some test servers do not implement ScheduledTask#cancel.
+            }
         }
 
         @Override

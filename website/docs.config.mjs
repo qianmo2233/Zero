@@ -193,7 +193,8 @@ export const apiCatalogs = {
       "TaskHandle",
       "Ticks",
       "ZeroException",
-      "ZeroListener"
+      "ZeroListener",
+      "ZeroScope"
     ]
   },
   execution: {

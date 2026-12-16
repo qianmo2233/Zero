@@ -14,9 +14,9 @@ description: "逐项把 UltiTools 模块迁移到 Zero，并规划数据导入�
 
 ## API 对照
 
-下表以 Zero `0.9.0` 为目标版本：
+下表以 Zero `0.10.0` 为目标版本：
 
-| UltiTools | Zero `0.9.0` |
+| UltiTools | Zero `0.10.0` |
 | --- | --- |
 | `UltiToolsPlugin` / `@UltiToolsModule` | 继承 `ZeroPlugin` 以自动扫描并管理关闭流程，或在普通 `JavaPlugin` 上调用 `Zero.builder(this, PaperPlatform.create(this))`（也可以实现 `PlatformFactory` 并保留 `Zero.builder(this)`） |
 | `UltiToolsAPI.connect(this)` | 不需要连接；每个插件各有一个 `Zero` 实例 |
@@ -42,6 +42,11 @@ description: "逐项把 UltiTools 模块迁移到 Zero，并规划数据导入�
 | `Menu` 点击类型回调 | `Button.of(icon, (player, kind) -> ...)` |
 | `SlotUtils.toSlotIndex(row, col)` / 声明式网格布局 | `Menu.Builder.button(row, column, ...)` 和 `fillBorder(...)` |
 | `ItemSpec.Builder#data(Valued)` / `data(NonValued)` | 方法保留；组件会应用于渲染结果，但不写入 JSON 快照 |
+| `ItemSpec.Builder#glint` / `tooltipHidden` / `hiddenInTooltip` | `glint(Boolean)`、`tooltipHidden(boolean)` 与 `hiddenComponents(...)`；typed 字段会写入快照 |
+| `ItemSpec.Builder#amount`（1..99） | `amount(int)`，范围同为 1..99 |
+| `ItemSpec.Builder#remove(...)` | `remove(DataComponentType)`（`unsetData`）或 `reset(DataComponentType)`（`resetData`） |
+| `ItemSpec` 值相等 | `equals`/`hashCode` 比较全部属性，包括文本模板 |
+| 持久化 marker `marker(NamespacedKey, PersistentDataType, value)` | 不镜像：Data Components 才是物品契约（ADR-0023），typed PDC 值保留在插件侧 |
 | `DataOperator#transaction(Callable<R>)` | `zero.dataStore().transactionReturning(tx -> ...)`；`Consumer` 形式仍是单独方法 |
 | `Menu#refresh` | `zero.ui().update(player, menu)`；行数需相同，标题变化需重新打开 |
 | 点击后刷新菜单 | `Button.refresh(icon, player -> zero.ui().update(player, next))`；`Button.of` 仍会先关闭菜单 |
@@ -72,6 +77,68 @@ description: "逐项把 UltiTools 模块迁移到 Zero，并规划数据导入�
 | `EconomyUtils` / `TeleportService` / `EmailService` | 领域逻辑保留在插件中，参阅[示例集](../cookbook/index.md) |
 
 注入 `SelectionService` 或调用 `zero.selection()`。在全局线程执行实时 Selection，避免 `ZERO-5005`。快照会冻结成员关系。将工作交给其他线程前先复制 UUID 等不可变值。快照中的 Bukkit 对象仍受线程归属约束。具体见[Selection](./selection.md)。
+
+## 迁移临时监听器
+
+UltiTools 的临时监听器为下一次匹配事件创建一个一次性监听器。Zero 保留 builder 形状，并补上
+UltiTools 留给调用方的清理：
+
+```java
+// UltiTools
+TempListener listener = TempListener.common(PlayerInteractEvent.class)
+        .filter(event -> event.getPlayer().equals(target) && event.getClickedBlock() != null)
+        .eventHandler(event -> {
+            event.getPlayer().sendMessage(Component.text("Block selected."));
+            return true;
+        })
+        .build();
+listener.register();
+```
+
+```java
+// Zero
+ZeroListener listener = zero.listener(PlayerInteractEvent.class)
+        .ignoreCancelled(true)
+        .filter(event -> event.getPlayer().equals(target) && event.getClickedBlock() != null)
+        .expiresAfter(Ticks.ofSeconds(30))
+        .eventHandler(event -> {
+            event.getPlayer().sendMessage(Component.text("Block selected."));
+            return true;
+        })
+        .build();
+listener.register();
+```
+
+迁移时需要注意的差异：
+
+- `TempListener.common(...)` 是静态入口。Zero 没有静态注册表：从 `Zero` 实例构建监听器
+  （`zero.listener(...)` 或注入 `Zero`），让实例拥有它。
+- `register()` 必须在全局线程执行（`ZERO-5001`）；命令、组件回调或同步事件处理器已经满足。
+  `unregister()` 与 `isRegistered()` 可在任意线程执行。
+- `Zero.close()` 会移除所有仍注册的监听器；handler 返回 `true` 或 `expiresAfter(...)` 到期会
+  更早移除。`unregister()` 幂等，句柄可以再次注册。
+- filter 或 handler 抛出异常时会记录并忽略，不会传播到事件系统；监听器保持注册，请让 handler
+  具备防御性。
+- 与插件同寿的监听器仍应使用实现 `Listener` 的组件；builder 只用于有明确作用域的交互。
+
+## 用资源作用域分组会话
+
+UltiTools 模块常围绕比赛或玩家会话重复同一段退出代码：移除事件监听器、取消任务、注销临时命令。
+Zero 用同一个 `ZeroScope` 替代：
+
+```java
+ZeroScope session = zero.scope("session");
+session.listen(PlayerQuitEvent.class, event -> session.close());
+session.scheduler().runRepeating(Ticks.of(20), Ticks.of(20), task -> { /* ... */ });
+session.command(new SessionCommand(dependencies));
+
+// 正常结束路径，在全局线程：
+session.close();
+```
+
+作用域会关闭监听器、任务、命令、拥有的值、子作用域及其信号图。命令是已构造的注解命令实例，
+不是新的闭包语法。在 Folia 上通过 `zero.executors().global()` 提交关闭；完整契约见
+[资源作用域指南](./scopes.md)。
 
 ## 迁移问候命令
 
@@ -184,12 +251,12 @@ public final class Greeting extends Entity<String> {
 
 只更改 import 不会迁移 SQL 表或 UltiTools 数据目录。为每个实体单独规划导出和导入，并记录旧 ID 到 `String` 或 `Long` 的映射，包括其他表中的引用关系。必须保留已有 ID 时，在保存前显式设置。先导入到全新目录并演练，重启后比较行数、键、抽样查询和物品往返结果。
 
-Repository 操作应留在全局线程。评估同步打开表的成本，以及 `flush()` 和 commit 等待写入的时间。JSON store 可在回调提交前抛错时回滚内存变更；提交期间的磁盘错误可能让不同文件处于不同版本。停止后续写入，保留受影响文件，并从已验证备份恢复后再重试。详见[数据指南](./data.md)和[容量限制](../advanced/compatibility.md#6-persistence-and-capacity-json-backend-v1)。
+Repository 操作应留在全局线程。评估同步打开表的成本，以及 `flush()` 和 commit 等待写入的时间。JSON store 可在回调提交前抛错时回滚内存变更；提交期间的磁盘错误可能让不同文件处于不同版本。停止后续写入，保留受影响文件，并从已验证备份恢复后再重试。详见[数据指南](./data.md)和[容量限制](../advanced/compatibility.md#6-persistence-and-capacity-json-default-optional-database-backends)。
 
 ## 有意保留的差异
 
 - 模块加载、UltiCloud、`/ul` 和 `/upm` 不属于 Zero。
-- `@ConditionalOnConfig`、`@Bean` / `@Configuration`、`@ContextEntry`、`@AsyncCommand(timeout)` / `@RunAsync`、`@ExceptionCatch`、类级 `@CmdTarget` 和 AOP 事务不在 `0.9.0` 核心库中。目标类型由方法参数表达。核心支持 `@UsageLimit`、按配置绑定的 `@Cooldown(key=...)` 和 `@Scheduled(periodKey=...)`。详见[非目标范围](../advanced/compatibility.md#9-non-goals)。
+- `@ConditionalOnConfig`、`@Bean` / `@Configuration`、`@ContextEntry`、`@AsyncCommand(timeout)` / `@RunAsync`、`@ExceptionCatch`、类级 `@CmdTarget` 和 AOP 事务不在 `0.10.0` 核心库中。目标类型由方法参数表达。核心支持 `@UsageLimit`、按配置绑定的 `@Cooldown(key=...)` 和 `@Scheduled(periodKey=...)`。详见[非目标范围](../advanced/compatibility.md#9-non-goals)。
 - `ConfigChangeListener` 没有 listener registry，请覆盖 `ConfigModel.onReload()`。重载钩子在新快照安装后运行。
 - 数据写入在 `flush()` 或 `close()` 前不会持久化。`save()` 会先修改内存；`zero.dataStore().transaction(tx -> ...)` 会在回调返回时提交并 flush。回调内首次通过 `zero.data(...)` 打开的表也会加入事务。
 - `@Entry` 字段支持受支持标量类型的 `List<T>` / `Set<T>`，字段错误会聚合报告。

@@ -17,7 +17,7 @@
     -->
     <groupId>dev.akinova</groupId>
     <artifactId>zero-parent</artifactId>
-    <version>0.9.0</version>
+    <version>0.10.0</version>
     <packaging>pom</packaging>
 
     <name>Zero</name>
@@ -50,6 +50,7 @@
         <module>zero-kernel</module>
         <module>zero-api</module>
         <module>zero-data</module>
+        <module>zero-database</module>
         <module>zero-bukkit</module>
         <module>zero-bootstrap</module>
         <module>zero-paper-platform</module>
@@ -96,6 +97,7 @@
         <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
         <maven-gpg-plugin.version>3.2.7</maven-gpg-plugin.version>
         <central-publishing-maven-plugin.version>0.8.0</central-publishing-maven-plugin.version>
+        <mongo.driver.version>5.5.0</mongo.driver.version>
         <build-helper-maven-plugin.version>3.6.1</build-helper-maven-plugin.version>
 
         <!-- Only the distribution publishes. The parent, the modules and qa skip. -->
@@ -103,6 +105,10 @@
 
         <!-- Set to true to rewrite compatibility/api-index.json from the current sources. -->
         <zero.api-index.write>false</zero.api-index.write>
+
+        <!-- Set to true to skip CoverageGateTest, e.g. when refreshing the API index before
+             upstream modules have produced their JaCoCo reports. -->
+        <zero.coverage.skip>false</zero.coverage.skip>
     </properties>
 
     <repositories>

@@ -28,8 +28,8 @@ that implements `PlatformFactory`.
 | `items()` | `ItemRenderer` | Item renderer. |
 | `plugin()` / `logger()` | `JavaPlugin` / `Logger` | The host plugin and its logger. |
 | `isRunning()` | `boolean` | False before activation and after close. |
-| `reload()` | `ReloadReport` | Catalogs, bound configs and key-bound schedules. |
-| `close()` | `void` | Idempotent; `GLOBAL` thread; after close, work fails with `ZERO-5002`. |
+| `reload()` | `ReloadReport` | Catalogs, bound configs and key-bound schedules; before activation finishes or during close it fails with `ZERO-5002`. |
+| `close()` | `void` | Idempotent; server activation/global thread (Folia shutdown thread is accepted); after close, work fails with `ZERO-5002`. |
 
 The runtime and scheduler are created eagerly. Other services initialize on first use. `ui()`, `data()`/`dataStore()` and an undiscovered
 `config(T)` require the global thread for that first call; `messages()`, `items()`, `selection()`,
@@ -46,7 +46,7 @@ implements `PlatformFactory`.
 | Method | Purpose |
 | --- | --- |
 | `scan(String prefix)` | Adds a package prefix to the plugin-JAR scan; optional and additive since `0.8.0`. |
-| `command(Class<?>)` | Declares one `@Command` class without a scan (`@since 0.8.0`). |
+| `command(Class<?>)` | Declares one `@Command` class without a scan (`@since 0.8.0`). A class marked `@Command(runtimeOnly = true)` is rejected here and must be registered with `ZeroScope#command(...)`. |
 | `component(Class<?>)` | Declares one `@Component`/`@Service` class without a scan (`@since 0.8.0`). |
 | `config(Class<? extends ConfigModel>)` | Declares one `@ConfigFile` model and binds it during activation (`@since 0.8.0`). |
 | `messages(String dir)` / `data(String dir)` | Catalog and data directories, relative to the plugin data folder. |
@@ -58,7 +58,7 @@ implements `PlatformFactory`.
 | `cooldown(String, IntSupplier)` | Registers a cooldown provider key (seconds). |
 | `scheduleTicks(String, ToIntFunction<Zero>)` | Registers a schedule provider key (ticks). |
 | `converter(Class<T>, ConfigConverter<T>)` | Registers a configuration converter. |
-| `enable()` | Runs `DISCOVER → VALIDATE → ACTIVATE` and returns the `Zero`; no scan and no declaration is a valid idle instance; `GLOBAL`. |
+| `enable()` | Runs `DISCOVER → VALIDATE → ACTIVATE` and returns the `Zero`; no scan and no declaration is a valid idle instance; server activation thread (`ZERO-5001` elsewhere, before any declaration is constructed). |
 
 Duplicate parser or converter types and duplicate provider keys within a registry throw
 `IllegalArgumentException`. Suggestion, cooldown and schedule keys match `[a-z0-9_.-]+`. Explicit declarations and scanned classes are merged by class name, so a class
@@ -106,11 +106,16 @@ called once after the data store closes.
 `Zero.builder(plugin)`. It is only the custom-platform extension point; `ZeroPlugin` declares its
 platform directly. For manual setup the static factories are `PaperPlatform.create(plugin)`,
 `PaperPlatform.create(plugin, runtimeBackend)` and `FoliaPlatform.create(plugin)`.
+`Platform#execution()` must return a service that `Platform#close()` closes before the scheduler;
+the built-in platforms do, and the runtime also closes an `AutoCloseable` execution service as a
+safety net.
 
 ## Threading
 
-Enable, reload and close on the global thread. Lazy factories can run on the thread that first
-requests their service. Getting an accessor and using the returned service have separate rules.
+Enable, reload and close on the server activation/global thread (Paper main thread; Folia's `Server`
+activation thread, global tick thread, or the shutdown thread while the server is stopping). Lazy
+factories can run on the thread that first requests their service. Getting an accessor and using
+the returned service have separate rules.
 For example, you can get `zero.selection()` on a worker, but live evaluation requires the global
 thread. See [runtime and threading](/docs/core-concepts/runtime-and-threading).
 

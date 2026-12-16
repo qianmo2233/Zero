@@ -335,9 +335,14 @@ public final class Messages {
     }
 
     /**
-     * Whether the loaded catalog defines this key in any locale. Missing keys render as the key
-     * itself and never throw, so this is the way to choose between a catalog entry and a fallback
-     * before rendering.
+     * Whether the loaded catalog defines this key in <strong>any</strong> locale. Missing keys
+     * render as the key itself and never throw, so this can choose between a catalog entry and a
+     * fallback before rendering.
+     *
+     * <p>This is catalog-wide and not recipient-specific: a key that only exists in a foreign
+     * locale reports {@code true}, and rendering it for a recipient whose locale chain does not
+     * define it produces the raw key. Use {@link #has(MessageKey, Audience)} when the decision must
+     * follow the recipient's locale and the fallback chain.
      *
      * @param key the catalog key
      * @return {@code true} when at least one loaded locale defines the path
@@ -349,7 +354,8 @@ public final class Messages {
     }
 
     /**
-     * Whether the loaded catalog defines this path in any locale.
+     * Whether the loaded catalog defines this path in any locale. See {@link #has(MessageKey)} for
+     * the catalog-wide caveat.
      *
      * @param path the catalog path, without the namespace
      * @return {@code true} when at least one loaded locale defines the path
@@ -361,20 +367,86 @@ public final class Messages {
     }
 
     /**
-     * Sends the catalog entry when it exists, otherwise the supplied fallback text. Framework
-     * messages use this to stay localizable without requiring every plugin to ship a catalog.
+     * Whether the catalog resolves this key for a recipient, following the recipient's locale chain
+     * and the fallback locale. This is the recipient-aware counterpart of {@link #has(MessageKey)}
+     * and is the right predicate for {@code renderOrDefault}/{@code sendOrDefault} style fallbacks.
+     *
+     * @param key the catalog key
+     * @param audience the recipient whose locale is used
+     * @return {@code true} when rendering this key for that recipient resolves a catalog entry
+     * @since 0.10.0
      */
-    public void sendOrDefault(Audience audience, MessageKey key, Text fallback, Arg... args) {
-        Text chosen = backend.hasMessage(key.path()) ? Text.key(key) : fallback;
-        send(audience, chosen, args);
+    public boolean has(MessageKey key, Audience audience) {
+        Objects.requireNonNull(key, "key");
+        return backend.hasMessage(key.path(), localeOf(audience));
     }
 
-    /** Renders a catalog entry when it exists, otherwise the supplied fallback text. */
+    /**
+     * Whether the catalog resolves this key for an explicit locale, following the locale chain and
+     * the fallback locale.
+     *
+     * @param key the catalog key
+     * @param locale the locale to resolve for
+     * @return {@code true} when rendering this key in that locale resolves a catalog entry
+     * @since 0.10.0
+     */
+    public boolean has(MessageKey key, Locale locale) {
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(locale, "locale");
+        return backend.hasMessage(key.path(), locale);
+    }
+
+    /**
+     * Whether the catalog resolves this path in this plugin's namespace for a recipient.
+     *
+     * @param path the catalog path, without the namespace
+     * @param audience the recipient whose locale is used
+     * @return {@code true} when rendering this path for that recipient resolves a catalog entry
+     * @since 0.10.0
+     */
+    public boolean has(String path, Audience audience) {
+        Objects.requireNonNull(path, "path");
+        return has(key(path), audience);
+    }
+
+    /**
+     * Sends the catalog entry when it exists, otherwise the supplied fallback text. Framework
+     * messages use this to stay localizable without requiring every plugin to ship a catalog.
+     *
+     * <p>The choice is made per recipient: when the recipient's locale chain resolves the key the
+     * localized catalog entry is sent, otherwise the fallback text is sent. This keeps the helper
+     * honest for partial catalogs where the key only exists in another locale.
+     */
+    public void sendOrDefault(Audience audience, MessageKey key, Text fallback, Arg... args) {
+        Objects.requireNonNull(audience, "audience");
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(fallback, "fallback");
+        Text catalogText = Text.key(key);
+        List<Arg> catalogArgs = mergedArguments(catalogText, args);
+        List<Arg> fallbackArgs = mergedArguments(fallback, args);
+        audience.forEachAudience(
+                recipient -> {
+                    Locale locale = localeOf(recipient);
+                    recipient.sendMessage(
+                            backend.hasMessage(key.path(), locale)
+                                    ? backend.render(catalogText, catalogArgs, locale)
+                                    : backend.render(fallback, fallbackArgs, locale));
+                });
+    }
+
+    /**
+     * Renders a catalog entry when it resolves for the audience, otherwise the supplied fallback
+     * text. The decision follows the audience locale chain and the fallback locale, unlike the
+     * catalog-wide {@link #has(MessageKey)}.
+     */
     public Component renderOrDefault(
             Audience audience, MessageKey key, Text fallback, Arg... args) {
-        return backend.hasMessage(key.path())
-                ? render(audience, key, args)
-                : render(audience, fallback, args);
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(fallback, "fallback");
+        Locale locale = localeOf(audience);
+        return backend.hasMessage(key.path(), locale)
+                ? backend.render(Text.key(key), mergedArguments(Text.key(key), args), locale)
+                : backend.render(fallback, mergedArguments(fallback, args), locale);
     }
 
     /** The namespace bound to this facade. */

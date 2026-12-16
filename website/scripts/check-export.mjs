@@ -60,6 +60,27 @@ assert.match(html('docs/development/adrs/0019-progressive-adoption'), /This reco
 assert.match(html('zh-CN/docs/getting-started/first-plugin'), /构建与验证/);
 assert.match(html('zh-CN/docs/api-reference/commands'), /类型目录/);
 assert.match(html('docs/api-reference/commands'), /CommandInstaller\.java/);
+assert.match(html('docs/api-reference/items'), /ItemSpec\.Builder/);
+assert.match(html('zh-CN/docs/api-reference/items'), /ItemSpec\.Builder/);
+assert.match(html('docs/api-reference/ui'), /Form\.TextField/);
+
+// The generated type catalogs must cover every indexed public type, including nested types.
+const apiIndex = JSON.parse(readFileSync('../compatibility/api-index.json', 'utf8'));
+for (const locale of siteI18n.languages) {
+  const dir = `content/generated-assets/api-catalog/${locale}`;
+  const files = readdirSync(dir).filter(name => name.endsWith('.md') && name !== 'summary.md');
+  const catalog = files.map(name => readFileSync(`${dir}/${name}`, 'utf8'));
+  const text = catalog.join('\n');
+  const rows = catalog.reduce((count, body) => count + body.split('\n').filter(line => line.startsWith('| [`')).length, 0);
+  assert.equal(rows, apiIndex.typeCount, `${locale}: catalog rows must equal typeCount`);
+  for (const type of apiIndex.types) {
+    assert(text.includes('`' + type.simpleName + '`'), `${locale}: catalog misses ${type.name}`);
+  }
+  const summary = readFileSync(`${dir}/summary.md`, 'utf8');
+  assert(summary.includes(`**${apiIndex.typeCount}**`), `${locale}: summary total`);
+  assert(summary.includes(`**${apiIndex.topLevelTypeCount}**`), `${locale}: summary top-level count`);
+  assert(summary.includes(`**${apiIndex.nestedTypeCount}**`), `${locale}: summary nested count`);
+}
 
 // Query the same serialized database as the browser, without running a server.
 const searchFile = readFileSync('out/api/search');

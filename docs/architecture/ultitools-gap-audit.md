@@ -1,6 +1,6 @@
 # UltiTools API and developer-experience gap audit
 
-Status: active. Baseline: `0.9.0`. Owner: architecture owner. Review: every minor release and when
+Status: active. Baseline: `0.10.0`. Owner: architecture owner. Review: every minor release and when
 the UltiTools comparison baseline moves.
 
 This comparison began in `0.3.0` and `0.4.0`. Later changes are listed by version below.
@@ -63,7 +63,10 @@ but does not belong in this batch; **non-goal** means Zero deliberately does not
 | Catalog introspection | `Messages#isDefined` | only `sendOrDefault` at the call site | closed: `Messages.has(key)` / `has(path)` |
 | Change notification | `ConfigChangeListener#onConfigReload` | none | closed: `ConfigModel.onReload()` runs after every successful reload |
 | Temporary listeners | `TempListener.common(...)`, filter/priority builder and a static registration set | none: a component `Listener` is registered only at activation | closed: `zero.listener(EventClass)` builds a scoped listener with filter, priority, `ignoreCancelled`, `expiresAfter(Ticks)` and a handler that returns `true` to remove it; the owning instance removes the rest at close |
-| Arbitrary item components | `ItemSpec.Builder#data(Valued/NonValued)` | seven controlled components only | closed: `ItemSpec.Builder.data(...)` applies any component; it stays out of the JSON snapshot, which the Javadoc and `COMPATIBILITY.md` state |
+| Arbitrary item components | `ItemSpec.Builder#data(Valued/NonValued)` | seven controlled components only | closed: `ItemSpec.Builder.data(...)` applies any component; it stays out of the JSON snapshot, which the Javadoc and `COMPATIBILITY.md` state. `0.10.0` adds typed, snapshot-safe fields for the common components and `remove`/`reset` for the rest (ADR-0023) |
+| Item tooltip, glint and value equality | `tooltipHidden`, `hiddenInTooltip`, `glint(Boolean)`, `equals`/`hashCode`, amount 1..99 | only `glow()`, no tooltip field, no equality, amount 1..64 | closed in `0.10.0`: `glint(Boolean)`, `tooltipHidden(boolean)`, `hiddenComponents(...)`, `ItemSpec.equals`/`hashCode` and the 1..99 range are typed and snapshot-safe |
+| Item component removal | `ItemSpec.Builder#remove(DataComponentType)` | raw `data(...)` could only assign | closed: `remove`/`reset` map to `ItemStack#unsetData`/`resetData` and are recorded in the snapshot |
+| Typed persistent-data markers | `marker(NamespacedKey, PersistentDataType, value)` | a single string marker | non-goal: ADR-0023 keeps Data Components as the item contract; typed PDC values stay consumer-side |
 | GUI placement helpers | `SlotUtils`, grid widgets | raw slot index only | partially closed: `Menu.Builder.button(row, column, ...)` and `fillBorder(...)`; the declarative layer stays a non-goal |
 | Transaction result | `DataOperator#transaction(Callable<R>)` | `Consumer` only | closed: `DataStore.transactionReturning(Function)` (a separate method, because an overload would be ambiguous) |
 | Form initial value | `SliderInput`/`ToggleInput` initial values | no text initial | closed: `Form.TextField.initial` and `Form.Builder.text(..., initial)` |
@@ -83,7 +86,8 @@ but does not belong in this batch; **non-goal** means Zero deliberately does not
 | [0.6.0](../releases/0.6.0.md) | Platform interfaces, automatic package discovery and the instance-based selection API | `ZeroSelectionTest`, `SelectionThreadingTest` |
 | [0.7.0](../releases/0.7.0.md) | Scoped signals, initial configuration hook and closeable cache values | `SignalShopScenarioTest`, `ZeroConfigReloadHookTest`, `PlayerCacheRegistryTest` |
 | [0.8.0](../releases/0.8.0.md) | Explicit declarations, plain JavaPlugin entry and lazy services | `ProgressiveAdoptionTest` |
-| 0.9.0 (unreleased) | UltiTools temporary listeners with instance-owned cleanup, a deadline and the `ListenerRegistrar` port; explicit Paper/Folia execution contexts and result chains | `TemporaryListenersTest`, `BukkitListenerRegistrarTest`, `ZeroTemporaryListenerTest`, `ExecutionImplTest`, `BukkitExecutionServiceTest` |
+| 0.9.0 (released 2026-12-15) | UltiTools temporary listeners with instance-owned cleanup, a deadline and the `ListenerRegistrar` port; explicit Paper/Folia execution contexts and result chains | `TemporaryListenersTest`, `BukkitListenerRegistrarTest`, `ZeroTemporaryListenerTest`, `ExecutionImplTest`, `BukkitExecutionServiceTest` |
+| 0.10.0 (2026-12-16) | Typed data-component fields, component removal/reset, modern custom model data, enchantments, value equality and 1..99 stacks, with two appended controlled platform types (ADR-0023); resource scopes that own listeners, tasks, commands and signals, with runtime command registration (ADR-0024); the audit-remediation fixes recorded in the [0.10.0 release notes](../releases/0.10.0.md) | `ItemDataComponentsTest`, `ItemJsonSnapshotTest`, `ItemIntegrationTest`, `ZeroScopeTest`, `ZeroScopeIntegrationTest`, `BukkitScopedCommandTest` |
 
 The [drift audit](current-tree.md#5-drift-audit-2026-12-09) records structural differences.
 Use the [API reference](../../website/content/docs/en/api-reference/index.mdx) for current signatures.

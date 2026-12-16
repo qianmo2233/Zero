@@ -40,7 +40,7 @@ scheduler.runAsyncRepeating(Ticks.zero(), Ticks.ofSeconds(30), task -> refreshCa
 | `runAsync(Runnable)` | 异步线程 | 否 |
 | `runAsyncRepeating(Ticks delay, Ticks period, Consumer<TaskHandle>)` | 异步线程 | 是 |
 
-重复任务的周期必须为正数，零和负数会被拒绝。重复操作会收到自己的 `TaskHandle`，可以用它停止任务。`cancel()` 幂等，`isCancelled()` 返回当前状态。
+重复任务的周期必须为正数，零和负数会被拒绝。**初始延迟**为零是合法的：Paper 在下一 tick 启动任务，Folia 后端会归一化为 1 tick，因此 `Ticks.zero()` 在两类服务端的重复任务中都可工作。重复操作会收到自己的 `TaskHandle`，可以用它停止任务。`cancel()` 幂等，`isCancelled()` 返回当前状态。
 
 每个任务都归创建它的 `Zero` 实例所有。`zero.close()` 会取消全部任务，无需自行维护 Bukkit task ID 列表。
 
@@ -137,7 +137,7 @@ public final class Restock {
 | `delayKey` | 延迟对应的 provider key |
 | `async` | 在异步线程而非全局线程运行 |
 
-`period` 和 `periodKey` 必须且只能指定一个。`delay` 与 `delayKey` 不能同时指定。方法应无参数，带参方法会在 scheduler 调用时失败。方法可以为 private，但不能是 static，因为 static 方法不属于组件实例。
+`period` 和 `periodKey` 必须且只能指定一个。`delay` 与 `delayKey` 不能同时指定。方法必须是非 static、无参数的方法；带参数、static 或其他无效声明会在激活时以 `ZERO-4103` 失败，并与其他声明错误一起汇总，而不是等到第一次 tick 才失败。方法可以为 private。父类与子类都标注的覆写方法只执行一次，而不是每个声明执行一次。
 
 ### 根据配置调整周期
 
@@ -265,7 +265,7 @@ public final class Sessions {
 | 现象 | 原因 | 修复 |
 | --- | --- | --- |
 | 调度时抛出 `IllegalArgumentException` | 延迟为负数，或重复周期不是正数 | 使用正数 `Ticks` |
-| `@Scheduled` 抛出 `ZERO-4103` | 调度声明或 provider 无效 | 提供一个正周期或已注册的 `periodKey` |
+| `@Scheduled` 抛出 `ZERO-4103` | 调度声明、provider 或方法签名（参数、static、无效返回值）无效 | 提供一个正周期或已注册的 `periodKey`，并声明非 static、无参数的方法 |
 | 竞技场结束后任务仍运行 | 没有取消条件 | 在结束事件或玩家离开时取消 |
 | `ConcurrentModificationException` | 遍历 live collection 时任务同时修改 | 遍历前先创建快照 |
 | 工作运行在线程不正确 | 使用 `runAsync` 访问世界状态 | 用 `thenOn(executors.entity(player), ...)` 或 `thenOn(executors.global(), ...)` 切回；不要假定 Folia 上所有玩家共享全局线程 |

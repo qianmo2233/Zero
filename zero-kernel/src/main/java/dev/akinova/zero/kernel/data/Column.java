@@ -18,15 +18,26 @@ import java.lang.annotation.Target;
 @Target(ElementType.FIELD)
 public @interface Column {
 
-    /** Property name; empty uses the field name. */
+    /**
+     * Property name; empty uses the field name.
+     *
+     * @since 0.1.0
+     */
     String value() default "";
 
     /**
-     * Designates the natural key and requires unique non-null values. Only one column may set this
-     * flag. The JSON backend creates equality indexes on demand for any queried column.
+     * Designates the natural key. Key values must be unique; because two unset keys are duplicates,
+     * at most one row may leave the key unset. Only one column may set this flag. The JSON backend
+     * creates equality indexes on demand for any queried column.
+     *
+     * @since 0.1.0
      */
     boolean key() default false;
 
-    /** Whether non-null values must be unique across the table. */
+    /**
+     * Whether non-null values must be unique across the table.
+     *
+     * @since 0.1.0
+     */
     boolean unique() default false;
 }

@@ -43,7 +43,7 @@ builder.suggestion("shop.categories", (sender, prefix) ->
 | `ItemRenderer` | `api.item.spi` | 将 `ItemSpec` 渲染为 `ItemStack`，包括针对查看者的文本。 |
 | `UiBackend` | `api.ui.spi` | 跟踪菜单会话、处理对话框并在关闭时释放 UI 注册。 |
 | `DataStore` | `kernel.data` | 管理仓库、事务和持久化。 |
-| `CommandInstaller` | `api.command.spi` | 验证和安装命令，并支持卸载。 |
+| `CommandInstaller` | `api.command.spi` | 验证和安装激活期命令、支持卸载，并可登记或移除一条运行时命令（`register(Object)`）。 |
 | `ConfigBinder` | `api.config.spi` | 绑定模型，并在安装已验证值后完成初始绑定。 |
 | `ListenerRegistrar` | `api.runtime.spi` | 为一个事件类型注册一个回调，并且只移除该次注册。 |
 

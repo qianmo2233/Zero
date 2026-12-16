@@ -20,6 +20,10 @@ final class EffectNode extends GraphNode implements Subscription {
     @Override
     public void dispose() {
         scope.checkGlobal("dispose an effect");
+        if (isDisposed()) {
+            // Disposing twice is a no-op, including after the owning scope closed.
+            return;
+        }
         scope.checkOpen();
         scope.checkNoEvaluation("dispose an effect");
         disposeInternal(
@@ -49,9 +53,11 @@ final class EffectNode extends GraphNode implements Subscription {
                     failure -> scope.reportFailure(SignalErrors.effectFailed(describe(), failure)));
         }
         running = true;
+        boolean committed = false;
         Evaluation evaluation = scope.beginEvaluation(this, true);
         try {
             body.accept(evaluation);
+            committed = true;
         } catch (RuntimeException | Error failure) {
             if (first) {
                 throw failure;
@@ -59,8 +65,18 @@ final class EffectNode extends GraphNode implements Subscription {
             scope.reportFailure(SignalErrors.effectFailed(describe(), failure));
         } finally {
             running = false;
-            scope.endEvaluation(evaluation);
-            lastEvaluation = evaluation;
+            if (committed) {
+                // Set the reference before ending the evaluation: ending it may drain a deferred
+                // scope close that disposes this node and runs the current cleanups.
+                lastEvaluation = evaluation;
+            }
+            scope.endEvaluation(evaluation, committed);
+            if (!committed) {
+                evaluation.runCleanups(
+                        failure ->
+                                scope.reportFailure(
+                                        SignalErrors.effectFailed(describe(), failure)));
+            }
         }
     }
 
@@ -73,6 +89,7 @@ final class EffectNode extends GraphNode implements Subscription {
             lastEvaluation.runCleanups(failureSink);
         }
         detach();
+        scope.removeNode(this);
     }
 
     @Override

@@ -4,9 +4,16 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /** Minimal JSON codec for the item snapshot; avoids a runtime Gson dependency. */
 final class Json {
+
+    /** Maximum nesting depth accepted by the parser; deeper input is a corrupt snapshot. */
+    static final int MAX_DEPTH = 64;
+
+    /** Maximum accepted snapshot length in characters; larger input is a corrupt snapshot. */
+    static final int MAX_INPUT_LENGTH = 1024 * 1024;
 
     private Json() {}
 
@@ -17,6 +24,11 @@ final class Json {
     }
 
     static Object parse(String input) {
+        Objects.requireNonNull(input, "input");
+        if (input.length() > MAX_INPUT_LENGTH) {
+            throw new IllegalArgumentException(
+                    "item snapshot exceeds the " + MAX_INPUT_LENGTH + " character limit");
+        }
         Parser parser = new Parser(input);
         Object value = parser.value();
         parser.skipWhitespace();
@@ -31,7 +43,15 @@ final class Json {
             output.append("null");
         } else if (value instanceof String text) {
             writeString(output, text);
-        } else if (value instanceof Number || value instanceof Boolean) {
+        } else if (value instanceof Number number) {
+            if (!isFinite(number)) {
+                // NaN/Infinity are not JSON and would make the whole snapshot unreadable, so
+                // reject the write instead of storing a broken value (AUD-ITEM-02).
+                throw new IllegalArgumentException(
+                        "non-finite numbers cannot be written: " + number);
+            }
+            output.append(number);
+        } else if (value instanceof Boolean) {
             output.append(value);
         } else if (value instanceof Map<?, ?> map) {
             output.append('{');
@@ -62,6 +82,14 @@ final class Json {
         }
     }
 
+    private static boolean isFinite(Number number) {
+        return switch (number) {
+            case Float floating -> Float.isFinite(floating);
+            case Double floating -> Double.isFinite(floating);
+            default -> true;
+        };
+    }
+
     private static void writeString(StringBuilder output, String value) {
         output.append('"');
         for (int index = 0; index < value.length(); index++) {
@@ -88,6 +116,7 @@ final class Json {
 
         private final String input;
         private int index;
+        private int depth;
 
         Parser(String input) {
             this.input = input;
@@ -112,44 +141,64 @@ final class Json {
 
         private Map<String, Object> object() {
             expect('{');
-            Map<String, Object> result = new LinkedHashMap<>();
-            skipWhitespace();
-            if (peek('}')) {
-                index++;
-                return result;
-            }
-            while (true) {
-                skipWhitespace();
-                String key = string();
-                skipWhitespace();
-                expect(':');
-                Object value = value();
-                result.put(key, value);
+            enter();
+            try {
+                Map<String, Object> result = new LinkedHashMap<>();
                 skipWhitespace();
                 if (peek('}')) {
                     index++;
                     return result;
                 }
-                expect(',');
+                while (true) {
+                    skipWhitespace();
+                    String key = string();
+                    skipWhitespace();
+                    expect(':');
+                    Object value = value();
+                    result.put(key, value);
+                    skipWhitespace();
+                    if (peek('}')) {
+                        index++;
+                        return result;
+                    }
+                    expect(',');
+                }
+            } finally {
+                depth--;
             }
         }
 
         private List<Object> array() {
             expect('[');
-            List<Object> result = new ArrayList<>();
-            skipWhitespace();
-            if (peek(']')) {
-                index++;
-                return result;
-            }
-            while (true) {
-                result.add(value());
+            enter();
+            try {
+                List<Object> result = new ArrayList<>();
                 skipWhitespace();
                 if (peek(']')) {
                     index++;
                     return result;
                 }
-                expect(',');
+                while (true) {
+                    result.add(value());
+                    skipWhitespace();
+                    if (peek(']')) {
+                        index++;
+                        return result;
+                    }
+                    expect(',');
+                }
+            } finally {
+                depth--;
+            }
+        }
+
+        /**
+         * Bounds the recursive descent so hostile/forward-incompatible snapshots fail fast as an
+         * {@link IllegalArgumentException} instead of a {@link StackOverflowError}.
+         */
+        private void enter() {
+            if (++depth > MAX_DEPTH) {
+                throw error("nesting deeper than " + MAX_DEPTH);
             }
         }
 

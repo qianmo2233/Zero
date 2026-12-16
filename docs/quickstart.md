@@ -17,7 +17,9 @@ The example uses Paper, `zero-paper` and Maven Shade. Only your plugin JAR goes 
 | --- | --- | --- |
 | Paper and Folia | `zero-paper` | `dev.akinova.zero.platform.paper.ZeroPlugin` |
 
-`zero-paper` is the one published coordinate, and it serves both server families. It
+`zero-paper` is the core published coordinate and serves both server families;
+`zero-database` is an optional published coordinate for databases and migrations. Core and
+database usage are documented in [Zero Database](database.md). `zero-paper` itself
 selects the adapter when your plugin starts, so the artifact and the import stay the same for a
 Folia build. A plugin targeting Folia must also meet
 [Folia's threading requirements](../website/content/docs/en/%28documentation%29/advanced/folia-and-regions.md)
@@ -25,7 +27,7 @@ before declaring `folia-supported: true` in its descriptor.
 
 ### Resolve the dependency
 
-These examples target Zero `0.9.0`. If you are working from this checkout or your repository
+These examples target Zero `0.10.0`. If you are working from this checkout or your repository
 cannot resolve that version, run the following command **from the Zero repository root** with
 JDK 25. It installs the artifact into your local Maven repository.
 
@@ -74,7 +76,7 @@ Zero in the shaded plugin. The server provides the Paper API and Adventure at ru
     <dependency>
       <groupId>dev.akinova</groupId>
       <artifactId>zero-paper</artifactId>
-      <version>0.9.0</version>
+      <version>0.10.0</version>
     </dependency>
     <dependency>
       <groupId>io.papermc.paper</groupId>
@@ -146,7 +148,7 @@ the server can reach it on the first start. Remove `maven-shade-plugin` from the
 
 ```yaml
 libraries:
-  - dev.akinova:zero-paper:0.9.0
+  - dev.akinova:zero-paper:0.10.0
 ```
 
 Paper resolves the library before the plugin main class loads. A resolution failure there prevents
@@ -184,7 +186,7 @@ public final class ZeroLoader implements PluginLoader {
         resolver.addRepository(new RemoteRepository.Builder(
                 "central", "default", MavenLibraryResolver.MAVEN_CENTRAL_DEFAULT_MIRROR).build());
         resolver.addDependency(new Dependency(
-                new DefaultArtifact("dev.akinova:zero-paper:0.9.0"), null));
+                new DefaultArtifact("dev.akinova:zero-paper:0.10.0"), null));
         builder.addLibrary(resolver);
     }
 }

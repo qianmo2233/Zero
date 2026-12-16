@@ -57,7 +57,7 @@ scheduler can cancel its tasks.
 | `runtime()`, `scheduler()` | Runtime construction | Use the same global-thread check and task ownership model. |
 | `execution()` | Injection or the first `zero.executors()` access | Return the context-bound execution service; the runtime owns it and cancels its tasks through `Platform.close()`. |
 | `config(converters)` | Declared configurations or a later on-demand bind | The factory can run more than once. |
-| `commands(messages, argumentTypes, suggestions, cooldownProviders)` | Command installation | Forward every provider map. Installation needs the message facade. |
+| `commands(messages, argumentTypes, suggestions, cooldownProviders)` | Command installation | Forward every provider map. Installation needs the message facade. The returned installer must also implement `register(Object)` for scoped runtime commands and `uninstallAll()`. |
 | `playerCacheCleanup(purge)` | At least one valid cache field | Return the listener for Zero to register. |
 | `listenerRegistrar()` | The first `zero.listener(...)` call | Return the per-event registration port; the runtime owns the temporary listeners and removes them at close. |
 | `text()`, `items(messages, marker)`, `selection()`, `execution()` | Injection or first access | Initialization may occur on the caller. A configured renderer bypasses `items`. |

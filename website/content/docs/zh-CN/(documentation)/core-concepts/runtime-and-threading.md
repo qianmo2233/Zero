@@ -7,11 +7,11 @@ description: "为每项操作选择正确线程，并了解调度器、服务初
 
 | 线程约定 | 含义 | 示例 |
 | --- | --- | --- |
-| `GLOBAL` | Paper 主线程，或 Folia 全局 tick 线程 | 绑定模型、查询仓库、求值实时选择、写入信号、关闭 Zero |
+| `GLOBAL` | 服务器启用/全局线程（Paper 主线程；Folia `Server` 启用线程或全局 tick 线程） | 启用和关闭 Zero、绑定模型、查询仓库、求值实时选择、写入信号 |
 | `ASYNC` | 工作线程 | `@Async` 命令主体、信号加载器、JSON 写入器 |
 | `CALLER` | 可在调用线程安全执行 | 创建 `Ticks`、`Text` 或 `Query`，向调度器提交工作 |
 
-只有特定操作会进行线程检查。在线程错误地执行重载或关闭时会得到 `ZERO-5001`，操作实时选择时会得到 `ZERO-5005`，修改信号时会得到 `ZERO-4202`。另一些操作完全依赖调用方遵守约定。
+只有特定操作会进行线程检查。在其他线程执行 `enable()`、重载、监听器/作用域登记或关闭时会得到 `ZERO-5001`，操作实时选择时会得到 `ZERO-5005`，修改信号时会得到 `ZERO-4202`。另一些操作完全依赖调用方遵守约定。Folia 在其 `Server` 启用线程投递插件启用、在关服线程投递禁用，两种上下文都被接受；region 与异步线程仍会失败。
 
 ## 在线程之间传递值
 
@@ -46,7 +46,7 @@ void exportOnline(Zero zero, Path file, Logger logger) {
 | `runAsync(action)` | 工作线程 | 否 |
 | `runAsyncRepeating(delay, period, action)` | 工作线程 | 是 |
 
-每次调用都会返回一个 `TaskHandle`。调度器会将 `sync` 排入队列并立即返回。重复任务会收到自己的句柄，可以自行取消。可使用 `Ticks.of(20)`、`Ticks.ofSeconds(1)` 或 `Ticks.of(Duration.ofSeconds(1))` 表示名义上的一秒。周期必须大于零。服务器卡顿可能延长实际经过的时间。
+每次调用都会返回一个 `TaskHandle`。调度器会将 `sync` 排入队列并立即返回。重复任务会收到自己的句柄，可以自行取消。可使用 `Ticks.of(20)`、`Ticks.ofSeconds(1)` 或 `Ticks.of(Duration.ofSeconds(1))` 表示名义上的一秒。周期必须大于零。服务器卡顿可能延长实际经过的时间。全局重复任务的初始延迟为零时，Folia 会归一化为 1 tick（Paper 直接接受 0）；两类服务端都会拒绝负延迟。
 
 ```java
 scheduler.runRepeating(Ticks.of(20), Ticks.of(20), task -> {
@@ -99,5 +99,14 @@ zero.executors().async(() -> database.loadPlayer(playerId))
 `executors().entity(player)` 或 `executors().region(location)` 表达该拥有权；将 Paper 回调改为异步前，
 请查看[Folia 与区域调度](../advanced/folia-and-regions.md)。
 
-关闭 `Zero` 实例会取消它的定时任务和执行上下文任务，并通过 `ZERO-5002` 拒绝新提交。取消时已经运行的
-工作线程仍可能继续执行。请让长任务可以应对关闭，并避免在阻塞全局线程的代码中等待全局线程完成工作。
+关闭 `Zero` 实例会取消它的定时任务和执行上下文任务，并通过 `ZERO-5002` 拒绝新提交。排队中、从未开始的
+执行会以取消完成，并通过 `onError` 报告 `CancellationException`；取消时已经运行的工作线程仍可能继续
+执行。请让长任务可以应对关闭，并避免在阻塞全局线程的代码中等待全局线程完成工作。
+
+Folia 在 `Server` 启用线程调用插件启用、在 `RegionShutdownThread` 调用插件禁用，二者都不是全局
+tick 线程。`ZeroPlugin` 与 `Zero.close()` 接受这两种上下文并在其中完成全部清理；正常运行时从其他
+非全局线程显式关闭仍会以 `ZERO-5001` 失败。
+关服上下文通过服务端的 `isStopping()` 探测判断，不依赖线程名匹配。
+`@PlayerCache` 的清理在退出事件线程就是全局线程时直接执行；Folia 的退出事件可能到达区域线程，此时
+运行时会通过 `scheduler.sync(...)` 把整个 purge（含 `AutoCloseable.close()`）交回全局线程，只有关服时
+调度器已关闭才回退到事件线程。手写的退出监听器必须自行通过 `zero.executors().global()` 交接。

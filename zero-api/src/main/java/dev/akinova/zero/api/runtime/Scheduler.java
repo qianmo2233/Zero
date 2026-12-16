@@ -8,7 +8,9 @@ import java.util.function.Consumer;
  * are cancelled when it closes; no Bukkit task id is exposed.
  *
  * <p>Thread affinity: {@link dev.akinova.zero.kernel.runtime.spi.Affinity#CALLER} for the
- * scheduling methods; the executed action runs on the requested thread.
+ * scheduling methods; the executed action runs on the requested thread. A scheduled action is never
+ * invoked inline before the scheduling method returns, so a {@link Scheduler} implementation may be
+ * used from an event handler or a cleanup callback without re-entering the caller.
  *
  * @since 0.1.0
  */

@@ -131,7 +131,7 @@ reconnects is visible through the same handle; while offline it is **absent**.
 | `uuid()` | Stable identifier; any thread |
 | `name()`, `health()`, `location()` | Live property views |
 | `teleport(destination)` | Action on the current player |
-| `execute(action)` | Resolves on the global thread, then queues on the owning entity context |
+| `execute(action)` | Resolves on the global thread or the target's owning region, then queues on the owning entity context |
 | `EntityHandle.isValid()`, `remove()`, `type()` | Entity-specific |
 
 Absence rules:
@@ -146,8 +146,9 @@ Use a handle when you store a target for later: an arena participant, a mail rec
 owner. Use the object directly when the operation is immediate and the player must already be
 online.
 
-`execute` is the handle-based way to return to the object's context. It requires the global thread
-because resolving the handle reads server state; the action itself runs on the entity's context:
+`execute` is the handle-based way to return to the object's context. Resolving the handle reads
+server state, so it must run on the global thread or, on Folia, the region that owns the target; the
+action itself runs on the entity's context:
 
 ```java
 PlayerHandle handle = selection.player(uuid);
@@ -155,8 +156,7 @@ handle.execute(() -> handle.health().set(20));
 ```
 
 For a Folia region callback that already holds the live `Player`, prefer
-`zero.executors().entity(player).execute(...)`; it avoids the global resolution step and does not
-throw `ZERO-5005`.
+`zero.executors().entity(player).execute(...)`; it avoids the extra resolution step.
 
 ## 7. Threading
 
@@ -167,13 +167,17 @@ throw `ZERO-5005`.
 | Terminal operations on a live selection | Global |
 | `snapshot()` / `first()` on a live selection | Global |
 | Read on a snapshot or single selection | Any |
-| Handle presence, resolution, actions, properties | Global |
+| Handle presence, resolution, actions, properties | Global, or the target's owning region thread on Folia |
 | Handle `uuid()` and obtaining an accessor | Any |
 
-An off-thread violation throws `ZeroException` with `ZERO-5005`. On Folia the handle contract is the
-global thread, not REGION or ENTITY affinity. `execute` resolves on the global thread and then queues
-on the entity context; for regional work that already holds the live entity, use
-`zero.executors().entity(entity)` instead.
+An off-thread violation throws `ZeroException` with `ZERO-5005`. On Folia a handle may be accessed on
+the global thread or on the region that owns the target; both match the server's ownership rules.
+`execute` resolves there and then queues on the entity context; for regional work that already holds
+the live entity, use `zero.executors().entity(entity)` instead.
+
+After `Zero.close()`, live queries, handle access and the factory methods fail with `ZERO-5002`. A
+snapshot or single selection captured before the close still carries its frozen membership and can
+be read, but accessing the captured server objects still follows the server's thread rules.
 
 Freeze membership on the global thread. Copy identifiers **before** handing work to a worker.
 A snapshot retains the original player objects, so passing it into an asynchronous report
@@ -206,7 +210,7 @@ Evaluating `snapshot()` *inside* the worker on a live selection throws `ZERO-500
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `ZERO-5005` | Terminal operation off the global thread | Move it to the main thread or snapshot first |
+| `ZERO-5005` | Live terminal operation outside the global thread, or handle access outside the global/owning-region context | Move it to the right thread or snapshot first |
 | Selection sees stale players | You kept a `List<Player>` from an old result | Keep a live selection or take a fresh snapshot |
 | Player reconnected but code still points at the old object | You stored a `Player` reference | Store a `PlayerHandle` |
 | `NoSuchElementException` | You read a property on an absent handle | Check `isPresent()` or use `ifPresent` |
@@ -222,8 +226,8 @@ Evaluating `snapshot()` *inside* the worker on a live selection throws `ZERO-500
 4. Take a snapshot, move a player, and confirm the snapshot membership did not change.
 5. Store a `PlayerHandle`, disconnect and reconnect, and confirm the same handle resolves the player.
 6. Call a live terminal operation from an async task; expect `ZERO-5005`.
-7. On Folia, repeat step 6 from a region callback; still `ZERO-5005` unless you hopped to the global
-   thread.
+7. On Folia, access a handle from the region that owns the target (allowed) and from an unrelated
+   region/async thread (expect `ZERO-5005`).
 
 For unit tests, test the business rule against a plain list, or inject a fake `SelectionService`
 that returns a snapshot. The real ordering and permission behaviour is covered by the platform tests;

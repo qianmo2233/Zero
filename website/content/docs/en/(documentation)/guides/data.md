@@ -12,9 +12,12 @@ wallets. This guide defines two tables and records an order and a debit in one t
   thread**. Opening a table reads and parses its entire file synchronously.
 - A normal `save` updates memory immediately. One background writer persists dirty tables.
   Avoid assuming that a returned entity is already on disk.
-- `flush()` and transaction commit wait for the writer. Shutdown synchronously rewrites every
-  open table. Account for this work when sizing a table or deciding how often to commit.
+- `flush()` and transaction commit drain pending writes on the calling thread, so they complete on
+  the global thread without waiting for a scheduler heartbeat. Shutdown synchronously rewrites
+  every open table. Account for this work when sizing a table or deciding how often to commit.
 - Use one store per directory. A second live store fails with `ZERO-3106`.
+- Closing the store with an unfinished manual transaction rolls it back; uncommitted rows never
+  reach disk. A transaction rewrites only the tables it touched.
 
 The examples use the data contracts from `dev.akinova.zero.kernel.data`. Place each public
 class in its own file in the plugin package.
@@ -63,8 +66,10 @@ Rules the metadata checks before the table opens:
 - no column is named `id` — the identifier is implicit.
 
 Supported column types: `String`, `boolean`/`Boolean`, `int`/`Integer`, `long`/`Long`,
-`double`/`Double`, `float`/`Float`, `UUID`, `List` and enums. Use `List<String>` because the adapter converts elements to
-strings on disk. Flatten nested objects into scalar fields.
+`double`/`Double`, `float`/`Float`, `UUID`, `List` and enums. `long`/`Long` values are stored with
+exact 64-bit JSON integers, so snowflake ids and nanosecond timestamps survive a restart. Use
+`List<String>`: the adapter converts elements to strings on disk and rejects other generic element
+types when the table opens. Flatten nested objects into scalar fields.
 
 ### Identifiers
 
@@ -159,6 +164,10 @@ Query.where("item", Query.Op.LIKE, "DIA%");
 
 - The first equality condition selects candidates using an index built on first use. Queries
   without an equality condition scan the table.
+- Query values are validated against the column type. A fractional value for an integral column, a
+  value that is not a scalar, or a list against a scalar column is a binding error instead of a
+  silent match; equality against a null id returns no rows.
+- Enums sort by constant name, not declaration order.
 - `limit` and `offset` apply after filtering and ordering.
 - `count(query)` counts the filter result, not the window.
 - `page(query, index, size)` pages inside the window produced by `query`.
@@ -203,8 +212,9 @@ zero.dataStore().transaction(tx -> {
 - `transactionReturning` returns a value.
 - A table first opened inside the callback joins the transaction.
 - Transactions cannot be nested; starting a second one throws.
-- `commit()` finishes the transaction, marks all opened tables dirty and waits for `flush()`.
-  If this wait fails, the transaction has already ended. Check the files before retrying.
+- `commit()` finishes the transaction, marks only the tables touched by the transaction dirty and
+  waits for `flush()`. If this wait fails, the transaction has already ended. Check the files
+  before retrying.
 
 The manual form exists for code that cannot use a callback:
 
@@ -215,7 +225,8 @@ try (DataStore.Transaction tx = zero.dataStore().transaction()) {
 }
 ```
 
-Closing an unfinished manual transaction rolls it back. The store writes separate JSON files.
+Closing an unfinished manual transaction rolls it back; the same rollback happens if the store
+itself closes while a manual transaction is still open. The store writes separate JSON files.
 A crash or disk error can leave some tables persisted and others pending. Keep backups if you
 need to reconcile multiple tables, and never retry a debit based only on a flush timeout.
 
@@ -224,13 +235,22 @@ need to reconcile multiple tables, and never retry a debit based only on a flush
 - A write applies to memory and marks the table dirty.
 - A single writer forces each temporary file to disk and requests an atomic move. If the
   filesystem lacks atomic moves, the writer falls back to ordinary replacement.
-- `flush()` waits for the writer to drain, up to the configured timeout (five seconds by default).
+- `flush()` claims the queued batch (or the current dirty set) and writes it on the calling
+  thread. It no longer waits for a Bukkit async task, so a global-thread transaction commit does
+  not deadlock; the configured timeout (five seconds by default) still bounds the wait for a writer
+  that another thread is already running.
 - `zero.close()` rewrites all open tables synchronously and releases the store lock. The
-  `dataFlushTimeout` limit does not bound shutdown.
+  `dataFlushTimeout` limit does not bound shutdown, and an unfinished transaction is rolled back
+  before that flush.
 - A failed write can surface as `ZERO-3103` on flush. A timeout is `ZERO-3104`. Check storage
   and permissions. A second flush alone does not guarantee a retry of failed writes.
 - A corrupt file is renamed `<table>.json.corrupt-<timestamp>`, the table starts empty and reports
-  `ZERO-3102`. The corrupt file is evidence, not deleted.
+  `ZERO-3102`. The corrupt file is evidence, not deleted. Normalisation happens on ordinary
+  replacement filesystems as well, and the JSON codec caps nesting depth and document size so an
+  adversarial or truncated file is quarantined instead of raising `StackOverflowError`.
+- Non-finite floating-point values (`NaN`, `Infinity`) are rejected before a write, so one bad
+  value can never invalidate an entire table file.
+- A unique-column violation names the column that actually collided.
 - A data directory can be opened by one live store. A second one reports `ZERO-3106`.
 
 Do not call `dataStore().close()` yourself; `Zero` owns it.

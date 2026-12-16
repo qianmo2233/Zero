@@ -8,13 +8,15 @@ thread says nothing about the methods you can call on that service.
 
 | Affinity | Meaning | Examples |
 | --- | --- | --- |
-| `GLOBAL` | Main thread on Paper, global tick thread on Folia | Binding models, querying repositories, evaluating a live selection, writing signals, closing Zero |
+| `GLOBAL` | Server activation/global thread (Paper main thread; Folia `Server` activation thread or global tick thread) | Enabling and closing Zero, binding models, querying repositories, evaluating a live selection, writing signals |
 | `ASYNC` | Worker thread | An `@Async` command body, a signal loader, the JSON writer |
 | `CALLER` | Safe on the calling thread | Constructing `Ticks`, `Text` or `Query`, submitting work to the scheduler |
 
-Thread checks exist for specific operations. Expect `ZERO-5001` for off-thread reload or close,
-`ZERO-5005` for live selections and `ZERO-4202` for signal mutation. Some operations rely entirely
-on the caller to respect the contract.
+Thread checks exist for specific operations. Expect `ZERO-5001` for off-thread `enable()`, reload,
+listener/scope registration or close, `ZERO-5005` for live selections and `ZERO-4202` for signal
+mutation. Some operations rely entirely on the caller to respect the contract. Folia delivers
+plugin enable on its `Server` activation thread and disable on its shutdown thread; both contexts
+are accepted, while region and async threads still fail.
 
 ## Move values between threads
 
@@ -57,7 +59,8 @@ including reads and transactions, on the global thread.
 Each call returns a `TaskHandle`. The scheduler queues `sync` and returns immediately. A repeating
 action receives its own handle and can cancel itself. Use `Ticks.of(20)`, `Ticks.ofSeconds(1)`
 or `Ticks.of(Duration.ofSeconds(1))` for a nominal second. Periods must be positive. Server lag can
-extend elapsed wall time.
+extend elapsed wall time. A zero initial delay for a global repeating task is normalised to one
+tick on Folia (Paper accepts zero directly); negative delays are rejected on both families.
 
 ```java
 scheduler.runRepeating(Ticks.of(20), Ticks.of(20), task -> {
@@ -123,6 +126,18 @@ check [Folia and region scheduling](../advanced/folia-and-regions.md) before ada
 callbacks.
 
 Closing a `Zero` instance cancels its scheduled tasks and its execution-context tasks and rejects
-new submissions with `ZERO-5002`. A worker already running can finish after cancellation. Design
-long-running work to tolerate shutdown and avoid waiting for the global thread from code that blocks
-that thread.
+new submissions with `ZERO-5002`. A queued execution that never started completes as cancelled and
+reports `CancellationException` through `onError`; a worker already running can finish after
+cancellation. Design long-running work to tolerate shutdown and avoid waiting for the global thread
+from code that blocks that thread.
+
+Folia calls plugin enable on its `Server` activation thread and plugin disable on its
+`RegionShutdownThread`, neither of which is the global tick thread. `ZeroPlugin` and `Zero.close()`
+accept both contexts and run the full cleanup there; an explicit close from another off-thread
+context during normal operation still fails with `ZERO-5001`. The
+shutdown context is detected with the server's `isStopping()` probe, not by matching a thread name.
+The `@PlayerCache` purge runs on the quit-event thread when that is the global thread. On Folia a
+quit event can arrive on a region thread; the runtime hands the whole purge (including
+`AutoCloseable.close()`) to the global thread with `scheduler.sync(...)`, falling back to the event
+thread only when the scheduler is already closed during shutdown. Hand-written quit listeners must
+do the same hand-off with `zero.executors().global()`.

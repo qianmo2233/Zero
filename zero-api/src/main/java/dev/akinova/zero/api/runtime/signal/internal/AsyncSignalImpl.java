@@ -60,8 +60,15 @@ final class AsyncSignalImpl<T> implements AsyncSignal<T>, TrackedSignal {
         try {
             scheduler.runAsync(() -> load(token));
         } catch (RuntimeException failure) {
-            // The scheduler is closed; the owning scope is closing as well.
+            // A closed scheduler must not leave the signal in Loading forever: publish the failure
+            // and report it, so the consumer can distinguish "loading" from "never scheduled".
             stop();
+            try {
+                state.set(AsyncValue.error(failure));
+            } catch (RuntimeException stateFailure) {
+                // The owning scope is already closing; the failure report below remains the trace.
+            }
+            scope.reportFailure(SignalErrors.asyncFailed("start its loader", failure));
         }
     }
 

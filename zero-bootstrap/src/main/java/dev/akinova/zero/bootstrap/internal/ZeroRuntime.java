@@ -2,7 +2,6 @@ package dev.akinova.zero.bootstrap.internal;
 
 import dev.akinova.zero.Zero;
 import dev.akinova.zero.api.command.spi.CommandInstaller;
-import dev.akinova.zero.api.config.spi.ConfigBinder;
 import dev.akinova.zero.api.entry.Platform;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.runtime.ReloadReport;
@@ -10,9 +9,10 @@ import dev.akinova.zero.api.runtime.Scheduler;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
 import dev.akinova.zero.api.runtime.listener.ZeroListener;
 import dev.akinova.zero.api.runtime.listener.internal.TemporaryListeners;
+import dev.akinova.zero.api.runtime.scope.ZeroScope;
+import dev.akinova.zero.api.runtime.scope.internal.ScopeRuntime;
 import dev.akinova.zero.api.runtime.selection.SelectionService;
 import dev.akinova.zero.api.runtime.signal.SignalScope;
-import dev.akinova.zero.api.text.LocaleResolver;
 import dev.akinova.zero.api.text.Messages;
 import dev.akinova.zero.api.ui.UiService;
 import dev.akinova.zero.kernel.config.ConfigFile;
@@ -20,7 +20,6 @@ import dev.akinova.zero.kernel.config.ConfigModel;
 import dev.akinova.zero.kernel.data.DataStore;
 import dev.akinova.zero.kernel.data.Entity;
 import dev.akinova.zero.kernel.data.Repository;
-import dev.akinova.zero.kernel.runtime.Diagnostic;
 import dev.akinova.zero.kernel.runtime.Diagnostics;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.ZeroException;
@@ -31,14 +30,11 @@ import dev.akinova.zero.kernel.runtime.internal.RegistrationLedger;
 import dev.akinova.zero.kernel.runtime.internal.ScheduledTasks;
 import dev.akinova.zero.kernel.runtime.spi.RuntimeBackend;
 import dev.akinova.zero.kernel.text.spi.TextBackend;
-import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.bukkit.event.Event;
@@ -68,14 +64,17 @@ public final class ZeroRuntime {
     private final Diagnostics diagnostics = new Diagnostics();
     private final RegistrationLedger ledger = new RegistrationLedger();
     private final ComponentScanner scanner = new ComponentScanner();
-    private final Map<Class<?>, ConfigModel> boundConfigs = new ConcurrentHashMap<>();
+    private final RuntimeConfigs configs;
+    private final ScopeRuntime scopes;
 
     private Container container;
     private ScheduledTasks.Schedules schedules;
     private TemporaryListeners temporaryListeners;
+    private CommandInstaller commandInstaller;
     private volatile boolean running;
     private volatile boolean closing;
     private volatile boolean closed;
+    private volatile Thread closingThread;
 
     public ZeroRuntime(JavaPlugin plugin, Platform platform, ZeroSettings settings) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
@@ -89,14 +88,24 @@ public final class ZeroRuntime {
                         plugin,
                         platform,
                         backend,
-                        namespace(plugin),
+                        RuntimeSupport.namespace(plugin),
                         settings.localeFallback(),
-                        localeResolver(settings),
+                        RuntimeSupport.localeResolver(settings),
                         dataFolder.resolve(settings.messagesDirectory()),
                         dataFolder.resolve(settings.dataDirectory()),
                         settings.dataFlushTimeout(),
+                        settings.dataBackend(),
                         settings.itemRenderer(),
                         this::reportSignalFailure);
+        this.configs = new RuntimeConfigs(platform, settings);
+        this.scopes =
+                new ScopeRuntime(
+                        backend::isGlobalThread,
+                        plugin.getLogger(),
+                        scheduler,
+                        platform::listenerRegistrar,
+                        services::signals,
+                        this::bindScopedCommand);
     }
 
     public void enable(Zero zero) {
@@ -104,10 +113,15 @@ public final class ZeroRuntime {
         if (running || closed) {
             throw new IllegalStateException("This Zero runtime has already been started or closed");
         }
+        if (!backend.isGlobalThread()) {
+            throw new ZeroException(
+                    ErrorCode.LIFECYCLE_OFF_THREAD,
+                    "Zero.enable() must be called from the server global thread");
+        }
         long started = System.nanoTime();
         int scanned = 0;
         int components = 0;
-        int configs = 0;
+        int configCount = 0;
         int commands = 0;
         int routes = 0;
         int listeners = 0;
@@ -116,7 +130,8 @@ public final class ZeroRuntime {
             List<String> classNames =
                     settings.scanPrefixes().isEmpty()
                             ? List.of()
-                            : scanner.classNames(pluginLocation(), settings.scanPrefixes());
+                            : scanner.classNames(
+                                    RuntimeSupport.pluginLocation(plugin), settings.scanPrefixes());
             scanned = classNames.size();
             ClassLoader classLoader = plugin.getClass().getClassLoader();
             ZeroDeclarations declarations =
@@ -130,7 +145,7 @@ public final class ZeroRuntime {
                             diagnostics);
             diagnostics.throwIfAny();
             components = declarations.components().size();
-            configs = declarations.configs().size();
+            configCount = declarations.configs().size();
             commands = declarations.commands().size();
 
             container = new Container(declarations.components(), diagnostics);
@@ -138,10 +153,13 @@ public final class ZeroRuntime {
             // and it keeps the pre-0.8.0 close ordering when the UI is created lazily later.
             ledger.add("ui", services::shutdownUi);
             registerExternals(zero);
-            bindConfigs(declarations.configs());
+            configs.bindDeclared(declarations.configs(), container);
             container.instantiateComponents();
-            registerPlayerCaches();
+            // Commands are managed instances too: create them before the player-cache scan so
+            // @PlayerCache, @Scheduled and Listener declarations on a command class share one
+            // consistent ownership model.
             routes = installCommands(declarations.commands());
+            registerPlayerCaches();
             listeners = registerListeners();
             schedules =
                     ScheduledTasks.register(
@@ -164,7 +182,7 @@ public final class ZeroRuntime {
                                     + " ms: "
                                     + components
                                     + " components, "
-                                    + configs
+                                    + configCount
                                     + " configs, "
                                     + commands
                                     + " commands ("
@@ -175,7 +193,11 @@ public final class ZeroRuntime {
                                     + scheduled
                                     + " scheduled tasks.");
         } catch (RuntimeException | Error failure) {
-            rollback();
+            try {
+                rollback();
+            } catch (RuntimeException | Error rollbackFailure) {
+                failure.addSuppressed(rollbackFailure);
+            }
             throw failure;
         }
     }
@@ -206,6 +228,19 @@ public final class ZeroRuntime {
     public SignalScope signals() {
         ensureOpen();
         return services.signals();
+    }
+
+    /** Opens a top-level resource scope owned by this runtime. */
+    public ZeroScope scope() {
+        ensureOpen();
+        return scopes.open();
+    }
+
+    /** Opens a named top-level resource scope owned by this runtime. */
+    public ZeroScope scope(String name) {
+        ensureOpen();
+        Objects.requireNonNull(name, "name");
+        return scopes.open(name);
     }
 
     /**
@@ -257,7 +292,7 @@ public final class ZeroRuntime {
             throw new IllegalArgumentException(
                     type.getName() + " is not a @ConfigFile configuration model");
         }
-        ConfigModel bound = boundConfigs.get(type);
+        ConfigModel bound = configs.get(type);
         if (bound != null) {
             return type.cast(bound);
         }
@@ -273,12 +308,7 @@ public final class ZeroRuntime {
                     ErrorCode.LIFECYCLE_CLOSED,
                     "cannot bind " + type.getName() + " while Zero is closing");
         }
-        ConfigModel model = (ConfigModel) container.create(type);
-        ConfigBinder binder = platform.config(settings.converters());
-        binder.bind(model, type);
-        container.registerSingleton(type, model);
-        boundConfigs.put(type, model);
-        return type.cast(model);
+        return type.cast(configs.bindOnDemand(type, container));
     }
 
     /** The repository for an entity type, opened lazily. */
@@ -316,62 +346,30 @@ public final class ZeroRuntime {
                     ErrorCode.LIFECYCLE_OFF_THREAD,
                     "Zero.reload() must be called from the server main thread");
         }
-        int messageEntries = services.messages().reload();
-        int reloaded = 0;
-        List<Diagnostic> failures = new ArrayList<>();
-        for (Map.Entry<Class<?>, ConfigModel> entry : boundConfigs.entrySet()) {
-            Class<?> configClass = entry.getKey();
-            ConfigModel model = entry.getValue();
-            try {
-                model.reload();
-                reloaded++;
-            } catch (ZeroException failure) {
-                if (failure.diagnostics().isEmpty()) {
-                    failures.add(
-                            new Diagnostic(
-                                    failure.code(), configClass.getName(), failure.getMessage()));
-                } else {
-                    failures.addAll(failure.diagnostics());
-                }
-                logReloadFailure(configClass, failure);
-            } catch (RuntimeException failure) {
-                failures.add(
-                        new Diagnostic(
-                                ErrorCode.CONFIG_VALIDATION_FAILED,
-                                configClass.getName(),
-                                failure.getMessage() == null
-                                        ? failure.getClass().getSimpleName()
-                                        : failure.getMessage()));
-                logReloadFailure(configClass, failure);
-            }
+        if (closing) {
+            throw new ZeroException(
+                    ErrorCode.LIFECYCLE_CLOSED, "Zero.reload() is not available while closing");
         }
-        // Key-bound scheduled tasks re-read their providers after the configurations are
-        // refreshed, so an operator interval applies without a restart. A failing provider keeps
-        // the previous schedule and is reported like a configuration failure.
-        failures.addAll(schedules.reschedule());
-        plugin.getLogger()
-                .info(
-                        PREFIX
-                                + "Reloaded "
-                                + reloaded
-                                + " configs and "
-                                + messageEntries
-                                + " catalog entries; "
-                                + failures.size()
-                                + " failure(s).");
-        return new ReloadReport(reloaded, messageEntries, failures);
-    }
-
-    private void logReloadFailure(Class<?> configClass, RuntimeException failure) {
-        plugin.getLogger()
-                .log(
-                        Level.WARNING,
-                        PREFIX + "ZERO-2102 reload failed for " + configClass.getName(),
-                        failure);
+        if (schedules == null) {
+            throw new ZeroException(
+                    ErrorCode.LIFECYCLE_CLOSED,
+                    "Zero.reload() is not available before activation completes");
+        }
+        return configs.reload(services.messages(), schedules, plugin.getLogger());
     }
 
     public void close() {
-        if (closed || closing) {
+        if (closed) {
+            return;
+        }
+        if (closing) {
+            // Only the global thread that started this close may re-enter it from a cleanup
+            // callback. A second thread must not report success while cleanup is still running.
+            if (Thread.currentThread() != closingThread || !backend.isGlobalThread()) {
+                throw new ZeroException(
+                        ErrorCode.LIFECYCLE_OFF_THREAD,
+                        "Zero.close() must be called from the server main thread");
+            }
             return;
         }
         if (!backend.isGlobalThread()) {
@@ -380,6 +378,7 @@ public final class ZeroRuntime {
                     "Zero.close() must be called from the server main thread");
         }
         closing = true;
+        closingThread = Thread.currentThread();
         running = false;
         services.markClosing();
         try {
@@ -387,56 +386,58 @@ public final class ZeroRuntime {
         } finally {
             closed = true;
             closing = false;
+            closingThread = null;
         }
     }
 
+    /**
+     * Runs every cleanup step even when an earlier one fails, and keeps the first failure primary
+     * so a secondary close error cannot hide the original shutdown error.
+     */
     private void closeEverything() {
-        List<RegistrationLedger.Failure> ledgerFailures = ledger.closeAll();
-        List<Container.Failure> containerFailures =
-                container == null ? List.of() : container.close();
-        logFailures(ledgerFailures, containerFailures);
-        services.closeSignals();
-        closeDataAndScheduler();
-    }
-
-    private Path pluginLocation() {
+        Throwable failure = null;
+        List<ZeroScope.Failure> scopeFailures = List.of();
         try {
-            // A test harness or another agent may expose the plugin through a generated subclass
-            // whose protection domain has no code source; walk to the first class that does,
-            // stopping before the server framework itself.
-            for (Class<?> type = plugin.getClass();
-                    type != null && type != Object.class;
-                    type = type.getSuperclass()) {
-                String name = type.getName();
-                if (name.startsWith("org.bukkit.") || name.startsWith("java.")) {
-                    break;
-                }
-                var source = type.getProtectionDomain().getCodeSource();
-                if (source != null && source.getLocation() != null) {
-                    return Path.of(source.getLocation().toURI());
-                }
-            }
-            throw new ZeroException(
-                    ErrorCode.DECLARATION_FAILED,
-                    "Cannot locate the plugin JAR for " + plugin.getName());
-        } catch (URISyntaxException failure) {
-            throw new ZeroException(
-                    ErrorCode.DECLARATION_FAILED,
-                    "Cannot locate the plugin JAR for " + plugin.getName(),
-                    failure);
+            scopeFailures = scopes.closeAll();
+        } catch (RuntimeException | Error closeFailure) {
+            failure = RuntimeFailures.chain(failure, closeFailure);
         }
-    }
-
-    private void bindConfigs(List<Class<?>> configClasses) {
-        if (configClasses.isEmpty()) {
-            return;
+        List<RegistrationLedger.Failure> ledgerFailures = List.of();
+        try {
+            ledgerFailures = ledger.closeAll();
+        } catch (RuntimeException | Error closeFailure) {
+            failure = RuntimeFailures.chain(failure, closeFailure);
         }
-        ConfigBinder binder = platform.config(settings.converters());
-        for (Class<?> configClass : configClasses) {
-            ConfigModel model = (ConfigModel) container.create(configClass);
-            binder.bind(model, configClass);
-            container.registerSingleton(configClass, model);
-            boundConfigs.put(configClass, model);
+        List<Container.Failure> containerFailures = List.of();
+        try {
+            containerFailures = container == null ? List.of() : container.close();
+        } catch (RuntimeException | Error closeFailure) {
+            failure = RuntimeFailures.chain(failure, closeFailure);
+        }
+        RuntimeFailures.logScopes(plugin.getLogger(), scopeFailures);
+        RuntimeFailures.logClose(plugin.getLogger(), ledgerFailures, containerFailures);
+        try {
+            services.closeSignals();
+        } catch (RuntimeException | Error closeFailure) {
+            failure = RuntimeFailures.chain(failure, closeFailure);
+        }
+        try {
+            services.closeExecution();
+        } catch (RuntimeException | Error closeFailure) {
+            failure = RuntimeFailures.chain(failure, closeFailure);
+        }
+        try {
+            services.closeDataStore();
+        } catch (RuntimeException | Error closeFailure) {
+            failure = RuntimeFailures.chain(failure, closeFailure);
+        }
+        try {
+            platform.close();
+        } catch (RuntimeException | Error closeFailure) {
+            failure = RuntimeFailures.chain(failure, closeFailure);
+        }
+        if (failure != null) {
+            RuntimeFailures.rethrow(failure);
         }
     }
 
@@ -448,15 +449,26 @@ public final class ZeroRuntime {
         for (Class<?> commandClass : commandClasses) {
             commandInstances.add(container.create(commandClass));
         }
-        CommandInstaller installer =
-                platform.commands(
-                        services.messages(),
-                        settings.argumentTypes(),
-                        settings.suggestions(),
-                        settings.cooldownProviders());
-        int routes = installer.install(commandInstances);
-        ledger.add("commands", installer::uninstallAll);
-        return routes;
+        return commands().install(commandInstances);
+    }
+
+    private synchronized CommandInstaller commands() {
+        if (commandInstaller == null) {
+            CommandInstaller installer =
+                    platform.commands(
+                            services.messages(),
+                            settings.argumentTypes(),
+                            settings.suggestions(),
+                            settings.cooldownProviders());
+            ledger.add("commands", installer::uninstallAll);
+            commandInstaller = installer;
+        }
+        return commandInstaller;
+    }
+
+    private Runnable bindScopedCommand(Object commandInstance) {
+        CommandInstaller.Registration registration = commands().register(commandInstance);
+        return registration::unregister;
     }
 
     private void registerExternals(Zero zero) {
@@ -496,10 +508,35 @@ public final class ZeroRuntime {
         if (registry.size() == 0) {
             return;
         }
-        Object listener =
-                platform.playerCacheCleanup(uuid -> registry.purge(uuid, plugin.getLogger()));
+        Object listener = platform.playerCacheCleanup(uuid -> purgePlayerCache(registry, uuid));
         backend.registerListener(listener);
         ledger.add("player caches", () -> backend.unregisterListener(listener));
+    }
+
+    /**
+     * Purges a quitting player's cache entries. On Folia the quit event is delivered on a region
+     * thread, where closing a {@code ZeroScope} is rejected; the purge is handed to the global
+     * context, and if the scheduler is already closed (server stopping) it runs on this thread,
+     * where the shutdown-safe global check still allows the close.
+     */
+    private void purgePlayerCache(PlayerCacheRegistry registry, UUID playerId) {
+        if (backend.isGlobalThread()) {
+            registry.purge(playerId, plugin.getLogger());
+            return;
+        }
+        try {
+            scheduler.sync(() -> registry.purge(playerId, plugin.getLogger()));
+        } catch (RuntimeException schedulerClosed) {
+            plugin.getLogger()
+                    .log(
+                            Level.WARNING,
+                            PREFIX
+                                    + ErrorCode.CONTAINER_PLAYER_CACHE_CLEANUP_FAILED.tag()
+                                    + " player cache purge could not be scheduled; purging on the"
+                                    + " event thread",
+                            schedulerClosed);
+            registry.purge(playerId, plugin.getLogger());
+        }
     }
 
     private void rollback() {
@@ -520,52 +557,9 @@ public final class ZeroRuntime {
                         failure);
     }
 
-    private void closeDataAndScheduler() {
-        try {
-            services.closeDataStore();
-        } finally {
-            platform.close();
-        }
-    }
-
-    private void logFailures(
-            List<RegistrationLedger.Failure> ledgerFailures,
-            List<Container.Failure> containerFailures) {
-        for (RegistrationLedger.Failure failure : ledgerFailures) {
-            plugin.getLogger()
-                    .log(
-                            Level.WARNING,
-                            PREFIX + "ZERO-5002 cleanup failed: " + failure.description(),
-                            failure.cause());
-        }
-        for (Container.Failure failure : containerFailures) {
-            plugin.getLogger()
-                    .log(
-                            Level.WARNING,
-                            PREFIX + "ZERO-5002 close failed: " + failure.location(),
-                            failure.cause());
-        }
-    }
-
     private void ensureOpen() {
         if (closed) {
             throw new ZeroException(ErrorCode.LIFECYCLE_CLOSED, "Zero has been closed");
         }
-    }
-
-    private static LocaleResolver localeResolver(ZeroSettings settings) {
-        return settings.localeResolver() == null
-                ? LocaleResolver.playerLocale(settings.localeFallback())
-                : settings.localeResolver();
-    }
-
-    private static String namespace(JavaPlugin plugin) {
-        String name = plugin.getName().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "_");
-        if (name.isEmpty()) {
-            throw new ZeroException(
-                    ErrorCode.DECLARATION_FAILED,
-                    "The plugin name cannot form a message namespace");
-        }
-        return name;
     }
 }

@@ -11,6 +11,7 @@ import dev.akinova.zero.kernel.command.annotation.Command;
 import dev.akinova.zero.kernel.config.ConfigFile;
 import dev.akinova.zero.kernel.config.ConfigModel;
 import dev.akinova.zero.kernel.config.spi.ConfigConverter;
+import dev.akinova.zero.kernel.data.spi.DataBackend;
 import dev.akinova.zero.kernel.runtime.Component;
 import dev.akinova.zero.kernel.runtime.Service;
 import java.nio.file.InvalidPathException;
@@ -64,6 +65,7 @@ public final class ZeroBuilder {
     private String messagesDirectory = "messages";
     private String dataDirectory = "data";
     private Duration dataFlushTimeout = Duration.ofSeconds(5);
+    private DataBackend dataBackend;
     private ItemRenderer itemRenderer;
     private LocaleResolver localeResolver;
     private Locale localeFallback = Locale.US;
@@ -109,6 +111,12 @@ public final class ZeroBuilder {
         if (!commandType.isAnnotationPresent(Command.class)) {
             throw new IllegalArgumentException(
                     commandType.getName() + " is not annotated with @Command");
+        }
+        if (commandType.getAnnotation(Command.class).runtimeOnly()) {
+            throw new IllegalArgumentException(
+                    commandType.getName()
+                            + " is marked @Command(runtimeOnly = true) and must be registered"
+                            + " through ZeroScope.command(instance)");
         }
         explicitCommands.add(commandType);
         return this;
@@ -217,6 +225,22 @@ public final class ZeroBuilder {
             throw new IllegalArgumentException("The data flush timeout must be positive");
         }
         this.dataFlushTimeout = timeout;
+        return this;
+    }
+
+    /**
+     * Selects an explicit data backend for this instance. Without this call the platform's built-in
+     * JSON store is used. The factory receives the instance context before activation (for thread
+     * guards and operation handles), is opened on the first data access, and its store is closed
+     * with this instance; a backend that performs blocking I/O enforces the off-thread contract
+     * itself.
+     *
+     * @param backend the backend factory
+     * @return this builder
+     * @since 0.10.0
+     */
+    public ZeroBuilder dataBackend(DataBackend backend) {
+        this.dataBackend = Objects.requireNonNull(backend, "backend");
         return this;
     }
 
@@ -360,11 +384,15 @@ public final class ZeroBuilder {
 
     /**
      * Merges explicit declarations with scanned classes, binds declared configurations and starts
-     * the components and services they need. Run this on the global thread. Activation failure
-     * triggers cleanup of completed registrations and owned resources.
+     * the components and services they need. Run this on the global thread; an off-thread call
+     * fails with {@code ZERO-5001} before anything is constructed. Activation failure triggers
+     * cleanup of completed registrations and owned resources, with any cleanup failure attached as
+     * suppressed instead of replacing the activation diagnostic.
      *
      * @return the running instance
      * @throws IllegalStateException if this builder has already been used
+     * @throws dev.akinova.zero.kernel.runtime.ZeroException with {@code ZERO-5001} off the global
+     *     thread
      */
     public Zero enable() {
         if (enabled) {
@@ -390,6 +418,7 @@ public final class ZeroBuilder {
                         messagesDirectory,
                         dataDirectory,
                         dataFlushTimeout,
+                        dataBackend,
                         itemRenderer,
                         localeFallback,
                         localeResolver,

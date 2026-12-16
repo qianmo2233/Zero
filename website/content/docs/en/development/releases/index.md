@@ -11,6 +11,7 @@ library resolver also needs the exact artifact version to be available in its co
 
 | Notes | Main change | What to check when upgrading |
 | --- | --- | --- |
+| [0.10.0](./0.10.0.md) | Typed item data components, resource scopes, runtime commands and the audit-remediation behaviour fixes | Rebuild against `0.10.0`; review custom `CommandInstaller` implementations, strict snapshot/validation behaviour, `ConfigModel.save()` output and the Folia shutdown fix. |
 | [0.9.0](./0.9.0.md) | Zero branding, one Paper-family artifact, temporary listeners and execution contexts | Update imports to `dev.akinova.zero` and the coordinate to `dev.akinova:zero-paper`. Review custom platform overrides and the `ZeroPlugin` entry. |
 | [0.8.0](./0.8.0.md) | Explicit declarations and lazy services | A plain builder can enable with zero declarations. Check the startup counts and initialize UI, data and newly bound configs on the global thread. |
 | [0.7.0](./0.7.0.md) | Signals, effects, async loading and initial config hooks | Review cleanup of `AutoCloseable` entries in player caches and ownership of child scopes. |
@@ -37,9 +38,14 @@ the plugin's reload path if it has one, a clean shutdown and a restart using the
 4. Run `./mvnw -B -ntp clean verify` and `./mvnw -B -ntp -P relocation verify`. Review the
    `zero-paper` JAR, its flattened POM, coverage and structure report.
    Record real-server checks separately, including skips and the server builds used.
-5. The [release workflow](https://github.com/qianmo2233/Zero/blob/main/.github/workflows/release.yml) takes a `v<version>` tag or
-   an explicit version on manual dispatch. It compares the version to the POM, verifies the
-   tree and uses the matching Markdown notes. A rerun can replace assets on an existing release.
-6. Check the release notes, JARs, POMs and `SHA256SUMS`. Check Maven Central separately.
-   The workflow can create a GitHub release while skipping Central if publishing credentials
-   or the signing key are missing. Only advertise server-side resolution after confirming it.
+5. The [release workflow](https://github.com/qianmo2233/Zero/blob/main/.github/workflows/release.yml) takes a signed
+   annotated `v<version>` tag (or an explicit version on manual dispatch). It verifies the tag with
+   `git verify-tag` and the GPG key, compares the version to the POM, runs
+   `clean verify -P relocation`, and uses the matching Markdown notes. A rerun can replace assets
+   on an existing release.
+6. Missing Maven Central or signing credentials fail the release instead of skipping the deploy.
+   After deployment the workflow waits for the POM to appear on `repo1.maven.org` (up to ten
+   minutes) before creating the GitHub release, then uploads the JARs, sources and `SHA256SUMS`.
+   Temporary GPG and Maven settings are cleaned up. Check the release notes, JARs, POMs and
+   `SHA256SUMS`, and confirm Central visibility separately. The CI supply-chain job publishes an
+   SBOM and OSV report; Dependabot covers the Maven, examples, benchmarks and website manifests.

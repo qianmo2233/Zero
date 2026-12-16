@@ -166,21 +166,28 @@ function rewriteSharedLinks() {
 }
 
 function catalogs() {
-  const { types } = JSON.parse(read('compatibility/api-index.json'));
+  const index = JSON.parse(read('compatibility/api-index.json'));
+  const { types } = index;
+  const nestedCount = types.filter(t => t.enclosing).length;
+  const topLevelCount = types.length - nestedCount;
+  if (index.typeCount !== types.length || index.topLevelTypeCount !== topLevelCount || index.nestedTypeCount !== nestedCount) {
+    throw Error('compatibility/api-index.json counts do not match its type list');
+  }
+  const topLevel = type => (type.simpleName.includes('.') ? type.simpleName.slice(0, type.simpleName.indexOf('.')) : type.simpleName);
   const covered = new Set();
   const groups = new Map();
   for (const [slug, spec] of Object.entries(apiCatalogs)) {
     const slice = types.filter(t => t.slice === spec.slice);
     const group = spec.types ? spec.types.map(name => {
-      const match = slice.find(t => t.simpleName === name);
-      if (!match) throw Error(`Unknown ${spec.slice} type: ${name}`);
-      return match;
-    }) : slice;
+      const matches = slice.filter(t => topLevel(t) === name);
+      if (!matches.length) throw Error(`Unknown ${spec.slice} type: ${name}`);
+      return matches;
+    }).flat() : slice;
     for (const type of group) {
       if (covered.has(type.name)) throw Error(`Duplicate catalog entry: ${type.name}`);
       covered.add(type.name);
     }
-    groups.set(slug, group.sort((a,b) => a.simpleName.localeCompare(b.simpleName)));
+    groups.set(slug, [...group].sort((a,b) => a.simpleName.localeCompare(b.simpleName)));
   }
   const missing = types.filter(t => !covered.has(t.name));
   if (missing.length) throw Error('Uncatalogued public types: ' + missing.map(t => t.name).join(', '));
@@ -192,6 +199,7 @@ function catalogs() {
     'zero-kernel',
     'zero-bootstrap',
     'zero-data',
+    'zero-database',
     'zero-bukkit',
     'zero-paper-platform',
   ];
@@ -207,7 +215,8 @@ function catalogs() {
       }
       summary.push(`| [${article.data.title}](./${slug}.mdx) | ${group.length} |`);
       const rows = group.map(t => {
-        const java = `src/main/java/${t.package.replaceAll('.', '/')}/${t.simpleName}.java`;
+        // Nested types link to the top-level declaration file that contains them.
+        const java = `src/main/java/${t.package.replaceAll('.', '/')}/${topLevel(t)}.java`;
         const module = modules.find(m => existsSync(path.join(root, m, java)));
         if (!module) throw Error(`Missing Java source: ${t.name}`);
         return `| [\`${t.simpleName}\`](${github}/blob/main/${module}/${java}) | ${zh ? kinds[t.kind] ?? t.kind : t.kind} | ${t.since ?? '—'} | ${zh ? status[t.status] ?? t.status : t.status} |`;
@@ -219,7 +228,14 @@ function catalogs() {
         '| --- | --- | --- | --- |', ...rows, '',
       ].join('\n'));
     }
-    summary.push(`| **${zh ? '合计' : 'Total'}** | **${covered.size}** |`, '');
+    summary.push(
+      `| **${zh ? '合计' : 'Total'}** | **${covered.size}** |`,
+      '',
+      zh
+        ? `顶层公开类型 **${topLevelCount}** / ${index.maxTopLevelTypes}，公开嵌套类型 **${nestedCount}** / ${index.maxNestedTypes}。`
+        : `Top-level public types **${topLevelCount}** of ${index.maxTopLevelTypes}; nested public types **${nestedCount}** of ${index.maxNestedTypes}.`,
+      '',
+    );
     output.set(`${dir}/summary.md`, summary.join('\n'));
   }
 }

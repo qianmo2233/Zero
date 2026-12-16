@@ -257,18 +257,20 @@ class DataStoreTest {
     }
 
     @Test
-    void flushTimesOutWhenTheWriterNeverRuns() {
+    void flushDrainsQueuedWritesWhenTheSchedulerNeverRuns() {
+        // Regression for AUD-LEAD-08 / AUD-E2E-02: on a real server the async writer is dispatched
+        // by the main-thread heartbeat, so a flush() called on that thread must not wait for it.
         TestScheduler scheduler = new TestScheduler(true);
         JsonDataStore store =
                 new JsonDataStore(directory, scheduler, LOGGER, Duration.ofMillis(20));
         store.repository(PlayerEntity.class);
         store.repository(PlayerEntity.class).save(new PlayerEntity("Ada", "a@x", 1));
-        assertThatThrownBy(store::flush)
-                .isInstanceOf(ZeroException.class)
-                .satisfies(
-                        exception ->
-                                assertThat(((ZeroException) exception).code())
-                                        .isEqualTo(ErrorCode.DATA_TRANSACTION_TIMEOUT));
+        assertThat(Files.exists(directory.resolve("players.json"))).isFalse();
+
+        store.flush();
+
+        assertThat(Files.exists(directory.resolve("players.json"))).isTrue();
+        scheduler.runAll();
         store.close();
     }
 

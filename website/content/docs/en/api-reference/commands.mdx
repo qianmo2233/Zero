@@ -36,6 +36,11 @@ Class-level. Marks a command root.
 | `permission` | `String` | `""` | Default permission for routes that do not declare one. |
 | `description` | `String` | `""` | Shown in generated help. |
 | `requireOp` | `boolean` | `false` | Require operator status in addition to a permission. A route can only make access stricter. |
+| `runtimeOnly` | `boolean` | `false` | Keep the class out of the activation scan; it can only be registered with `ZeroScope#command(...)`. Declaring it with `ZeroBuilder.command(...)` is rejected. |
+
+Use `runtimeOnly = true` when a command class lives in the default-scanned package but is only meant
+for a scope-owned runtime registration (a per-session or per-round command). The activation scan
+skips it silently; a clear diagnostic points here if it is declared explicitly.
 
 ## `@Subcommand`
 
@@ -148,7 +153,14 @@ it; it exists so a custom `Platform` can register commands differently.
 | Method | Returns | Meaning |
 | --- | --- | --- |
 | `install(List<Object> commandInstances)` | `int` | Compiles, validates and registers every route; returns the route count. |
-| `uninstallAll()` | `void` | Removes the tree during close; late registration after activation fails with `ZERO-1201`. |
+| `register(Object commandInstance)` | `Registration` | Compiles and registers one additional command while the owning `Zero` is active; returns its individual removal handle. |
+| `uninstallAll()` | `void` | Removes every command registered by this installer. A second activation `install` fails with `ZERO-1201`. |
+
+`install` is the one-shot activation install. `register` is the runtime path used by
+`ZeroScope.command(...)`; it works even when no activation command was declared, shares the root
+namespace with activation and server commands, and removes only its own command and per-command
+state. Both and every `Registration.unregister()` require the global thread. Custom
+`CommandInstaller` implementations must add `register`.
 
 ## Help and failures
 

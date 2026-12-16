@@ -27,17 +27,21 @@ Use `icon.toBuilder().amount(2).build()` to derive another without changing the 
 
 | Builder | Meaning |
 | --- | --- |
-| `builder(Material)` | Starts a spec |
-| `amount(int)` | Stack size, 1–64 |
+| `builder(Material)` | Starts a spec; a material that is not an item (for example `AIR`) is rejected |
+| `amount(int)` | Stack size, 1–99 |
 | `name(Text)` | Display name |
 | `lore(Collection<Text>)` / `lore(Text...)` | Replaces lore |
 | `addLore(Text...)` | Appends lore |
-| `glow()` | Enchanted glint without an enchantment |
-| `customModelData(Integer)` | Legacy custom model data |
+| `glow()` / `glint(Boolean)` | Glint override without an enchantment; `glint(false)` disables it explicitly |
+| `enchant(Enchantment, int)` / `enchantments(Map)` | The `minecraft:enchantments` component |
+| `tooltipHidden(boolean)` / `hiddenComponents(...)` | Hides the whole tooltip or selected components |
+| `customModelData(Integer)` | Legacy custom model data; clears the modern component |
+| `customModelDataComponent(CustomModelData)` | Modern custom model data (floats, flags, strings, colors); clears the legacy value |
 | `marker(String)` | Plugin marker written to the stack |
 | `component(type, value)` | A controlled valued component |
 | `flag(type)` | The controlled `unbreakable` flag |
 | `data(type, value)` / `data(type)` | Any component outside the allowlist |
+| `remove(type)` / `reset(type)` | Removes a component or restores the material prototype |
 | `build()` | Freezes the spec |
 
 ## 2. Render it
@@ -46,9 +50,9 @@ Use `icon.toBuilder().amount(2).build()` to derive another without changing the 
 ItemStack stack = zero.items().render(icon);
 ```
 
-In the built-in renderer, `render(icon)` uses shared `zero:` metadata keys and no catalog.
-Pass a viewer to resolve key-backed text in the viewer's locale and store the snapshot under
-your plugin's keys.
+`zero.items()` is a plugin-scoped renderer: both the no-viewer and the viewer overload use the
+plugin's marker and resolve catalog keys with the fallback locale. Pass a viewer to resolve
+key-backed text in the viewer's locale.
 
 ```java
 ItemStack localized = zero.items().render(icon, player);
@@ -85,7 +89,38 @@ ItemSpec kit = Items.builder(Material.CHEST)
 
 ## 4. Data components
 
-The controlled table is deliberately small:
+Data components replaced item NBT on modern Paper, so `ItemSpec` models the common ones directly.
+The typed fields are written to the JSON snapshot and come back from `Items.read`. `glint()`
+returns the glint override that the rendered stack will actually carry: a typed `glint(...)`
+first, then a controlled `component(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, ...)`, then a
+raw `data(...)` value, with a later `remove`/`reset` clearing it:
+
+| Typed field | Builder | Component |
+| --- | --- | --- |
+| `glint()` | `glint(Boolean)`, `glow()` | `minecraft:enchantment_glint_override` |
+| `enchantments()` | `enchant(...)`, `enchantments(Map)` | `minecraft:enchantments` |
+| `tooltipHidden()` / `hiddenComponents()` | `tooltipHidden(...)`, `hiddenComponents(...)`, `addHiddenComponent(...)` | `minecraft:tooltip_display` |
+| `customModelDataComponent()` | `customModelDataComponent(...)` | `minecraft:custom_model_data` |
+| `customModelData()` | `customModelData(Integer)` (legacy) | `minecraft:custom_model_data` |
+
+`customModelData(Integer)` and `customModelDataComponent(CustomModelData)` describe the same
+component and are mutually exclusive: setting one clears the other (null clears only itself), so a
+spec never carries both. When reading a snapshot that contains both, the modern component wins.
+Non-finite model floats (`NaN`, `+/-Infinity`) are rejected by the builder and by the snapshot
+encoder instead of writing invalid JSON.
+
+```java
+ItemSpec blade = Items.builder(Material.DIAMOND_SWORD)
+        .enchant(Enchantment.SHARPNESS, 5)
+        .glint(true)
+        .tooltipHidden(false)
+        .addHiddenComponent(DataComponentTypes.ATTRIBUTE_MODIFIERS)
+        .customModelDataComponent(
+                CustomModelData.customModelData().addString("blade").build())
+        .build();
+```
+
+The controlled table covers the remaining portable components:
 
 | Allowlisted valued component | Key |
 | --- | --- |
@@ -107,19 +142,51 @@ ItemSpec sword = Items.builder(Material.DIAMOND_SWORD)
         .build();
 ```
 
-`component`/`flag` reject a type outside the allowlist. For anything else — enchantments, attributes,
-custom model data, potion contents — use `data(...)`:
+`component`/`flag` reject a type outside the allowlist. For anything else — attributes, potion
+contents, banner patterns — use `data(...)`:
 
 ```java
-ItemSpec enchanted = Items.builder(Material.DIAMOND_SWORD)
-        .data(DataComponentTypes.ENCHANTMENTS, enchantments)
+ItemSpec attributed = Items.builder(Material.DIAMOND_SWORD)
+        .data(DataComponentTypes.ATTRIBUTE_MODIFIERS, modifiers)
         .build();
 ```
 
-Raw components are applied to the rendered stack **after** the controlled ones and are **not**
-written to the JSON snapshot. `Items.read(stack)` returns a spec without them, so a renderer has to
-re-apply them on every render. That is the trade: the allowlist is snapshot-safe and portable, raw
-components are powerful but not persisted.
+Raw components are applied to the rendered stack **after** the typed and controlled ones and are
+**not** written to the JSON snapshot. `Items.read(stack)` returns a spec without them, so a renderer
+has to re-apply them on every render. That is the trade: typed and controlled fields are
+snapshot-safe and portable, raw components are powerful but not persisted.
+
+Render precedence is `ItemMeta` name/lore/legacy custom model data, then typed fields, then
+controlled components, then raw components, and finally `remove`/`reset`. A later stage wins.
+`remove(type)` maps to `ItemStack#unsetData` and drops a material default such as vanilla lore or
+default attributes; `reset(type)` maps to `ItemStack#resetData` and restores that default:
+
+```java
+ItemSpec plainSword = Items.builder(Material.DIAMOND_SWORD)
+        .remove(DataComponentTypes.ATTRIBUTE_MODIFIERS)
+        .build();
+```
+
+Builder calls in the same spec also follow last-write-wins: setting a component clears an earlier
+`remove`/`reset` for it, and a later `remove`/`reset` clears the typed field and the controlled/raw
+entry for that key. This includes the empty forms: `glint(null)`, `enchantments(Map.of())`,
+`tooltipHidden(false)`, `hiddenComponents(List.of())`, `customModelData(null)` and
+`customModelDataComponent(null)` all clear an earlier removal/reset record.
+
+### Snapshot format and limits
+
+The JSON snapshot carries `"version": 1`. A snapshot without a version is read as v1; a version
+that is not an integer or is greater than 1 makes the snapshot invalid. Known fields are validated
+strictly: a wrong JSON type or a fractional number where an integer is required makes the whole
+snapshot invalid and `Items.read` returns an empty optional. Unknown keys and unknown registry keys
+are still skipped for forward compatibility. To keep hostile or corrupt payloads cheap to reject,
+the item codec accepts at most 64 nesting levels and 1 MiB of JSON input; exceeding either makes
+the snapshot invalid.
+
+`Items.builder(Material)` rejects a material that is not an item (for example `Material.AIR`) with
+an `IllegalArgumentException`, and `Items.read(new ItemStack(Material.AIR))` returns an empty
+optional. Resolving registry-backed components needs a running server, so read rendered stacks on
+the global thread like every other stack operation.
 
 `ItemSpec.allowedComponent(key)` returns the type for a key or `null`; the keys use the
 `minecraft:` prefix.
@@ -143,18 +210,26 @@ Optional<String> action = marker.readFrom(stack);
 
 Use the matching key pair for the renderer that produced the stack.
 
-| Built-in render call | Read the spec with | Read the optional marker string with |
+| Render call | Read the spec with | Read the optional marker string with |
 | --- | --- | --- |
+| `zero.items().render(spec)` | `Items.read(stack, marker)` | `marker.readFrom(stack)` |
 | `zero.items().render(spec, player)` | `Items.read(stack, marker)` | `marker.readFrom(stack)` |
 | `Items.render(spec, marker)` | `Items.read(stack, marker)` | `marker.readFrom(stack)` |
-| `zero.items().render(spec)` or `Items.render(spec)` | `Items.read(stack)` | `ItemMarker.read(stack)` |
+| `Items.render(spec)` | `Items.read(stack)` | `ItemMarker.read(stack)` |
 | `Items.render(spec, messages, player)` | `Items.read(stack)` | `ItemMarker.read(stack)` |
 
 The two keys have different jobs. For UltiShop, `ultishop:item_spec` holds the JSON snapshot
 and `ultishop:item_marker` holds the optional label. A label must match
 `[A-Za-z0-9_.:-]{1,64}`. Omitting it still gives you a readable snapshot.
+Both `zero.items()` overloads share the plugin marker, so `zero.items().render(spec)` and
+`zero.items().render(spec, player)` are read back with the same `ItemMarker.forPlugin(plugin)`.
+The static `Items.render(spec)` entry keeps the default marker.
 `Items.read` returns an empty optional when the selected snapshot key is missing or invalid.
 A valid snapshot represents the original spec, even if the mutable stack later changes.
+The snapshot preserves the typed data-component fields and the controlled table; components added
+with `data(...)` are applied on render but stay out of the snapshot. Removing or resetting a
+component is recorded by key, so `Items.read` returns the same `removedComponents()` /
+`resetComponents()` sets.
 
 ## 6. Persisting an arbitrary stack
 
@@ -197,7 +272,7 @@ not once at module load.
 | Name shows `ultishop:shop.name` | A key-backed `Text` rendered without `Messages` | Use `zero.items().render(spec, viewer)` or `Items.render(spec, messages, viewer)` |
 | Item has no lore after a later `lore(...)` | `lore` replaces the list | Use `addLore` after the initial `lore` |
 | `Items.read` always empty | The snapshot is absent, invalid or stored under a different key | Render and read with the same `ItemMarker` |
-| Raw enchantment disappears after a re-render | Raw components are not snapshotted | Use a renderer that re-applies them, or a controlled component |
+| A component disappears after `Items.read` | It was added with `data(...)`, which is not snapshotted | Move it to a typed field or the controlled table, or re-apply it on every render |
 | `IllegalArgumentException` on `component` | The type is outside the allowlist | Use `data(...)` for raw components |
 | Item is duplicated or shared | You kept one mutable `ItemStack` and handed it to multiple players | Keep the `ItemSpec`, render per use |
 | `encode` output changes across versions | NBT is versioned by the server | Treat it as opaque persisted data |
@@ -207,10 +282,12 @@ not once at module load.
 1. Render the same spec for two players with different locales; names and lore must differ.
 2. Place the item in a chest, restart, and read it back with the same marker.
 3. Read an unrelated item and expect `Optional.empty()`. A rendered spec without a label should still round-trip.
-4. Add a raw enchantment and re-render from the snapshot: it is gone; document that for your own
-   code.
-5. Run a user name containing `<red>` through `Text.plain`/`Arg.string`; it must not colour the item.
-6. Encode a stack with NBT, decode it, and compare the components you care about.
+4. Render a spec with `enchant(...)`, `glint(false)`, a hidden tooltip component and modern custom
+   model data, then read it back with the same marker: every typed field must be equal.
+5. Add a component with `data(...)` and re-render from the snapshot: it is gone; document that for
+   your own code.
+6. Run a user name containing `<red>` through `Text.plain`/`Arg.string`; it must not colour the item.
+7. Encode a stack with NBT, decode it, and compare the components you care about.
 
 ## 10. Next
 

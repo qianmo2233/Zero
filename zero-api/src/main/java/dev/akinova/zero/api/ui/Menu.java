@@ -2,6 +2,7 @@ package dev.akinova.zero.api.ui;
 
 import dev.akinova.zero.api.item.ItemSpec;
 import dev.akinova.zero.kernel.text.Text;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,7 +29,9 @@ public final class Menu {
     private Menu(Builder builder) {
         this.title = builder.title;
         this.rows = builder.rows;
-        this.buttons = Map.copyOf(builder.buttons);
+        // Keep insertion (registration) order: buttons() documents it, and Map.copyOf does not
+        // preserve order (AUD-UI-05).
+        this.buttons = Collections.unmodifiableMap(new LinkedHashMap<>(builder.buttons));
         this.closeAction = builder.closeAction;
     }
 
@@ -83,7 +86,11 @@ public final class Menu {
         return Optional.ofNullable(closeAction);
     }
 
-    /** Builds a validated menu. */
+    /**
+     * Builds a validated menu.
+     *
+     * @since 0.1.0
+     */
     public static final class Builder {
 
         private final Text title;
@@ -188,11 +195,8 @@ public final class Menu {
         }
 
         public Menu build() {
-            if (fill != null) {
-                for (int slot = 0; slot < rows * 9; slot++) {
-                    buttons.putIfAbsent(slot, Button.refresh(fill, player -> {}));
-                }
-            }
+            // The border is reserved before the fill so the perimeter keeps the border icon, as
+            // documented on fillBorder (AUD-UI-04). Explicit buttons always win.
             if (border != null) {
                 for (int row = 0; row < rows; row++) {
                     for (int column = 0; column < 9; column++) {
@@ -201,6 +205,11 @@ public final class Menu {
                                     row * 9 + column, Button.refresh(border, player -> {}));
                         }
                     }
+                }
+            }
+            if (fill != null) {
+                for (int slot = 0; slot < rows * 9; slot++) {
+                    buttons.putIfAbsent(slot, Button.refresh(fill, player -> {}));
                 }
             }
             return new Menu(this);

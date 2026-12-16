@@ -62,6 +62,9 @@ Rules that are easy to get wrong:
 
 - **Literal tokens are lowercase by convention.** The compiler accepts ASCII letters, digits, `_`
   and `-`; it lowercases the root name. Do not put spaces inside a token.
+- **Tokens come from the server's command parser.** Zero does not add shell-style quoting: a
+  literal `"quoted"` is passed through with the quotes. Use a greedy argument (`<name...>` with
+  `String[]`, `List` or `Text`) for multi-word input.
 - **A non-greedy optional argument needs a default.** `[amount]` without
   `defaultValue = "1"` is a declaration error. A greedy optional (`[item...]`) may be empty and needs
   no default. The default is parsed with the same argument parser.
@@ -71,7 +74,8 @@ Rules that are easy to get wrong:
 - **A literal cannot follow an argument.** `buy <item> extra` is invalid; put literals before
   arguments.
 - **A required argument cannot follow an optional one.** `[amount] <item>` is invalid.
-- **Argument names must be unique within a route.**
+- **Argument names must be unique within a route.** The compiler rejects a duplicate name during
+  declaration validation, so dispatch can never bind the wrong parameter slot.
 - **Route paths must be unique.** The path is the sequence of literal tokens. Both `buy <item>`
   and `buy <item> [amount]` compile to `buy`, so declare one route with a default.
 - **A route method must be `public`, non-static and return `void`.** The compiler reports each
@@ -123,7 +127,7 @@ parameter for the common case.
 | Java type | Accepts | Notes |
 | --- | --- | --- |
 | `String` | Any token | |
-| `int`, `long`, `double`, `float` | Numbers | Invalid input is a binding error, not a crash |
+| `int`, `long`, `double`, `float` | Finite decimal numbers | `NaN`, `Infinity`, hex floats and `d`/`f` suffixes are rejected as binding errors, as is a fractional value for an integral type. Invalid input is a binding error, not a crash |
 | `boolean` | `true`/`false`, `on`/`off`, `yes`/`no`, `1`/`0` | Case-insensitive |
 | enum | Constant name | Case-insensitive |
 | `UUID` | UUID text | |
@@ -170,6 +174,8 @@ builder.suggestion("homes", (sender, prefix) ->
 ```
 
 Providers receive the sender and the prefix as typed, so they can tailor results to permissions. Zero then applies a case-insensitive prefix filter.
+The built-in `materials` suggestions are materialized once per installer instead of scanning every
+`Material` on each keystroke.
 
 ### Custom argument types
 
@@ -186,8 +192,9 @@ public void pay(@Sender Player sender,
                 @Arg("amount") Money amount) { ... }
 ```
 
-`parse` receives one token. Throw an exception to reject it; the command layer turns that into a
-binding error and does not run the method. A custom parser is also used for `defaultValue`.
+`parse` receives one token. Throw an exception to reject it; the command layer turns any parser
+exception — including a runtime exception — into a `ZERO-1103` binding receipt and does not run the
+method. A custom parser is also used for `defaultValue`.
 
 ## 5. Permissions and operators
 
@@ -349,10 +356,13 @@ Facts that matter:
   precedence.
 - Help lines are filtered by permission, OP status and sender type.
 - Tab completion lists literals and suggestions for the current segment; it hides routes the sender
-  cannot use.
+  cannot use. Every completion candidate is accepted by its parser (enum suggestions use the parsed
+  constant name), and a greedy argument keeps its suggestions after the first token.
 - A binding failure sends `command.error` with the code and a short message; it is not logged as an
   execution failure.
 - An exception from your method is logged with `ZERO-1106` and the sender receives `command.error`.
+- A player-only route invoked from the console produces the documented `ZERO-1104` receipt through
+  `command.error` (the default catalog renders it), not silence.
 
 See the [framework message keys](../advanced/compatibility.md) for the catalog paths and
 placeholders to override.
@@ -361,7 +371,12 @@ placeholders to override.
 
 During activation Zero merges explicit declarations with scanned classes and constructs command
 instances through the container. The installer compiles the routes and checks for name collisions
-before registering roots with the command map. Closing Zero disables those roots.
+before registering roots with the command map. Closing Zero disables those roots. Installing or
+uninstalling activation commands refreshes online players' command trees, just like scoped
+registration and removal, so a plugin-manager enable/disable does not require a reconnect.
+`install(List)` validates every route before registering anything: a failed validation leaves the
+installer reusable, so an activation retry can call it again. After `uninstallAll()` the installer
+is closed for new work and `install(List)`/`register(Object)` fail with `ZERO-1201`.
 
 At invocation:
 
@@ -373,13 +388,21 @@ At invocation:
 The order explains three behaviours: a permission failure does not consume a cooldown; a binding
 failure does not consume a cooldown; a busy refusal does not consume a cooldown either.
 
+For a command that should exist only while a match or session lives, build the class normally
+and pass an instance to [`zero.scope(...).command(instance)`](./scopes.md#4-commands-are-annotated-instances).
+The scope owns the runtime registration and removes it with its other resources; the command
+reuses the same parser, permissions and help. Construction and member injection stay your
+responsibility, and a plugin that runs no scopes keeps the activation-only path. If the class sits
+in the default-scanned package, mark it `@Command(runtimeOnly = true)` so the activation scan skips
+it; declaring it with `ZeroBuilder.command(...)` is rejected.
+
 ## 12. Common mistakes
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | `ZERO-1101` duplicate route | Two methods compile to the same path | Rename one route or merge them |
 | `ZERO-1102` non-public subcommand | Method is private/protected | Make it `public` |
-| `ZERO-1103` argument cannot be parsed | Bad user input or a default that does not parse | Fix the input or the type/default |
+| `ZERO-1103` argument cannot be parsed | Bad user input (including non-finite numbers or an overflowed duration), a parser exception or a default that does not parse | Fix the input or the type/default |
 | `ZERO-1104` sender mismatch | Console ran a player-only route | Use `Player` only for player routes |
 | `ZERO-1105` permission denied | Missing permission or OP | Grant it or adjust the route |
 | `ZERO-1106` execution failed | The method threw | Inspect the logged cause |

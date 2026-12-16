@@ -26,6 +26,7 @@ For a working project with imports, a build and plugin resources, see the
 | Wait for a player's next click | [Scheduling and listeners](./scheduling.md#temporary-listeners) | [ZeroListener](../../api-reference/runtime.mdx#temporary-listeners) |
 | Refresh an open menu when stock changes | [Signals](./signals.md) | [SignalScope](../../api-reference/signals.mdx) |
 | Broadcast within a radius or look up a player | [Selection](./selection.md) | [SelectionService](../../api-reference/selection.mdx) |
+| End a match or session and release everything it registered | [Resource scopes](./scopes.md) | [ZeroScope](../../api-reference/runtime.mdx#resource-scopes) |
 
 ## Wire the examples into a plugin
 

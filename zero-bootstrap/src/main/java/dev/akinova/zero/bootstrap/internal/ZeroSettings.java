@@ -5,6 +5,7 @@ import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.text.LocaleResolver;
 import dev.akinova.zero.kernel.command.ArgumentType;
 import dev.akinova.zero.kernel.config.spi.ConfigConverter;
+import dev.akinova.zero.kernel.data.spi.DataBackend;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
@@ -23,6 +24,7 @@ public record ZeroSettings(
         String messagesDirectory,
         String dataDirectory,
         Duration dataFlushTimeout,
+        DataBackend dataBackend,
         ItemRenderer itemRenderer,
         Locale localeFallback,
         LocaleResolver localeResolver,

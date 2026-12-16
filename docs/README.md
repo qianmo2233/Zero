@@ -14,6 +14,7 @@ determines whether a server can resolve it.
 | Keep a JavaPlugin lifecycle | [Incremental adoption](../website/content/docs/en/%28documentation%29/getting-started/progressive-adoption.md) | [Plain plugin](../examples/zero-plain/README.md) |
 | Choose how to package Zero | [Distribution and loading](../website/content/docs/en/%28documentation%29/core-concepts/platform-and-access-modes.md) | [Shade](quickstart.md#package-zero-with-maven-shade) · [Libraries sample](../examples/zero-demo-libraries/README.md) · [Paper loader](quickstart.md#paper-plugin-loader) |
 | Build a feature | [Task guides](../website/content/docs/en/%28documentation%29/guides/index.md) · [Cookbook](cookbook.md) | [Demo plugin](../examples/zero-demo/README.md) |
+| Use a database or explicit migrations | [Zero Database](database.md) | [Public type index](../compatibility/api-index.json) |
 | Look up a type or method | [API reference](../website/content/docs/en/api-reference/index.mdx) | [Public type index](../compatibility/api-index.json) |
 | Understand startup and shutdown | [Core concepts](../website/content/docs/en/%28documentation%29/core-concepts/index.md) | [Lifecycle](../website/content/docs/en/%28documentation%29/core-concepts/lifecycle.md) · [Injection](../website/content/docs/en/%28documentation%29/core-concepts/dependency-injection.md) |
 | Choose an execution context | [Runtime and threading](../website/content/docs/en/%28documentation%29/core-concepts/runtime-and-threading.md) | [Folia and regions](../website/content/docs/en/%28documentation%29/advanced/folia-and-regions.md) · [Execution reference](../website/content/docs/en/api-reference/execution.mdx) |
@@ -60,6 +61,7 @@ date for measurements.
 | --- | --- | --- |
 | `compatibility/api-index.json` | [API index refresh](../CONTRIBUTING.md#public-api-changes) | Yes, after review |
 | `zero-distribution/zero-paper/target/` and `.flattened-pom.xml` | Maven packaging and verification | No |
+| `zero-qa/target/site/jacoco-aggregate/jacoco.xml`, `target/sbom/zero-sbom.cdx.json` | Merged coverage and the supply-chain job | No |
 | `target/hello-zero.zip` | [Quick-start exporter](../scripts/quickstart.py) | No |
 | `website/content/docs/` | Authored Markdown, MDX and navigation for both languages | Yes |
 | `website/content/generated/` and `website/content/generated-assets/` | `pnpm sync` in `website/` | No |

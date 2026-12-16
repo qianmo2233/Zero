@@ -11,8 +11,10 @@ import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -26,12 +28,20 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
  * JSON-backed data store: one lazy table per entity class, an in-memory equality index, and a
- * single asynchronous writer that coalesces dirty tables.
+ * single writer that coalesces dirty tables.
+ *
+ * <p>Ordinary saves hand a coalesced batch to the {@link Scheduler} for asynchronous persistence.
+ * {@link #flush()} does not wait for the scheduler heartbeat: it claims the queued batch (or takes
+ * the current dirty set) and writes it on the calling thread. That keeps a main-thread {@code
+ * flush()} or transaction commit from deadlocking on a scheduler task that the blocked main thread
+ * has to dispatch itself, while the write lock still serialises every writer and a batch is never
+ * written twice.
  */
 public final class JsonDataStore implements DataStore {
 
@@ -50,8 +60,8 @@ public final class JsonDataStore implements DataStore {
     private final FileChannel lockChannel;
     private final FileLock fileLock;
 
-    private CompletableFuture<Void> pending = CompletableFuture.completedFuture(null);
-    private boolean scheduling;
+    private Drain queuedDrain;
+    private Drain activeDrain;
     private boolean closed;
     private boolean closing;
     private volatile Throwable writeFailure;
@@ -109,7 +119,15 @@ public final class JsonDataStore implements DataStore {
                         ErrorCode.DATA_INVALID_TABLE,
                         "duplicate table '" + metadata.table() + "' for " + type.getName());
             }
-            JsonRepository<T, ID> created = new JsonRepository<>(this, metadata, directory);
+            JsonRepository<T, ID> created;
+            try {
+                created = new JsonRepository<>(this, metadata, directory);
+            } catch (RuntimeException | Error failure) {
+                // Opening failed after the name was claimed (for example a failed quarantine):
+                // roll the registration back so a retry is not reported as a duplicate table.
+                tables.remove(metadata.table(), type);
+                throw failure;
+            }
             repositories.put(type, created);
             if (activeTransaction != null) {
                 activeTransaction.snapshot(created);
@@ -134,27 +152,33 @@ public final class JsonDataStore implements DataStore {
     public void flush() {
         long deadline = System.nanoTime() + flushTimeout.toNanos();
         while (true) {
-            CompletableFuture<Void> current;
+            Drain claimed;
+            Drain waiting;
             synchronized (lock) {
-                if (closed) {
+                if (closed || closing) {
                     return;
                 }
-                scheduleDrainLocked();
-                if (!scheduling && dirty.isEmpty()) {
+                claimed = claimDrainLocked();
+                if (claimed == null && activeDrain == null && queuedDrain == null) {
                     Throwable failure = writeFailure;
                     if (failure != null) {
                         throw writeFailure(failure);
                     }
                     return;
                 }
-                current = pending;
+                waiting =
+                        claimed == null ? (activeDrain != null ? activeDrain : queuedDrain) : null;
+            }
+            if (claimed != null) {
+                runDrain(claimed);
+                continue;
             }
             long remaining = deadline - System.nanoTime();
             if (remaining <= 0) {
                 throw timeout();
             }
             try {
-                current.get(remaining, TimeUnit.NANOSECONDS);
+                waiting.stage.get(remaining, TimeUnit.NANOSECONDS);
             } catch (TimeoutException failure) {
                 throw timeout();
             } catch (ExecutionException failure) {
@@ -173,6 +197,58 @@ public final class JsonDataStore implements DataStore {
         }
     }
 
+    /** Claims the queued batch, or the current dirty set, for a synchronous drain. */
+    private Drain claimDrainLocked() {
+        Drain queued = queuedDrain;
+        if (queued != null) {
+            if (!queued.claimed.compareAndSet(false, true)) {
+                return null;
+            }
+            queuedDrain = null;
+            activeDrain = queued;
+            return queued;
+        }
+        if (activeDrain != null || dirty.isEmpty()) {
+            return null;
+        }
+        Drain drain = new Drain(new ArrayList<>(dirty));
+        dirty.clear();
+        drain.claimed.set(true);
+        activeDrain = drain;
+        return drain;
+    }
+
+    /**
+     * Writes one claimed batch on the calling thread. The write lock serialises this writer with
+     * every scheduled writer and with the shutdown flush.
+     */
+    private void runDrain(Drain drain) {
+        Throwable failure = null;
+        synchronized (writeLock) {
+            for (JsonRepository<?, ?> repository : drain.batch) {
+                try {
+                    repository.writeNow();
+                } catch (RuntimeException | Error exception) {
+                    failure = exception;
+                    break;
+                }
+            }
+        }
+        synchronized (lock) {
+            activeDrain = null;
+            if (failure == null) {
+                writeFailure = null;
+                drain.stage.complete(null);
+            } else {
+                writeFailure = failure;
+                drain.stage.completeExceptionally(failure);
+            }
+            if (!closed) {
+                scheduleDrainLocked();
+            }
+        }
+    }
+
     private void flushSynchronously() {
         synchronized (writeLock) {
             for (JsonRepository<?, ?> repository : repositories.values()) {
@@ -182,7 +258,11 @@ public final class JsonDataStore implements DataStore {
         writeFailure = null;
         synchronized (lock) {
             dirty.clear();
-            pending = CompletableFuture.completedFuture(null);
+            if (queuedDrain != null) {
+                // A queued batch was just written by this flush; release any caller waiting on it.
+                queuedDrain.stage.complete(null);
+            }
+            queuedDrain = null;
         }
     }
 
@@ -209,6 +289,7 @@ public final class JsonDataStore implements DataStore {
                 return;
             }
             closing = true;
+            rollbackActiveTransactionLocked();
         }
         RuntimeException failure = null;
         try {
@@ -220,6 +301,7 @@ public final class JsonDataStore implements DataStore {
             closed = true;
             closing = false;
             dirty.clear();
+            queuedDrain = null;
             for (TaskHandle task : tasks) {
                 task.cancel();
             }
@@ -241,15 +323,30 @@ public final class JsonDataStore implements DataStore {
         }
     }
 
-    void ensureOpen() {
-        if (closed || closing) {
-            throw new ZeroException(ErrorCode.LIFECYCLE_CLOSED, "the data store is closed");
+    /**
+     * Rolls back an unfinished transaction before the shutdown flush, so a shutdown never makes
+     * uncommitted rows durable.
+     */
+    private void rollbackActiveTransactionLocked() {
+        TransactionImpl transaction = activeTransaction;
+        if (transaction == null) {
+            return;
+        }
+        activeTransaction = null;
+        transaction.finished = true;
+        logger.warning(
+                PREFIX
+                        + "the data store is closing with an unfinished transaction; "
+                        + "uncommitted rows were rolled back");
+        for (Map.Entry<JsonRepository<?, ?>, List<Map<String, Object>>> snapshot :
+                transaction.snapshots.entrySet()) {
+            snapshot.getKey().restore(snapshot.getValue());
         }
     }
 
-    boolean inTransaction() {
-        synchronized (lock) {
-            return activeTransaction != null;
+    void ensureOpen() {
+        if (closed || closing) {
+            throw new ZeroException(ErrorCode.LIFECYCLE_CLOSED, "the data store is closed");
         }
     }
 
@@ -257,6 +354,7 @@ public final class JsonDataStore implements DataStore {
         synchronized (lock) {
             ensureOpen();
             if (activeTransaction != null) {
+                activeTransaction.touchLocked(repository);
                 return;
             }
             dirty.add(repository);
@@ -265,47 +363,51 @@ public final class JsonDataStore implements DataStore {
     }
 
     private void scheduleDrainLocked() {
-        if (scheduling || dirty.isEmpty()) {
+        if (closed || closing || queuedDrain != null || activeDrain != null || dirty.isEmpty()) {
             return;
         }
-        scheduling = true;
-        List<JsonRepository<?, ?>> batch = new ArrayList<>(dirty);
+        Drain drain = new Drain(new ArrayList<>(dirty));
         dirty.clear();
-        CompletableFuture<Void> stage = new CompletableFuture<>();
-        pending = pending.thenCombine(stage, (ignoredLeft, ignoredRight) -> null);
+        queuedDrain = drain;
         try {
-            TaskHandle handle = scheduler.runAsync(() -> drain(batch, stage));
-            tasks.add(handle);
+            TaskHandle handle = scheduler.runAsync(() -> runScheduledDrain(drain));
+            synchronized (lock) {
+                if (!drain.stage.isDone()) {
+                    drain.handle = handle;
+                    tasks.add(handle);
+                }
+            }
         } catch (RuntimeException failure) {
-            scheduling = false;
-            stage.completeExceptionally(failure);
+            queuedDrain = null;
+            dirty.addAll(drain.batch);
             throw failure;
         }
     }
 
-    private void drain(List<JsonRepository<?, ?>> batch, CompletableFuture<Void> stage) {
-        Throwable failure = null;
-        synchronized (writeLock) {
-            for (JsonRepository<?, ?> repository : batch) {
-                try {
-                    repository.writeNow();
-                } catch (RuntimeException | Error exception) {
-                    failure = exception;
-                    break;
-                }
-            }
+    private void runScheduledDrain(Drain drain) {
+        if (!drain.claimed.compareAndSet(false, true)) {
+            releaseTask(drain);
+            return;
         }
         synchronized (lock) {
-            scheduling = false;
-            if (failure == null) {
-                writeFailure = null;
-                stage.complete(null);
-                scheduleDrainLocked();
-            } else {
-                writeFailure = failure;
-                dirty.clear();
-                stage.completeExceptionally(failure);
+            if (queuedDrain == drain) {
+                queuedDrain = null;
             }
+            if (closed || closing) {
+                drain.stage.complete(null);
+                releaseTask(drain);
+                return;
+            }
+            activeDrain = drain;
+        }
+        runDrain(drain);
+        releaseTask(drain);
+    }
+
+    private void releaseTask(Drain drain) {
+        TaskHandle handle = drain.handle;
+        if (handle != null) {
+            tasks.remove(handle);
         }
     }
 
@@ -313,11 +415,15 @@ public final class JsonDataStore implements DataStore {
         Path target =
                 file.resolveSibling(JsonRepository.corruptName(file.getFileName().toString()));
         try {
-            Files.move(
-                    file,
-                    target,
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            try {
+                Files.move(
+                        file,
+                        target,
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                Files.move(file, target, StandardCopyOption.REPLACE_EXISTING);
+            }
             logger.log(
                     Level.WARNING,
                     PREFIX
@@ -340,10 +446,24 @@ public final class JsonDataStore implements DataStore {
         }
     }
 
+    /** One coalesced write batch and the future callers can wait on. */
+    private static final class Drain {
+
+        private final List<JsonRepository<?, ?>> batch;
+        private final CompletableFuture<Void> stage = new CompletableFuture<>();
+        private final AtomicBoolean claimed = new AtomicBoolean();
+        private volatile TaskHandle handle;
+
+        private Drain(List<JsonRepository<?, ?>> batch) {
+            this.batch = List.copyOf(batch);
+        }
+    }
+
     private final class TransactionImpl implements Transaction {
 
         private final Map<JsonRepository<?, ?>, List<Map<String, Object>>> snapshots =
                 new LinkedHashMap<>();
+        private final Set<JsonRepository<?, ?>> touched = new LinkedHashSet<>();
         private boolean finished;
 
         private TransactionImpl() {
@@ -357,15 +477,22 @@ public final class JsonDataStore implements DataStore {
             snapshots.put(repository, repository.snapshot());
         }
 
+        /** Records a table changed inside the transaction so only those tables are rewritten. */
+        private void touchLocked(JsonRepository<?, ?> repository) {
+            touched.add(repository);
+        }
+
         @Override
         public void commit() {
             synchronized (lock) {
                 ensureActive();
+                ensureOpen();
                 activeTransaction = null;
                 finished = true;
-                for (JsonRepository<?, ?> repository : repositories.values()) {
-                    repository.markAllDirty();
+                if (touched.isEmpty()) {
+                    return;
                 }
+                dirty.addAll(touched);
             }
             flush();
         }

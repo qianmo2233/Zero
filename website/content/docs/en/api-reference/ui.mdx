@@ -12,7 +12,7 @@ platform seam.
 | Method | Meaning |
 | --- | --- |
 | `open(Player, Menu)` | Opens a menu or refreshes the player's session. |
-| `update(Player, Menu)` | Re-renders the open menu in place when the row count is unchanged; otherwise reopens it. The title cannot change in place. |
+| `update(Player, Menu)` | Re-renders the open menu in place when the row count is unchanged; a row change reopens it and runs the old menu's `onClose`, like `open`. The title cannot change in place. |
 | `close(Player)` | Closes the current menu. |
 | `isOpen(Player)` | Whether this service has a session for the player. |
 | `current(Player)` | `Optional<Menu>` for the latest menu held by this backend. |
@@ -21,7 +21,8 @@ platform seam.
 | `form(Player, Form)` | Shows a typed form dialog. |
 
 `UiService` is `GLOBAL`: open, update and close run on the server thread. Obtain the instance through
-`zero.ui()` or inject it.
+`zero.ui()` or inject it. After `Zero.close()` the mutating methods (`open`, `update`, `notice`,
+`confirm`, `form`) fail with `ZERO-5002`; `close`, `isOpen` and `current` stay safe.
 
 ## `Menu`
 
@@ -49,8 +50,12 @@ zero.ui().open(player, menu);
 | `Builder.onClose(Consumer<Player>)` | Runs once when the player closes, quits or the plugin closes it. |
 | `Builder.build()` | Freezes the menu. |
 
-The built-in backend suppresses `onClose` during both kinds of `update`, including a size change
-that reopens the inventory. Shutdown drops sessions without notifying their hooks.
+The built-in backend runs `onClose` exactly once when a session ends: player close, quit,
+`UiService.close`, `open` replacing the session, and a size-changing `update`. A same-size `update`
+keeps the session and suppresses it. `Zero.close()` closes open menu inventories, runs each
+session's `onClose` and then removes the listener. The backend cancels clicks and drags inside its
+menu views (including drags into the player's own inventory while a menu is open), and a vetoed
+`InventoryOpenEvent` records no session.
 
 ## `Button`
 
@@ -115,6 +120,9 @@ zero.ui().confirm(player, confirm);
 | `confirmLabel()` / `cancelLabel()` | Button labels; default "Confirm"/"Cancel". |
 | `onConfirm()` / `onCancel()` | Callbacks. |
 
+A notice can be dismissed with Escape and has no callback. `Confirm` and `Form` disable Escape
+dismissal, so the cancel button is the only dismissal path and exactly one callback runs.
+
 ## `Form`
 
 ```java
@@ -134,8 +142,15 @@ Builder methods: `text(key, label, required[, initial])`, `toggle(key, label, in
 Answers arrive as strings: a toggle is `"true"`/`"false"`, a number is its decimal text, a choice is
 the option id. A blank required field re-prompts.
 A form needs at least one field and unique field keys. Number fields require `min < max`, a positive step and an initial value
-in range. Choices require at least one option, unique IDs and a valid initial ID. `onCancel` runs when the
-cancel button is pressed.
+in range; `NaN`/`Infinity` and values outside the Paper float range are rejected. Number answers
+use the shortest decimal representation of the Paper float value (`0.1` stays `0.1`, integers have
+no trailing `.0`). Choices require at least one option, unique IDs and a valid initial ID.
+`onCancel` runs when the cancel button is pressed.
+
+Paper's dialog API needs a live dialog registry. On a server or test harness without one (for
+example MockBukkit) a dialog call fails with `ZERO-5008` and an actionable message instead of
+leaking a `NoSuchElementException`; use a real Paper server or a custom `Platform` with a test
+presenter for dialog tests.
 
 ## `UiBackend`
 
@@ -148,11 +163,11 @@ cancel button is pressed.
 | `close(Player)` | Close the session. |
 | `notice` / `confirm` / `form` | Dialog rendering. |
 | `isOpen(Player)` / `current(Player)` | Session inspection. |
-| `shutdown()` | Release sessions at close. |
+| `shutdown()` | Idempotently close open inventories, run each session's `onClose`, close dialogs and unregister the listener. After it, mutating calls fail with `ZERO-5002`. |
 
-Clicks are cancelled by the backend, sessions are removed when a player quits, and forms collect
-required fields before submission. The Paper adapter renders dialogs through the Paper dialog API;
-a test platform can render them as fake sessions.
+Clicks and drags are cancelled by the backend, sessions are removed when a player quits, forms
+collect required fields before submission, and shutdown closes open sessions. The Paper adapter
+renders dialogs through the Paper dialog API; a test platform can render them as fake sessions.
 
 [Build menus and dialogs](/docs/guides/menus-and-dialogs) · [API reference](./index.mdx)
 

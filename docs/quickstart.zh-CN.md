@@ -16,7 +16,7 @@
 
 ### 解析依赖 [#resolve-the-dependency]
 
-本文使用 Zero `0.9.0`。如果你正在使用本地检出的源码，或者 Maven 仓库无法解析该版本，请使用 JDK 25 **在 Zero 仓库根目录**运行以下命令，将该发行包安装到本地 Maven 仓库。
+本文使用 Zero `0.10.0`。如果你正在使用本地检出的源码，或者 Maven 仓库无法解析该版本，请使用 JDK 25 **在 Zero 仓库根目录**运行以下命令，将该发行包安装到本地 Maven 仓库。
 
 ```bash
 ./mvnw -B -ntp install
@@ -57,7 +57,7 @@
     <dependency>
       <groupId>dev.akinova</groupId>
       <artifactId>zero-paper</artifactId>
-      <version>0.9.0</version>
+      <version>0.10.0</version>
     </dependency>
     <dependency>
       <groupId>io.papermc.paper</groupId>
@@ -123,7 +123,7 @@ api-version: '1.21'
 
 ```yaml
 libraries:
-  - dev.akinova:zero-paper:0.9.0
+  - dev.akinova:zero-paper:0.10.0
 ```
 
 Paper 会在加载插件主类之前解析依赖。若此时解析失败，`onEnable()` 将不会执行。可使用 [libraries 示例](/docs/cookbook/libraries-sample)做一次最小化的类路径检查。
@@ -155,7 +155,7 @@ public final class ZeroLoader implements PluginLoader {
         resolver.addRepository(new RemoteRepository.Builder(
                 "central", "default", MavenLibraryResolver.MAVEN_CENTRAL_DEFAULT_MIRROR).build());
         resolver.addDependency(new Dependency(
-                new DefaultArtifact("dev.akinova:zero-paper:0.9.0"), null));
+                new DefaultArtifact("dev.akinova:zero-paper:0.10.0"), null));
         builder.addLibrary(resolver);
     }
 }

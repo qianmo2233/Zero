@@ -5,7 +5,11 @@ description: "How to read the reference, what the status labels mean and where t
 
 The reference is organised by slice. Every page ends with a generated **type catalog** built from
 [`compatibility/api-index.json`](https://github.com/qianmo2233/Zero/blob/main/compatibility/api-index.json),
-so you can open the exact declaration for any indexed type. See the [guides](/docs/guides) for usage examples.
+so you can open the exact declaration for any indexed type — top-level types and their public
+nested types such as builders, registration handles and failure records. The index enforces two
+separate budgets: **112 top-level types** and **40 nested public types**. See the
+[guides](/docs/guides) for usage examples. The `0.10.0` index contains 109 top-level and 26 nested
+entries (135 total).
 
 ## How to read it
 
@@ -31,7 +35,7 @@ so you can open the exact declaration for any indexed type. See the [guides](/do
 | Items | `api.item` | [Items](./items.mdx) |
 | Data | `kernel.data` | [Data](./data.mdx) |
 | UI | `api.ui` | [UI](./ui.mdx) |
-| Runtime services | `kernel.runtime`, `api.runtime`, `api.runtime.listener`, `api.runtime.spi` | [Runtime](./runtime.mdx) |
+| Runtime services | `kernel.runtime`, `api.runtime`, `api.runtime.listener`, `api.runtime.scope`, `api.runtime.spi` | [Runtime](./runtime.mdx) |
 | Execution contexts | `api.runtime.execution` | [Execution](./execution.mdx) |
 | Reactive state | `api.runtime.signal` | [Signals](./signals.mdx) |
 | Selection | `api.runtime.selection` | [Selection](./selection.mdx) |

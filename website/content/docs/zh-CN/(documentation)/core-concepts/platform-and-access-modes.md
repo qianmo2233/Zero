@@ -33,7 +33,7 @@ public final class MyPlugin extends ZeroPlugin {}
 
 ```yaml
 libraries:
-  - dev.akinova:zero-paper:0.9.0
+  - dev.akinova:zero-paper:0.10.0
 ```
 
 运行时解析器需要从干净缓存中访问确切的已发布构件。在开发机上执行本地 Maven 安装不会填充服务器缓存。解析失败甚至会阻止 `onEnable` 执行。

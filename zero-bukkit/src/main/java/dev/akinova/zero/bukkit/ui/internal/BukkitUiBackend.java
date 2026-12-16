@@ -10,6 +10,8 @@ import dev.akinova.zero.api.ui.Form;
 import dev.akinova.zero.api.ui.Menu;
 import dev.akinova.zero.api.ui.Notice;
 import dev.akinova.zero.api.ui.spi.UiBackend;
+import dev.akinova.zero.kernel.runtime.ErrorCode;
+import dev.akinova.zero.kernel.runtime.ZeroException;
 import dev.akinova.zero.kernel.runtime.spi.RuntimeBackend;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,15 +29,22 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * Bukkit backend for the UI slice: chest menus for {@link Menu}, backend-neutral dialogs for {@link
  * Notice}, {@link Confirm} and {@link Form}, and one listener registered through the runtime port.
  * The dialog rendering is supplied by a {@link DialogPresenter}.
+ *
+ * <p>Safety guarantees: clicks and drags inside a Zero menu inventory are cancelled; a menu session
+ * whose {@code InventoryOpenEvent} was vetoed is not recorded; {@link #shutdown()} closes open
+ * inventories and runs each menu's close action before the listener is unregistered; and every
+ * mutating call is rejected with {@code ZERO-5002} once the backend is closed.
  */
 public final class BukkitUiBackend implements UiBackend, Listener {
 
@@ -68,6 +77,7 @@ public final class BukkitUiBackend implements UiBackend, Listener {
 
     @Override
     public void open(Player player, Menu menu) {
+        requireRunning("open");
         openInternal(player, menu, true);
     }
 
@@ -87,17 +97,26 @@ public final class BukkitUiBackend implements UiBackend, Listener {
                                     inventory.setItem(
                                             target, itemRenderer.render(button.icon(), player)));
         }
-        player.openInventory(inventory);
+        InventoryView view = player.openInventory(inventory);
+        if (view == null
+                || view.getTopInventory() == null
+                || view.getTopInventory().getHolder() != holder) {
+            // Another plugin or the server vetoed the InventoryOpenEvent; recording the session
+            // would make isOpen/current lie and update() write to a detached inventory (AUD-UI-08).
+            return;
+        }
         menus.put(player.getUniqueId(), holder);
     }
 
     @Override
     public void update(Player player, Menu menu) {
+        requireRunning("update");
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(menu, "menu");
         MenuHolder holder = menus.get(player.getUniqueId());
         if (holder == null || holder.menu().size() != menu.size()) {
-            openInternal(player, menu, false);
+            // A size change replaces the session, so the old menu's close action runs like open().
+            openInternal(player, menu, holder != null);
             return;
         }
         holder.menu(menu);
@@ -149,9 +168,7 @@ public final class BukkitUiBackend implements UiBackend, Listener {
     public void notice(Player player, Notice notice) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(notice, "notice");
-        if (!running) {
-            return;
-        }
+        requireRunning("notice");
         dialogs.show(
                 player, UiDialog.notice(Component.empty(), messages.render(player, notice.text())));
     }
@@ -160,9 +177,7 @@ public final class BukkitUiBackend implements UiBackend, Listener {
     public void confirm(Player player, Confirm confirm) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(confirm, "confirm");
-        if (!running) {
-            return;
-        }
+        requireRunning("confirm");
         dialogs.show(
                 player,
                 UiDialog.confirm(
@@ -188,9 +203,7 @@ public final class BukkitUiBackend implements UiBackend, Listener {
     public void form(Player player, Form form) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(form, "form");
-        if (!running) {
-            return;
-        }
+        requireRunning("form");
         List<UiDialog.Field> fields = new ArrayList<>(form.fields().size());
         for (Form.Field field : form.fields()) {
             List<UiDialog.Option> options = List.of();
@@ -265,6 +278,23 @@ public final class BukkitUiBackend implements UiBackend, Listener {
         }
     }
 
+    /**
+     * Blocks drag interactions while a Zero menu view is open. Clicks are already cancelled;
+     * without this handler a player could drag items into the menu inventory or pick up rendered
+     * button icons (AUD-UI-01). The event is cancelled for the whole view, including drags that
+     * target the player's own inventory, which keeps drag and click behaviour consistent.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onInventoryDrag(InventoryDragEvent event) {
+        Inventory top = event.getView().getTopInventory();
+        if (top == null
+                || !(top.getHolder() instanceof MenuHolder holder)
+                || holder.owner() != this) {
+            return;
+        }
+        event.setCancelled(true);
+    }
+
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         MenuHolder holder = menus.remove(event.getPlayer().getUniqueId());
@@ -274,11 +304,42 @@ public final class BukkitUiBackend implements UiBackend, Listener {
         dialogs.close(event.getPlayer());
     }
 
-    /** Unregisters the listener and drops every session. */
+    /**
+     * Closes open menu inventories, runs their close actions exactly once, then unregisters the
+     * listener. Idempotent; called by the composition root during shutdown.
+     */
     public void shutdown() {
+        if (!running) {
+            return;
+        }
         running = false;
+        for (Map.Entry<UUID, MenuHolder> entry : List.copyOf(menus.entrySet())) {
+            MenuHolder holder = entry.getValue();
+            if (!menus.remove(entry.getKey(), holder)) {
+                continue;
+            }
+            Player player = Bukkit.getPlayer(entry.getKey());
+            if (player == null) {
+                continue;
+            }
+            InventoryView open = player.getOpenInventory();
+            if (open != null
+                    && open.getTopInventory() != null
+                    && open.getTopInventory().getHolder() == holder) {
+                player.closeInventory();
+            }
+            holder.notifyClose(player);
+            dialogs.close(player);
+        }
         backend.unregisterListener(this);
-        menus.clear();
+    }
+
+    private void requireRunning(String operation) {
+        if (!running) {
+            throw new ZeroException(
+                    ErrorCode.LIFECYCLE_CLOSED,
+                    "cannot " + operation + ": the UI backend is closed");
+        }
     }
 
     private static ClickKind clickKind(ClickType type) {

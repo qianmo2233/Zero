@@ -4,6 +4,7 @@ import dev.akinova.zero.api.runtime.Ticks;
 import dev.akinova.zero.api.runtime.execution.Execution;
 import dev.akinova.zero.api.runtime.execution.Executor;
 import dev.akinova.zero.api.runtime.execution.internal.ExecutionImpl;
+import dev.akinova.zero.bukkit.runtime.internal.TrackedTask;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.ZeroException;
 import dev.akinova.zero.kernel.runtime.spi.TaskHandle;
@@ -12,7 +13,6 @@ import io.papermc.paper.threadedregions.scheduler.RegionScheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import org.bukkit.World;
 
@@ -29,10 +29,8 @@ final class ExecutionExecutors {
             this.service = Objects.requireNonNull(service, "service");
         }
 
-        /** An execute variant with a retirement callback; only the entity executor uses it. */
-        TaskHandle execute(Runnable action, Runnable retired) {
-            return execute(action);
-        }
+        /** An execute variant with a cancellation hook used to complete a result future. */
+        abstract TaskHandle execute(Runnable action, Runnable onCancel);
 
         @Override
         public final <T> Execution<T> submit(Supplier<? extends T> supplier) {
@@ -71,13 +69,18 @@ final class ExecutionExecutors {
 
         @Override
         public TaskHandle execute(Runnable action) {
-            return service.scheduleOneShot(0, false, action);
+            return execute(action, null);
+        }
+
+        @Override
+        TaskHandle execute(Runnable action, Runnable onCancel) {
+            return service.scheduleOneShot(0, false, action, onCancel);
         }
 
         @Override
         public TaskHandle executeLater(Ticks delay, Runnable action) {
             Objects.requireNonNull(delay, "delay");
-            return service.scheduleOneShot(delay.value(), false, action);
+            return service.scheduleOneShot(delay.value(), false, action, null);
         }
 
         @Override
@@ -99,13 +102,18 @@ final class ExecutionExecutors {
 
         @Override
         public TaskHandle execute(Runnable action) {
-            return service.scheduleOneShot(0, true, action);
+            return execute(action, null);
+        }
+
+        @Override
+        TaskHandle execute(Runnable action, Runnable onCancel) {
+            return service.scheduleOneShot(0, true, action, onCancel);
         }
 
         @Override
         public TaskHandle executeLater(Ticks delay, Runnable action) {
             Objects.requireNonNull(delay, "delay");
-            return service.scheduleOneShot(delay.value(), true, action);
+            return service.scheduleOneShot(delay.value(), true, action, null);
         }
 
         @Override
@@ -135,52 +143,64 @@ final class ExecutionExecutors {
 
         @Override
         public TaskHandle execute(Runnable action) {
-            return schedule(0, action);
+            return schedule(0, action, null);
+        }
+
+        @Override
+        TaskHandle execute(Runnable action, Runnable onCancel) {
+            return schedule(0, action, onCancel);
         }
 
         @Override
         public TaskHandle executeLater(Ticks delay, Runnable action) {
             Objects.requireNonNull(delay, "delay");
-            return schedule(delay.value(), action);
+            return schedule(delay.value(), action, null);
         }
 
-        private TaskHandle schedule(long delayTicks, Runnable action) {
-            service.ensureOpen();
+        private TaskHandle schedule(long delayTicks, Runnable action, Runnable onCancel) {
             Objects.requireNonNull(action, "action");
             World world = service.server().getWorld(worldName);
             if (world == null) {
                 throw new ZeroException(
                         ErrorCode.EXECUTION_FAILED, "World is not loaded: " + worldName);
             }
-            AtomicReference<TaskHandle> reference = new AtomicReference<>();
-            RegionScheduler scheduler = service.server().getRegionScheduler();
-            ScheduledTask task =
-                    delayTicks == 0
-                            ? scheduler.run(
-                                    service.plugin(),
-                                    world,
-                                    chunkX,
-                                    chunkZ,
-                                    ignored -> run(action, reference))
-                            : scheduler.runDelayed(
-                                    service.plugin(),
-                                    world,
-                                    chunkX,
-                                    chunkZ,
-                                    ignored -> run(action, reference),
-                                    delayTicks);
-            TaskHandle handle = ExecutionTaskHandles.of(task);
-            reference.set(handle);
-            return service.track(handle);
+            TrackedTask handle = service.register(onCancel);
+            try {
+                RegionScheduler scheduler = service.server().getRegionScheduler();
+                ScheduledTask task =
+                        delayTicks == 0
+                                ? scheduler.run(
+                                        service.plugin(),
+                                        world,
+                                        chunkX,
+                                        chunkZ,
+                                        ignored -> run(action, handle))
+                                : scheduler.runDelayed(
+                                        service.plugin(),
+                                        world,
+                                        chunkX,
+                                        chunkZ,
+                                        ignored -> run(action, handle),
+                                        delayTicks);
+                handle.attach(ExecutionTaskHandles.of(task));
+                return handle;
+            } catch (RuntimeException | Error failure) {
+                handle.cancel();
+                throw failure;
+            }
         }
 
-        private void run(Runnable action, AtomicReference<TaskHandle> reference) {
+        private void run(Runnable action, TrackedTask handle) {
+            if (handle.isCancelled()) {
+                handle.finish();
+                return;
+            }
             try {
                 action.run();
             } catch (RuntimeException failure) {
                 service.report(failure);
             } finally {
-                service.untrack(reference.get());
+                handle.finish();
             }
         }
 
@@ -206,13 +226,13 @@ final class ExecutionExecutors {
         }
 
         @Override
-        TaskHandle execute(Runnable action, Runnable retired) {
-            return schedule(0, action, retired);
+        public TaskHandle execute(Runnable action) {
+            return schedule(0, action, null);
         }
 
         @Override
-        public TaskHandle execute(Runnable action) {
-            return schedule(0, action, null);
+        TaskHandle execute(Runnable action, Runnable onCancel) {
+            return schedule(0, action, onCancel);
         }
 
         @Override
@@ -221,36 +241,45 @@ final class ExecutionExecutors {
             return schedule(delay.value(), action, null);
         }
 
-        private TaskHandle schedule(long delayTicks, Runnable action, Runnable retired) {
-            service.ensureOpen();
+        private TaskHandle schedule(long delayTicks, Runnable action, Runnable onCancel) {
             Objects.requireNonNull(action, "action");
-            EntityScheduler scheduler = entity.getScheduler();
-            AtomicReference<TaskHandle> reference = new AtomicReference<>();
-            ScheduledTask task =
-                    delayTicks == 0
-                            ? scheduler.run(
-                                    service.plugin(), ignored -> run(action, reference), retired)
-                            : scheduler.runDelayed(
-                                    service.plugin(),
-                                    ignored -> run(action, reference),
-                                    retired,
-                                    delayTicks);
-            if (task == null) {
-                // The entity is already retired; nothing will run.
-                return ExecutionTaskHandles.none();
+            TrackedTask handle = service.register(onCancel);
+            try {
+                EntityScheduler scheduler = entity.getScheduler();
+                Runnable retired = handle::cancel;
+                ScheduledTask task =
+                        delayTicks == 0
+                                ? scheduler.run(
+                                        service.plugin(), ignored -> run(action, handle), retired)
+                                : scheduler.runDelayed(
+                                        service.plugin(),
+                                        ignored -> run(action, handle),
+                                        retired,
+                                        delayTicks);
+                if (task == null) {
+                    // The entity is already retired; nothing will run.
+                    handle.retire();
+                    return ExecutionTaskHandles.none();
+                }
+                handle.attach(ExecutionTaskHandles.of(task));
+                return handle;
+            } catch (RuntimeException | Error failure) {
+                handle.cancel();
+                throw failure;
             }
-            TaskHandle handle = ExecutionTaskHandles.of(task);
-            reference.set(handle);
-            return service.track(handle);
         }
 
-        private void run(Runnable action, AtomicReference<TaskHandle> reference) {
+        private void run(Runnable action, TrackedTask handle) {
+            if (handle.isCancelled()) {
+                handle.finish();
+                return;
+            }
             try {
                 action.run();
             } catch (RuntimeException failure) {
                 service.report(failure);
             } finally {
-                service.untrack(reference.get());
+                handle.finish();
             }
         }
 

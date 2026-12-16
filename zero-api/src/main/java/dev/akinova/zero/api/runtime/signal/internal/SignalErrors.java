@@ -36,6 +36,11 @@ final class SignalErrors {
                 cause);
     }
 
+    static ZeroException asyncFailed(String operation, Throwable cause) {
+        return new ZeroException(
+                ErrorCode.SIGNAL_EFFECT_FAILED, "async signal could not " + operation, cause);
+    }
+
     static ZeroException didNotSettle(int rounds) {
         return new ZeroException(
                 ErrorCode.SIGNAL_UPDATE_DID_NOT_SETTLE,

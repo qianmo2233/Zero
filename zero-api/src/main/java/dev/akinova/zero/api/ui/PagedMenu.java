@@ -130,7 +130,11 @@ public final class PagedMenu<T> {
         return Math.max(0, Math.min(page, pages() - 1));
     }
 
-    /** Builds a validated paged menu. */
+    /**
+     * Builds a validated paged menu.
+     *
+     * @since 0.1.0
+     */
     public static final class Builder<T> {
 
         private final Text title;

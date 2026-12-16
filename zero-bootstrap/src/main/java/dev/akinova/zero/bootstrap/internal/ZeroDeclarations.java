@@ -1,8 +1,12 @@
 package dev.akinova.zero.bootstrap.internal;
 
+import dev.akinova.zero.kernel.command.annotation.Command;
+import dev.akinova.zero.kernel.config.ConfigFile;
+import dev.akinova.zero.kernel.config.ConfigModel;
 import dev.akinova.zero.kernel.runtime.Diagnostics;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.internal.ComponentScanner;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -47,10 +51,19 @@ final class ZeroDeclarations {
                 scanner.loadComponents(
                         names(scannedNames, explicitComponents), classLoader, diagnostics);
         List<Class<?>> commands =
-                scanner.loadCommands(
-                        names(scannedNames, explicitCommands), classLoader, diagnostics);
+                activationCommands(
+                        scanner.loadCommands(
+                                names(scannedNames, explicitCommands),
+                                classLoader,
+                                diagnostics,
+                                Command.class));
         List<Class<?>> configs =
-                scanner.loadConfigs(names(scannedNames, explicitConfigs), classLoader, diagnostics);
+                scanner.loadConfigs(
+                        names(scannedNames, explicitConfigs),
+                        classLoader,
+                        diagnostics,
+                        ConfigFile.class,
+                        ConfigModel.class);
         for (Class<?> configClass : configs) {
             if (components.contains(configClass)) {
                 diagnostics.add(
@@ -72,6 +85,23 @@ final class ZeroDeclarations {
 
     List<Class<?>> configs() {
         return configs;
+    }
+
+    /**
+     * Drops classes marked {@code @Command(runtimeOnly = true)}: they are installed only by {@code
+     * ZeroScope.command(instance)} and must never be constructed as activation commands, even when
+     * their class happens to live under a scanned package.
+     */
+    private static List<Class<?>> activationCommands(List<Class<?>> discovered) {
+        List<Class<?>> commands = new ArrayList<>(discovered.size());
+        for (Class<?> commandClass : discovered) {
+            Command declaration = commandClass.getAnnotation(Command.class);
+            if (declaration != null && declaration.runtimeOnly()) {
+                continue;
+            }
+            commands.add(commandClass);
+        }
+        return List.copyOf(commands);
     }
 
     private static List<String> names(List<String> scannedNames, List<Class<?>> explicit) {

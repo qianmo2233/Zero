@@ -31,9 +31,9 @@ description: "分别测量激活、服务首次访问和关闭，并评估 JSON 
 
 ## 规划 JSON 存储
 
-将[JSON 容量说明](./compatibility.md#6-persistence-and-capacity-json-backend-v1)作为起点。记录行数、序列化文件大小、首次访问后的堆内存使用量和写入时间。索引、实时对象、原始记录和事务快照占用的内存可能比文件本身大。配置重载不会清除内存中的数据表。
+将[JSON 容量说明](./compatibility.md#6-persistence-and-capacity-json-default-optional-database-backends)作为起点。记录行数、序列化文件大小、首次访问后的堆内存使用量和写入时间。索引、实时对象、原始记录和事务快照占用的内存可能比文件本身大。配置重载不会清除内存中的数据表。
 
-`dataFlushTimeout` 限制 `flush()` 等待排队写入的时间。同步关闭流程不受此期限限制。事务回调可以回滚内存状态，但替换多个 JSON 文件并不能保证崩溃时的原子性。如工作负载需要该保证，请选择合适的外部存储或提供[自定义适配器](./spi-and-adapters.md)。Zero 当前只附带 JSON 后端。
+`dataFlushTimeout` 限制 `flush()` 等待排队写入的时间。同步关闭流程不受此期限限制。事务回调可以回滚内存状态，但替换多个 JSON 文件并不能保证崩溃时的原子性。如工作负载需要该保证，请选择合适的外部存储、引入可选的 `zero-database` 产物或提供自定义后端。默认的 `zero-paper` 产物只包含 JSON 存储；MySQL、PostgreSQL、SQLite 与 MongoDB 的用法见 [Zero Database 指南](https://github.com/qianmo2233/Zero/blob/main/docs/database.md)。
 
 更改结构前，请在存储关闭时备份数据目录，并在副本上测试恢复，包括缺少新列的旧记录。若遇到 `ZERO-3102`，请保留隔离文件，并调查日志中的原因后再继续写入。
 

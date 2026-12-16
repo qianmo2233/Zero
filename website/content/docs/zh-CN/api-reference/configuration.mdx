@@ -65,7 +65,7 @@ builder.converter(Money.class, new ConfigConverter<Money>() {
 });
 ```
 
-已注册的转换器会覆盖对应类型的内置转换规则，适用于标量字段和 `List<T>` / `Set<T>` 的元素。重复注册转换器会被拒绝。
+已注册的转换器会覆盖对应类型的内置转换规则，适用于标量字段和 `List<T>` / `Set<T>` 的元素。重复注册转换器会被拒绝。转换器按**声明**的字段或元素类型选择（包括接口与抽象类），运行时类查找只是回退；`write` 输出会以带引号的 YAML 字符串写出，数字样输出在下次重载时仍保持文本形式。
 
 ## `ConfigModel`
 
@@ -74,11 +74,13 @@ builder.converter(Money.class, new ConfigConverter<Money>() {
 | 成员 | 说明 |
 | --- | --- |
 | `final reload()` | 重新读取文件，验证失败时保留上一次快照。 |
-| `final save()` | 验证所有条目后原地替换值，保留注释和未知键，并追加缺失键。验证失败时不写入文件。 |
+| `final save()` | 验证所有条目后原地替换值，保留注释和未知键，并追加缺失键。验证或写入失败会恢复最近一次成功的内存快照，非法值不会留在模型中。 |
 | `protected onBound()` | 在模型首次绑定时调用一次。 |
 | `protected onReload()` | 成功重载后调用，适合在此清除基于旧配置计算的缓存。 |
 
 绑定前调用 `reload()` 或 `save()` 会抛出 `IllegalStateException`。
+
+写入器通过定位 YAML 节点编辑现有文档：任意缩进步长的块映射、块序列、块标量、流式序列、引号键与扁平点号键都能在 save 后保留。字符串（以及 converter 输出）会加引号，因此 YAML 关键字、数字样字符串、日期与多行文本都能往返；读取时剥离 UTF-8 BOM，写入时保留 CRLF。向 flow mapping 插入新键会以诊断拒绝。模型同时声明标量路径及其子路径会在写入前得到 `ZERO-2101`；被整体替换的块值内部的注释会随该值一起替换。
 
 ## `ConfigBinder`
 

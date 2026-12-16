@@ -29,12 +29,16 @@ Run from the repository root. Start with the smallest relevant module while iter
 ./mvnw -B -ntp -pl zero-kernel test
 ./mvnw -B -ntp -pl zero-bootstrap -am test
 ./mvnw -B -ntp clean verify
+./mvnw -B -ntp clean verify -P relocation
 ```
 
-The full reactor needs `verify` on a clean checkout. The `zero-qa` coverage gate consumes JaCoCo
-reports written by earlier modules at `verify`. A root `test` can miss these reports or reuse
-old ones. Use `./mvnw spotless:apply` to format Java changes and inspect the diff before committing.
-For packaging or class loading changes, also run `./mvnw -B -ntp -P relocation verify`.
+The full reactor needs `verify` on a clean checkout. `zero-qa` merges the JaCoCo reports written by
+earlier modules at `verify` and gates both an aggregate threshold and per-module floors; a root
+`test` can miss these reports or reuse old ones. Pass `-Dzero.coverage.skip=true` only when a
+standalone gate run must not evaluate coverage (for example the API-index refresh). Use
+`./mvnw spotless:apply` to format Java changes and inspect the diff before committing. For
+packaging or class loading changes, also run `./mvnw -B -ntp -P relocation verify`; CI and release
+assert that the relocated JAR exists.
 
 Check the [rule inventory](docs/architecture/rules.md) before changing a check. A rule change
 requires an ADR and an implementation in the same pull request. Keep budgets and test coverage intact.
@@ -45,9 +49,16 @@ Document audience, lifecycle, thread requirements and `@since`. Check that the d
 to a contract package, then regenerate the index and inspect the diff.
 
 ```bash
-./mvnw -B -ntp -pl zero-qa -am test -Dzero.api-index.write=true
+./mvnw -B -ntp -pl zero-qa -am test -Dtest=ApiIndexTest \
+    -DfailIfNoTests=false -Dzero.api-index.write=true
 git diff -- compatibility/api-index.json
 ```
+
+The command only runs `ApiIndexTest` and works on a clean tree; it does not need the coverage gate
+or previously generated JaCoCo reports. To run the whole `zero-qa` suite while skipping only the
+coverage gate, add `-Dzero.coverage.skip=true`. The index records both top-level and public nested
+types: `typeCount` is their sum, `topLevelTypeCount`/`nestedTypeCount` report each part, and the
+two budgets are 100 and 40 (ADR-0025).
 
 Review the [migration guide](docs/migration/ultitools.md), [ledger](docs/deprecation.md),
 [API reference](website/content/docs/en/api-reference/index.mdx), guide examples and changelog together.
@@ -73,6 +84,24 @@ The last build produces a relocated test plugin. [Verify it on Paper](docs/quick
 The [plain](examples/zero-plain/README.md) and [demo](examples/zero-demo/README.md) POMs produce thin
 JARs. Follow their packaging instructions before testing. The [libraries example](examples/zero-demo-libraries/README.md)
 also requires a resolvable version on the server.
+
+The smoke scripts assemble the same self-contained demo bundle, so `scripts/paper-smoke.sh
+--bundle-only` and `scripts/folia-smoke.sh --bundle-only` validate the packaging without a server or
+secret. The full scripts add readiness, `zero-smoke`, `ZERO-SMOKE OK` and a clean-stop check.
+
+```bash
+./scripts/smoke-bundle.sh --bundle-only
+PAPER_JAR=/path/to/paper.jar ./scripts/paper-smoke.sh
+FOLIA_JAR=/path/to/folia.jar ./scripts/folia-smoke.sh
+
+./mvnw -B -ntp -DskipTests dependency:list -DincludeScope=test \
+    -DoutputFile=target/dependencies.txt
+python3 scripts/supply-chain.py --scan
+```
+
+The Paper and Folia scripts default to ports 25577 and 25578 (`SMOKE_PORT` overrides). The
+supply-chain script writes `target/sbom/zero-sbom.cdx.json` and `target/sbom/osv-report.json`; the
+CI job blocks HIGH/CRITICAL advisories in compile/runtime dependencies.
 
 ### Documentation site
 
@@ -118,6 +147,10 @@ Fill in [`.github/pull_request_template.md`](.github/pull_request_template.md). 
 - confirm no runtime dependency or published-POM change;
 - list the tests you ran and their actual results;
 - update the error catalog, docs and changelog when behaviour changes.
+
+The ADR workflow checks structural paths (POMs, `zero-qa` gates, ADRs, rules, the API index and the
+distribution) from the changed files and requires an `ADR-NNNN` reference in the pull-request body;
+the reference must point at an existing decision.
 
 Structural changes (layer, slice, module, rule, public entry point) require an ADR in
 `docs/adr/` with a review date. Debt must be recorded in

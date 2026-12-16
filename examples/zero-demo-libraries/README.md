@@ -7,7 +7,7 @@ It has no commands, listeners or configuration. For an interactive example, see
 
 ## Check the two dependency declarations
 
-- [pom.xml](pom.xml) declares `dev.akinova:zero-paper:0.9.0` as `provided`. Maven needs this
+- [pom.xml](pom.xml) declares `dev.akinova:zero-paper:0.10.0` as `provided`. Maven needs this
   dependency for compilation and leaves the classes out of the plugin.
 - [plugin.yml](src/main/resources/plugin.yml) lists the same coordinate under `libraries`. Paper
   uses its own configured Maven mirror and server cache to provide the classes at startup.
@@ -24,12 +24,12 @@ when testing an artifact already available to Maven.
 ```bash
 ./mvnw -B -ntp install
 ./mvnw -B -ntp -f examples/zero-demo-libraries/pom.xml clean package
-jar tf examples/zero-demo-libraries/target/zero-demo-libraries-0.9.0.jar
+jar tf examples/zero-demo-libraries/target/zero-demo-libraries-0.10.0.jar
 ```
 
 1. Check that the JAR contains `plugin.yml` and `LibrariesDemoPlugin.class`. It should have no
    `dev/akinova/zero/` entries.
-2. Copy only `zero-demo-libraries-0.9.0.jar` into a stopped Paper test server's `plugins/`
+2. Copy only `zero-demo-libraries-0.10.0.jar` into a stopped Paper test server's `plugins/`
    directory, then start it with network access to the configured repository.
 3. Look for `ZeroDemoLibraries` enabling and the `[Zero] Scanned` summary with zero
    commands. A cached copy under the server's `libraries/` directory may prevent a fresh download.

@@ -4,13 +4,165 @@ This log follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The [compatibility policy](COMPATIBILITY.md) describes the experimental 0.x API.
 See [release notes](website/content/docs/en/development/releases/index.md) for upgrade steps.
 
-## Unreleased
+## [0.10.0] - 2026-12-16
+
+The audit-remediation release. It ships typed item data components and resource scopes, and closes
+the repository-wide audit: lifecycle and Folia shutdown, main-thread data flushes, transaction
+rollback on close, YAML write-back, command binding, item/text/UI edge cases, and the governance
+and documentation facts recorded in the 0.10.0 audit. The release has no public type removal and
+several intentionally visible behaviour fixes; read [the release notes](docs/releases/0.10.0.md)
+before upgrading.
+
+### Added
+
+- `ItemSpec` data-component fields: `glint()`/`glint(Boolean)` (tri-state), `enchantments()`/
+  `enchant(Enchantment, int)`/`enchantments(Map)`, `tooltipHidden()`/`tooltipHidden(boolean)`,
+  `hiddenComponents()`/`hiddenComponents(Collection)`/`addHiddenComponent(DataComponentType)`, and
+  `customModelDataComponent()`/`customModelDataComponent(CustomModelData)`. The typed fields are
+  written to the JSON snapshot and restored by `Items.read`.
+- `ItemSpec.Builder.remove(DataComponentType)` and `reset(DataComponentType)` map to
+  `ItemStack#unsetData` and `ItemStack#resetData` after the other components are applied;
+  `ItemSpec.removedComponents()`/`resetComponents()` expose the recorded keys.
+- `ItemSpec.equals`, `hashCode` and `toString` compare every attribute by value, and stack amounts
+  now accept 1..99 to match the `minecraft:max_stack_size` range. `Text` gained value equality so
+  text templates compare by content.
+- Two controlled platform types enter the signature allowlist (ADR-0023):
+  `org.bukkit.enchantments.Enchantment` and
+  `io.papermc.paper.datacomponent.item.CustomModelData`. No top-level public type is added; the
+  platform-type list grows from 16 to 18 entries.
+- `Zero.scope()` and `Zero.scope(String)` open a `ZeroScope`, the resource lifetime owner added in
+  the `runtime` slice. `listen`, `scheduler`, `command`, `own`, `onClose`, `signals` and `child`
+  register listeners, tasks, commands, closeable values, cleanup actions, signal graphs and nested
+  scopes; closing a scope closes children first and then its own resources in reverse order,
+  reports failures as `ZeroScope.Failure`, and logs them with the new `ZERO-5007`. The only new
+  top-level type is `ZeroScope` (95/100), and ADR-0024 adds no port, module, slice or controlled
+  platform type.
+- `CommandInstaller.register(Object)` registers one additional annotated command at runtime and
+  returns an individual removal handle. Scoped commands reuse the activation command namespace and
+  state, work without a prior activation install, refresh online command trees on registration and
+  removal, and are removed without touching other roots. `install(List)` remains one-shot.
+- `@Command(runtimeOnly = true)` keeps a command class out of the activation scan so it can live in
+  the scanned package and be registered through `ZeroScope#command(...)`. `ZERO-5007` is the new
+  scope-cleanup failure code; `ZERO-5004` is now emitted through the `ErrorCode` enum instead of
+  bare strings, and the unused `ZERO-5003` placeholder is removed.
+- Public nested types (builders, registration handles, failure records and value variants) are now
+  first-class API entries: `compatibility/api-index.json` schema 2 records their `enclosing` type,
+  status, `@since` and Javadoc, the website catalog lists them, and ADR-0025 splits the budget into
+  **112 top-level types** (raised by ADR-0027) and **40 nested public types**. The `0.10.0` index reports 109 top-level +
+  26 nested = 135 types; both counts are enforced, and public types in packages without a
+  layer/slice assignment are rejected.
+- ADR-0026 records the over-design disposition: keep the architecture, explicit Folia ownership,
+  `ZeroScope`, item components and the 0.9.0 compatibility APIs; converge duplicated scheduling,
+  cleanup and task-handle internals; keep the two slice-local JSON codecs but harden and
+  contract-test them; replace the YAML line writer with structured writing. No public type is
+  removed.
+- Optional `dev.akinova:zero-database`: MySQL, PostgreSQL, SQLite (one JDBC adapter with
+  product-specific SQL) and MongoDB repositories, supplied with the plugin's own drivers and
+  data source/client. Selected through `ZeroBuilder.dataBackend(...)`; the default `zero-paper`
+  JSON store and artifact stay driver-free.
+- Core fluent query DSL: immutable `Repository.query()` with staged `where`/`and` conditions,
+  `eq`/`ne`/`gt`/`gte`/`lt`/`lte`/`like`/`in`/`isNull`/`isNotNull`, ordering, offset/limit,
+  `list`/`first`/`exists`/`count`/`page`/`delete`, and a stable identifier tie-breaker.
+- Explicit up/down SQL and MongoDB migrations with package scanning:
+  `database.migrations().scan("...").run()` and maintenance-only `revertLast()`. Migrations are
+  recorded per namespace and target, validated against applied history, safely claimed by
+  concurrent instances and never inferred from entity classes or run automatically.
+- Public `DataBackend`/`DataBackendContext` SPI and `ZERO-3107`…`ZERO-3112` diagnostics; ADR-0027
+  and the [Zero Database guide](docs/database.md).
 
 ### Changed
 
 - Maven modules now carry the `zero-` prefix: `zero-kernel`, `zero-api`, `zero-data`,
-  `zero-bukkit`, `zero-bootstrap`, `zero-paper-platform`, `zero-distribution` and `zero-qa`. Their
-  directories match the artifactIds. The published coordinate remains `dev.akinova:zero-paper`.
+  `zero-database`, `zero-bukkit`, `zero-bootstrap`, `zero-paper-platform`, `zero-distribution` and
+  `zero-qa`. Their directories match the artifactIds. Published coordinates are
+  `dev.akinova:zero-paper` and the optional `dev.akinova:zero-database`.
+- `glow()` now sets `minecraft:enchantment_glint_override` instead of adding a hidden `unbreaking`
+  enchantment. Snapshots written by earlier versions keep their `glow` flag and read back as a true
+  glint override. Components added through `data(...)` still stay out of the snapshot.
+- The item snapshot gains the additive fields `glint`, `customModelDataComponent`, `enchantments`,
+  `tooltip`, `removed` and `reset`. It now carries `"version": 1`; a missing version reads as v1
+  and a non-integer/greater version is invalid. Known fields are type-checked strictly, unknown
+  keys stay forward-compatible, and parsing is capped at 64 nesting levels and 1 MiB. Enchantment
+  and component keys resolve through Paper's read-only registry access.
+- `Zero.close()` now closes outstanding top-level scopes before its registration ledger and the
+  container's `@PreDestroy` callbacks. Scope structure and close require the global thread; a Folia
+  region callback must hand the close to `zero.executors().global()` explicitly. Closing does not
+  wait for callbacks that already started.
+- `CommandInstaller` gains the required `register(Object)` method, so custom installer
+  implementations are source-incompatible. `ZERO-1201` now applies only to a repeated activation
+  `install(List)`; runtime commands use `register`. `ZERO-5007` joins the lifecycle error codes.
+- `Zero.close()` also works from the Folia shutdown thread: plugin disable completes the full close
+  instead of throwing `ZERO-5001` and skipping cleanup. An explicit close from the wrong thread
+  during normal operation still fails.
+- `DataStore.flush()` and transaction `commit()` called on the global thread drain synchronously
+  instead of waiting for the Bukkit asynchronous scheduler; the real-server `ZERO-3104` timeout is
+  gone, a failed write no longer sticks the next flush, and a no-change commit neither flushes nor
+  rewrites a table. Closing the store with an unfinished manual transaction rolls it back (with a
+  warning) and only tables touched by a transaction are rewritten. The JSON codec caps nesting at
+  256 levels and documents at 64 MiB, and `List` columns must be `List<String>`.
+- `ConfigModel.save()` writes canonical YAML: block sequences, block scalars, quoted keys, 4-space
+  indentation, flat dotted keys, flow sequences and inline comments survive a save, and strings
+  (including converter output) are quoted so YAML keywords, number-like strings, timestamps and
+  multi-line values round-trip. A BOM is stripped, CRLF is preserved, flow-mapping insertion is
+  rejected explicitly, and a failed save restores the last successful in-memory snapshot.
+- `Items.read` treats a wrong-typed known snapshot field, an invalid component key, an over-deep
+  snapshot or a non-finite number as an invalid snapshot (empty result) instead of leaking a
+  runtime error or corrupting the snapshot; `Items.render` rejects `Material.AIR` with an
+  `IllegalArgumentException`. `customModelData(Integer)` and the modern component are mutually
+  exclusive, empty/null setters clear an earlier `remove`/`reset`, `glow()`/`glint()` report the
+  effective rendered override, and both `zero.items()` overloads use the plugin marker.
+- UI shutdown closes open menu inventories and runs `onClose`, drag events are cancelled while a
+  menu is open (including drags into the player's own inventory), a size-changing `update` runs the
+  old `onClose`, `fillBorder` wins the perimeter, `Menu.buttons()` preserves registration order,
+  and Paper form numbers no longer pick up binary float noise or accept `NaN`/`Infinity`.
+  After close, mutating `UiService` calls fail with `ZERO-5002`; a missing Paper dialog registry
+  reports `ZERO-5008`. `Confirm`/`Form` disable Escape dismissal so the cancel button is the only
+  path and callbacks always run; a `Notice` still closes with Escape.
+- `Arg` names are validated against MiniMessage's tag grammar; catalog reload publishes one
+  immutable snapshot; a custom converter is resolved by the declared field type on save;
+  `Messages.has(key, audience)`/`has(key, locale)` add a locale-aware check while
+  `sendOrDefault`/`renderOrDefault` decide per recipient.
+- `@Scheduled` declarations are validated at activation, overridden lifecycle callbacks run once,
+  Folia repeating tasks with a zero initial delay are normalised, and `enable()` enforces the
+  global thread. Signal fan-out counts dispatch rounds, failed effects keep their subscriptions,
+  disposed effects are released, and a cancelled `Execution` completes as cancelled.
+
+### Fixed
+
+- Folia plugin shutdown (`ZERO-5001` during `onDisable`), scope close from a signal callback, and
+  the half-completed `Zero.close()` path.
+- Command dispatch crashes on duplicate `@Arg` names, non-`IllegalArgumentException` parser throws
+  (including `Duration` overflow) and non-finite numeric arguments; enum and greedy completion;
+  activation install/uninstall command-tree refresh; console player-only receipts; installer retry
+  after a validation failure and closed-installer rejection after `uninstallAll()`.
+- YAML write-back corruption for block lists, block scalars, quoted keys, 4-space sections, flat
+  dotted keys and scalar/child conflicts; YAML keywords, comma-containing list elements, exact
+  numeric conversion and converter output quoting.
+- JSON numeric precision above 2^53, non-finite writes, unbounded nesting, enum ordering, query
+  value coercion, `where("id", null)` and the unique-conflict diagnostic.
+- Item snapshot validation (wrong-typed fields, invalid keys, depth, non-finite CMD), `AIR`
+  read/render, empty/null setters not clearing `remove`/`reset`, and legacy/modern custom model data
+  ordering.
+- Menu drag bypass, shutdown sessions, `InventoryOpenEvent` cancellation, size-changing `update`,
+  `fillBorder` plus `fill`, button order, Paper form precision, Escape dismissal semantics and the
+  MockBukkit dialog diagnostic (`ZERO-5008`).
+- Signal disposal retention, failed-effect subscriptions, effect fan-out cutoff, close-time cleanup
+  ordering, cancelled execution completion and the Folia handle contract.
+
+### Documentation
+
+- Added this release's notes, corrected the released 0.9.0 surface to 94 of the 100 allowed types,
+  fixed the repository module count (eight leaf modules, one published artifact), the
+  `ZeroIntegrationTest` location, the 0.9.0 release status in the UltiTools gap audit, the Chinese
+  quick-start link, the historical module-name notes, and ADR-0024's seed-design link.
+- Synchronized the English and Chinese guides, API reference, Folia/threading pages, migration
+  ledger, error catalog and compatibility policy with the fixed behaviour, and expanded the API
+  catalog to public nested types (schema 2: 95 top-level + 26 nested = 121 types, budgets 100/40;
+  ADR-0025). ADR-0026 records the over-design disposition, and the documented API-index refresh
+  command now runs only `ApiIndexTest` on a clean tree.
+- Coverage moved to a merged JaCoCo `report-aggregate` (aggregate ≥70% plus per-module floors;
+  `-Dzero.coverage.skip=true` for standalone runs), the real-server smoke scripts assemble one
+  self-contained bundle with `--bundle-only` support, and CI gained a supply-chain SBOM/OSV job.
 
 ## [0.9.0] - 2026-12-15
 
@@ -35,8 +187,10 @@ See [release notes](website/content/docs/en/development/releases/index.md) for u
 - `ZERO-5006` for a region world that is no longer loaded and for execution supplier/callback
   failures; close-after-use keeps `ZERO-5002`.
 - Two controlled platform types, `org.bukkit.event.Event` and `org.bukkit.event.EventPriority`,
-  enter the signature allowlist (ADR-0020). ADR-0021 adds no platform types. The public surface is
-  95 of the 100 allowed types.
+  enter the signature allowlist (ADR-0020). ADR-0021 adds no platform types. The additive APIs
+  would take the surface to 95 of the 100 allowed types; the same release removes the
+  `UniversalPlatform` entry interface, so the released API index counts 94 of the 100 allowed
+  types.
 - ADR-0020 and ADR-0021, a temporary-listener section and an execution-context section in the
   compatibility policy, the scheduling, threading and Folia guides, the API reference, cookbook
   recipes, the UltiTools migration table and `0.9.0` addition notes.

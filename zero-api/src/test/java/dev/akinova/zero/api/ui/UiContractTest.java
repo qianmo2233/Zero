@@ -285,4 +285,89 @@ class UiContractTest {
         assertThat(notice.text().isParsed()).isFalse();
         assertThatThrownBy(() -> new Notice(null)).isInstanceOf(NullPointerException.class);
     }
+
+    // AUD-UI-04: fillBorder wins the perimeter when combined with fill.
+    @Test
+    void fillBorderWinsThePerimeterWhenCombinedWithFill() {
+        Menu menu =
+                Menu.builder(Text.plain("Fill and border"), 3)
+                        .fill(Items.builder(Material.GRAY_STAINED_GLASS_PANE).build())
+                        .fillBorder(Items.builder(Material.BLACK_STAINED_GLASS_PANE).build())
+                        .button(13, Button.of(Items.builder(Material.DIAMOND).build(), p -> {}))
+                        .build();
+
+        assertThat(menu.button(0).orElseThrow().icon().material())
+                .isEqualTo(Material.BLACK_STAINED_GLASS_PANE);
+        assertThat(menu.button(4).orElseThrow().icon().material())
+                .isEqualTo(Material.BLACK_STAINED_GLASS_PANE);
+        assertThat(menu.button(9).orElseThrow().icon().material())
+                .isEqualTo(Material.BLACK_STAINED_GLASS_PANE);
+        assertThat(menu.button(17).orElseThrow().icon().material())
+                .isEqualTo(Material.BLACK_STAINED_GLASS_PANE);
+        assertThat(menu.button(13).orElseThrow().icon().material()).isEqualTo(Material.DIAMOND);
+        assertThat(menu.button(10).orElseThrow().icon().material())
+                .isEqualTo(Material.GRAY_STAINED_GLASS_PANE);
+        assertThat(menu.button(1).orElseThrow().icon().material())
+                .isEqualTo(Material.BLACK_STAINED_GLASS_PANE);
+    }
+
+    // AUD-UI-05: buttons() reports registration order for more than nine slots.
+    @Test
+    void buttonsPreserveRegistrationOrder() {
+        Menu.Builder builder = Menu.builder(Text.plain("Order"), 2);
+        for (int slot = 0; slot < 18; slot++) {
+            builder.button(slot, Button.of(Items.builder(Material.STONE).build(), player -> {}));
+        }
+        Menu menu = builder.build();
+
+        assertThat(menu.buttons()).hasSize(18);
+        for (int slot = 0; slot < 18; slot++) {
+            assertThat(menu.buttons().get(slot)).isSameAs(menu.button(slot).orElseThrow());
+        }
+    }
+
+    // GAP-UI-7: NaN/Infinity and out-of-float-range sliders are rejected up front.
+    @Test
+    void numberFieldsRejectNonFiniteAndOutOfFloatRangeValues() {
+        assertThatThrownBy(
+                        () ->
+                                Form.builder(Text.plain("Bad"))
+                                        .number("n", Text.plain("N"), 0, 1, 0.1, Double.NaN))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("finite");
+        assertThatThrownBy(
+                        () ->
+                                Form.builder(Text.plain("Bad"))
+                                        .number(
+                                                "n",
+                                                Text.plain("N"),
+                                                Double.NEGATIVE_INFINITY,
+                                                1,
+                                                0.1,
+                                                0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(
+                        () ->
+                                Form.builder(Text.plain("Bad"))
+                                        .number(
+                                                "n",
+                                                Text.plain("N"),
+                                                0,
+                                                1,
+                                                0.1,
+                                                Double.POSITIVE_INFINITY))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(
+                        () ->
+                                Form.builder(Text.plain("Bad"))
+                                        .number("n", Text.plain("N"), 0, 1e300, 0.1, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("float");
+        // A valid fractional slider still constructs.
+        Form form =
+                Form.builder(Text.plain("Rate"))
+                        .number("rate", Text.plain("Rate"), 0, 1, 0.1, 0.1)
+                        .build();
+        assertThat(((Form.NumberField) form.fields().get(0)).initial()).isEqualTo(0.1);
+    }
 }

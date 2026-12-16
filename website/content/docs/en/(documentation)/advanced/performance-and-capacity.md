@@ -35,7 +35,7 @@ independently by a handler after it returns.
 
 ## JSON storage planning
 
-Use the [JSON capacity guidance](./compatibility.md#6-persistence-and-capacity-json-backend-v1)
+Use the [JSON capacity guidance](./compatibility.md#6-persistence-and-capacity-json-default-optional-database-backends)
 as a starting point. Track the number of rows, serialized file size, heap use after first access
 and write duration. Indexes, live objects, raw rows and transaction snapshots can occupy more
 memory than the file itself. A configuration reload leaves the table in memory.
@@ -43,8 +43,10 @@ memory than the file itself. A configuration reload leaves the table in memory.
 `dataFlushTimeout` limits how long `flush()` waits for queued writes. The synchronous close path
 does not use that deadline. A transaction callback can roll back in memory, but replacing several
 JSON files cannot guarantee crash-atomic updates across them. If your workload needs that
-guarantee, select a suitable external store or provide a [custom adapter](./spi-and-adapters.md).
-Zero currently ships the JSON backend only.
+guarantee, select a suitable external store, add the optional `zero-database` artifact, or
+provide a custom backend. The default `zero-paper` artifact ships the JSON store only; see the
+[Zero Database guide](https://github.com/qianmo2233/Zero/blob/main/docs/database.md) for MySQL,
+PostgreSQL, SQLite and MongoDB.
 
 Back up the data directory with the store closed before changing a schema. Test recovery on a
 copy, including old rows without newly added columns. If you see `ZERO-3102`, preserve the

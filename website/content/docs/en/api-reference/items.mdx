@@ -24,25 +24,49 @@ Optional<ItemSpec> restored = Items.read(stack, ItemMarker.forPlugin(zero.plugin
 | `static builder(Material)` | `ItemSpec.Builder` | Starts a spec. |
 | `toBuilder()` | `Builder` | Derives a modified spec without rebuilding every field. |
 | `material()` | `Material` | |
-| `amount()` | `int` | |
+| `amount()` | `int` | 1–99. |
 | `name()` | `Optional<Text>` | |
 | `lore()` | `List<Text>` | |
-| `glow()` | `boolean` | |
-| `customModelData()` | `OptionalInt` | |
+| `glow()` | `boolean` | Whether the rendered stack will glint: typed `glint(...)`, then a controlled/raw glint override, cleared by `remove`/`reset`. |
+| `glint()` | `Optional<Boolean>` | Tri-state `minecraft:enchantment_glint_override`. |
+| `enchantments()` | `Map<Enchantment, Integer>` | The `minecraft:enchantments` component. |
+| `tooltipHidden()` / `hiddenComponents()` | `boolean` / `Set<DataComponentType>` | `minecraft:tooltip_display`. |
+| `customModelData()` | `OptionalInt` | Legacy integer form; mutually exclusive with the modern form (setting one clears the other). |
+| `customModelDataComponent()` | `Optional<CustomModelData>` | Modern form; a snapshot containing both reads the modern component. |
 | `marker()` | `Optional<String>` | Plugin-scoped marker. |
 | `components()` / `flags()` | `Map<DataComponentType, Object>` / `Set<DataComponentType>` | Controlled components only. |
 | `rawComponents()` / `rawFlags()` | same | Components outside the allowlist. |
+| `removedComponents()` / `resetComponents()` | `Set<DataComponentType>` | Components removed with `unsetData` or restored with `resetData`. |
 | `static allowedComponent(String key)` | `DataComponentType` | Looks up a key in the allowlist. |
+| `equals` / `hashCode` / `toString` | | Value equality over every attribute. |
 
 Builder methods: `amount`, `name`, `lore` (collection or varargs), `addLore` (appends without
-replacing), `glow`, `customModelData`, `marker`, `component`/`flag` (controlled), `data` (raw) and
-`build`.
+replacing), `glow`/`glint`, `enchant`/`enchantments`, `tooltipHidden`/`hiddenComponents`/
+`addHiddenComponent`, `customModelData` (legacy), `customModelDataComponent`, `marker`,
+`component`/`flag` (controlled), `data` (raw), `remove`/`reset` and `build`.
+Setting a typed field clears an earlier `remove`/`reset` record for that component, including the
+empty forms (`glint(null)`, `enchantments(Map.of())`, `tooltipHidden(false)`,
+`hiddenComponents(List.of())`, `customModelData(null)`, `customModelDataComponent(null)`).
+`customModelData(Integer)` and `customModelDataComponent(...)` are mutually exclusive; a non-finite
+model float is rejected by the builder.
 
 The controlled allowlist is `minecraft:max_stack_size`, `minecraft:max_damage`, `minecraft:damage`,
 `minecraft:enchantment_glint_override`, `minecraft:item_model`, `minecraft:tooltip_style` and the
 `minecraft:unbreakable` flag. `data(...)` exists for the rare case that needs a component outside the
-list; prefer `component(...)`. Raw components are applied after the controlled ones and are **not**
-written to the JSON snapshot, so `read` does not return them.
+list; prefer a typed field or `component(...)`. Typed and controlled fields are written to the JSON
+snapshot; raw components are applied after them and are **not** written to the snapshot, so `read`
+does not return them.
+
+Render precedence is `ItemMeta` name/lore/legacy custom model data, then typed fields, then controlled
+components, then raw components, then `remove`/`reset`. `remove(type)` maps to
+`ItemStack#unsetData`; `reset(type)` maps to `ItemStack#resetData`.
+
+The JSON snapshot has `"version": 1`; a snapshot without a version reads as v1, while a non-integer
+or greater version is invalid. Known fields are type-checked strictly: a wrong JSON type or a
+fractional number for an integer field makes the whole snapshot invalid (`Items.read` returns
+empty), while unknown keys are skipped. The item codec caps parsing at 64 nesting levels and 1 MiB
+of input. `Items.builder(Material)` rejects non-item materials such as `AIR`, and reading an `AIR`
+stack returns empty.
 
 ## `Items`
 
@@ -65,11 +89,16 @@ metadata, serialization and deserialization, including `isEncoded`.
 The encoded payload is versioned NBT that Paper migrates across Minecraft versions. It is not a
 cross-server protocol and should not be parsed by another tool.
 
+A snapshot resolves enchantment and component keys through Paper's read-only registry access.
+Unknown keys are skipped; a malformed known field, an invalid component key, an over-deep or
+oversized document or a missing item metadata makes the snapshot invalid and is reported as an
+empty optional instead of leaking a runtime exception.
+
 ## `ItemMarker`
 
 `dev.akinova.zero.api.item.ItemMarker` carries the keys for a label and a JSON snapshot.
-The built-in `zero.items().render(spec, player)` uses `ItemMarker.forPlugin(zero.plugin())`.
-The no-viewer overload uses `ItemMarker.defaultMarker()`. Pair the render and read calls as
+Both `zero.items()` overloads use `ItemMarker.forPlugin(zero.plugin())`; the static
+`Items.render(spec)` entry keeps `ItemMarker.defaultMarker()`. Pair the render and read calls as
 shown in the [items guide](/docs/guides/items).
 
 | Member | Meaning |
@@ -98,6 +127,9 @@ injected into components and used by the UI backend to display button icons.
 
 - The builder is mutable. Call `spec.toBuilder().amount(2).build()` to create a new spec.
 - `addLore(...)` appends; `lore(...)` replaces.
+- `glow()` sets the glint override and does not add an enchantment; `glow()`/`glint()` report the
+  effective rendered state. Snapshots written before `0.10.0` keep their `glow` flag and read back
+  as a true glint override.
 - Use `render(spec, viewer)` for localized names and lore. The built-in `render(spec)` shows unresolved keys as text.
 - `Items.encode` is for persistence, not for sending an item to a client.
 

@@ -47,16 +47,35 @@ public final class BukkitRuntimeBackend extends AbstractBukkitRuntimeBackend {
         return new BukkitTaskHandle(task);
     }
 
-    private record BukkitTaskHandle(BukkitTask task) implements TaskHandle {
+    private static final class BukkitTaskHandle implements TaskHandle {
+
+        private final BukkitTask task;
+        private volatile boolean cancelled;
+
+        private BukkitTaskHandle(BukkitTask task) {
+            this.task = task;
+        }
 
         @Override
         public void cancel() {
-            task.cancel();
+            cancelled = true;
+            try {
+                task.cancel();
+            } catch (RuntimeException unsupported) {
+                // A test server or a partial shim may leave cancel() unimplemented.
+            }
         }
 
         @Override
         public boolean isCancelled() {
-            return task.isCancelled();
+            if (cancelled) {
+                return true;
+            }
+            try {
+                return task.isCancelled();
+            } catch (RuntimeException unsupported) {
+                return cancelled;
+            }
         }
     }
 }

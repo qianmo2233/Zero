@@ -76,6 +76,9 @@ builder.converter(Money.class, new ConfigConverter<Money>() {
 A registered converter overrides the built-in conversion for its type and applies to scalar
 fields and `List<T>`/`Set<T>` elements. A duplicate
 converter registration is rejected.
+The converter is selected by the declared field or element type (including an interface or abstract
+class), with a runtime-class lookup as fallback. Its `write` output is emitted as a quoted YAML
+string, so numeric-looking output keeps its text form on the next reload.
 
 ## `ConfigModel`
 
@@ -85,11 +88,19 @@ model overrides only the hooks it needs.
 | Member | Meaning |
 | --- | --- |
 | `final reload()` | Re-reads the file and keeps the previous snapshot when validation fails. |
-| `final save()` | Validates every entry, then replaces values in place (comments and unknown keys survive) and appends missing keys. A failed validation writes nothing. |
+| `final save()` | Validates every entry, then replaces values in place (comments and unknown keys survive) and appends missing keys. A failed validation or write restores the last successful in-memory snapshot, so invalid values do not stay installed. |
 | `protected onBound()` | Called once when the model is bound. |
 | `protected onReload()` | Called after a successful reload; a good place to invalidate derived caches. |
 
 Calling `reload()` or `save()` before binding throws `IllegalStateException`.
+
+The writer edits the existing document through positioned YAML nodes: block mappings at any
+indentation step, block sequences, block scalars, flow sequences, quoted keys and flat dotted keys
+survive a save. Strings (and converter output) are quoted, so YAML keywords, number-like strings,
+dates and multi-line text round-trip; a UTF-8 BOM is stripped and CRLF endings are preserved.
+Inserting a key into a flow mapping is rejected with a diagnostic. A model that declares a scalar
+path and its child gets `ZERO-2101` before writing; comments inside a replaced block value are
+replaced with it.
 
 ## `ConfigBinder`
 

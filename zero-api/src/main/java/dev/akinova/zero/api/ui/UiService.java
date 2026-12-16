@@ -8,6 +8,12 @@ import org.bukkit.entity.Player;
 /**
  * The injectable UI facade. Components depend on this type, not on the Paper backend.
  *
+ * <p>After the owning runtime closes, the backing backend rejects new interactions with {@link
+ * dev.akinova.zero.kernel.runtime.ZeroException} {@code ZERO-5002} (service used after close):
+ * {@link #open}, {@link #update}, {@link #notice}, {@link #confirm} and {@link #form} fail instead
+ * of quietly opening an unmanaged inventory or dialog. {@link #close}, {@link #isOpen} and {@link
+ * #current} stay safe to call.
+ *
  * <p>Thread affinity: {@link dev.akinova.zero.kernel.runtime.spi.Affinity#GLOBAL}.
  *
  * @since 0.1.0
@@ -34,7 +40,9 @@ public final class UiService {
     /**
      * Re-renders the menu the player currently has open, without closing it. The viewer sees the
      * new buttons in place; a different row count or no open menu falls back to {@link
-     * #open(Player, Menu)}, and the inventory title cannot change without reopening.
+     * #open(Player, Menu)}, including its close semantics: the old menu's {@link Menu#onClose()}
+     * action runs exactly once before the replacement session starts. The inventory title cannot
+     * change without reopening.
      *
      * @param player the viewer
      * @param menu the new menu contents
@@ -88,7 +96,9 @@ public final class UiService {
 
     /**
      * Shows a confirmation dialog and runs exactly one of its callbacks: the confirm action when
-     * the player accepts, the cancel action when the dialog is dismissed.
+     * the player accepts, the cancel action when the player dismisses it. The dialog cannot be
+     * closed with Escape, so the cancel button is the only dismissal path and a callback always
+     * runs.
      *
      * @param player the viewer
      * @param confirm the confirmation to show
@@ -100,7 +110,8 @@ public final class UiService {
 
     /**
      * Shows a form dialog. Answers are collected as strings and handed to {@link Form#onSubmit()};
-     * a cancel runs {@link Form#onCancel()}, while a blank required field re-prompts.
+     * a cancel runs {@link Form#onCancel()}, while a blank required field re-prompts. Like {@link
+     * #confirm}, the dialog cannot be closed with Escape, so cancel is always reported.
      *
      * @param player the viewer
      * @param form the form to show

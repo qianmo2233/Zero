@@ -19,7 +19,7 @@ the [upgrade ledger](../deprecation.md).
 
 ## Before and after
 
-| UltiTools | Zero `0.9.0` |
+| UltiTools | Zero `0.10.0` |
 | --- | --- |
 | `UltiToolsPlugin` / `@UltiToolsModule` | Extend `ZeroPlugin` for automatic scanning and shutdown, or on a plain `JavaPlugin` call `Zero.builder(this, PaperPlatform.create(this))` (or implement `PlatformFactory` and keep `Zero.builder(this)`). |
 | `UltiToolsAPI.connect(this)` | no connection; one `Zero` instance per plugin |
@@ -45,6 +45,11 @@ the [upgrade ledger](../deprecation.md).
 | `Menu` click-type callbacks | `Button.of(icon, (player, kind) -> ...)` |
 | `SlotUtils.toSlotIndex(row, col)` / declarative grid placement | `Menu.Builder.button(row, column, ...)` and `fillBorder(...)` |
 | `ItemSpec.Builder#data(Valued)` / `data(NonValued)` | same methods; they are applied but stay out of the JSON snapshot |
+| `ItemSpec.Builder#glint` / `tooltipHidden` / `hiddenInTooltip` | `glint(Boolean)`, `tooltipHidden(boolean)` and `hiddenComponents(...)`; the typed fields are snapshot-safe |
+| `ItemSpec.Builder#amount` (1..99) | `amount(int)`, now 1..99 like `minecraft:max_stack_size` |
+| `ItemSpec.Builder#remove(...)` | `remove(DataComponentType)` for `unsetData`, or `reset(DataComponentType)` for `resetData` |
+| `ItemSpec` value equality | `equals`/`hashCode` compare every attribute, including text templates |
+| persisted markers `marker(NamespacedKey, PersistentDataType, value)` | not mirrored: Data Components are the item contract (ADR-0023); keep typed PDC values in your own code |
 | `DataOperator#transaction(Callable<R>)` | `zero.dataStore().transactionReturning(tx -> ...)`; the `Consumer` form stays a separate method |
 | `Menu#refresh` | `zero.ui().update(player, menu)` (same row count; title changes reopen) |
 | a click that refreshes the menu | `Button.refresh(icon, player -> zero.ui().update(player, next))`; `Button.of` still closes first |
@@ -126,6 +131,26 @@ Differences that matter when porting:
   system. The listener stays registered; keep handlers defensive.
 - A component implementing `Listener` is still the right choice for listeners that live as long as
   the plugin. Use the builder only for scoped interactions.
+
+## Group a session with a resource scope
+
+UltiTools modules often repeat the same exit code around a match or a player session: remove an
+event listener, cancel a task and unregister a temporary command. Zero replaces that code with one
+`ZeroScope`:
+
+```java
+ZeroScope session = zero.scope("session");
+session.listen(PlayerQuitEvent.class, event -> session.close());
+session.scheduler().runRepeating(Ticks.of(20), Ticks.of(20), task -> { /* ... */ });
+session.command(new SessionCommand(dependencies));
+
+// On the normal end path, on the global thread:
+session.close();
+```
+
+The scope closes listeners, tasks, commands, owned values, descendant scopes and its signal graph.
+Commands are existing annotated command instances, not a new closure syntax. On Folia, submit the
+close through `zero.executors().global()`; see [the resource-scope guide](../../website/content/docs/en/%28documentation%29/guides/scopes.md) for the full contract.
 
 ## Port a greeting command
 
@@ -255,7 +280,7 @@ Keep repository operations on the global thread. Budget for synchronous table op
 callback throws before commit. A disk failure during commit can leave different files at
 different revisions. Stop further writes, preserve the affected files and restore from a
 verified backup before retrying. See the [data guide](../../website/content/docs/en/%28documentation%29/guides/data.md) and
-[storage limits](../../COMPATIBILITY.md#6-persistence-and-capacity-json-backend-v1).
+[storage limits](../../COMPATIBILITY.md#6-persistence-and-capacity-json-default-optional-database-backends).
 
 ## Deliberate differences
 

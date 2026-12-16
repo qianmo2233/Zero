@@ -38,8 +38,9 @@ shop:
 | `render(Text\|MessageKey, Arg...)` | `Component` | 未指定接收者时，使用回退语言渲染。 |
 | `render(Text\|MessageKey, Locale, Arg...)` | `Component` | 按显式指定的语言渲染。 |
 | `render(Audience, ...)` | `Component` | 按接收者的语言渲染。 |
-| `has(MessageKey\|String)` | `boolean` | 在选择回退值前检查路径是否存在。 |
-| `sendOrDefault(Audience, MessageKey, Text fallback, Arg...)` | `void` | 找不到键时发送备用文本。 |
+| `has(MessageKey\|String)` | `boolean` | 检查路径是否存在于**任意**已加载语言。 |
+| `has(MessageKey\|String, Audience\|Locale)` | `boolean` | 检查接收者的语言链（或显式语言）能否解析路径。 |
+| `sendOrDefault(Audience, MessageKey, Text fallback, Arg...)` | `void` | 接收者语言链能解析时发送本地化条目，否则发送备用文本。 |
 | `renderOrDefault(...)` | `Component` | 与上一项相同，但只返回渲染结果。 |
 | `namespace()` / `fallback()` | `String` / `Locale` | 插件的命名空间和回退语言。 |
 
@@ -47,7 +48,7 @@ shop:
 
 使用默认标题时间时，可以传入两个 `Text`、两个 `MessageKey`，或先传 `MessageKey` 或路径，再传一个 `Text`。需要自定义时间时，请在占位符参数之前传入两个 `Text` 和三个非负的 `Duration`。空副标题可使用 `Text.plain("")`。
 
-`has`、`sendOrDefault` 和 `renderOrDefault` 会在所有已加载的语言中检查路径。如果路径仅在与接收者无关的语言中定义，该接收者仍可能看到键本身。
+`has(key)`/`has(path)` 是目录级检查：路径仅在与接收者无关的语言中定义时也会返回 `true`。需要按接收者判断时请使用 `has(key, audience)` 或 `has(key, locale)`。`sendOrDefault` 与 `renderOrDefault` 已经按接收者决策：接收者语言链能解析时使用本地化条目，否则使用备用文本。
 
 ## `Text`
 
@@ -81,6 +82,8 @@ shop:
 | `Arg.number(name, value)` | 将数字格式化为文本。 |
 | `Arg.parsed(name, value)` | 可信的 MiniMessage 值。 |
 
+`name` 必须是合法的 MiniMessage tag 名（`[a-z0-9_-]+`）。带点号或大写字母的名称会在创建 `Arg` 时被拒绝；因占位符名称导致的渲染异常不会发生。
+
 ## `MessageKey`
 
 `MessageKey.of("ultishop:shop.bought")` 会解析显式指定的命名空间和路径。`messages.key("shop.bought")` 使用当前门面的命名空间。后端在渲染时从该插件的消息目录中查找 `shop.bought`。重载可以更改模板，无需重新构建键。
@@ -112,13 +115,17 @@ builder.localeResolver(audience ->
 | `load(Path catalogDirectory, Locale fallback)` | 读取消息目录。 |
 | `messageCount()` | 已加载的消息条数。 |
 | `hasMessage(String path)` | 检查指定键是否存在。 |
+| `hasMessage(String path, Locale locale)` | 检查指定语言链能否解析该键。 |
 | `render(Text, List<Arg>, Locale)` | 用指定的语言渲染一个文本值。 |
+
+`load` 会发布一个不可变的目录快照，并发渲染只会看到旧目录或完整的新目录；缺失 key 的警告集合是线程安全的。
 
 ## 异常情况
 
 - 缺失的键显示为 `namespace:path`。同一语言下同一个键只记录一次警告。
 - MiniMessage 在反序列化期间抛出异常时，后端记录 `ZERO-5004` 并显示原始模板。
 - 如果 YAML 文件无法读取，则保留原有的消息目录。如果目录不存在或没有任何语言文件，则清空已加载的消息。
+- 非法的 `Arg` 名称会在创建参数时失败；消息或物品文本的渲染不会因参数或模板问题抛出异常。
 - 修改已有键的命名空间会影响兼容性，不能当作普通的消息目录重载。
 
 [安装消息目录并翻译消息](/docs/guides/messages) · [API 参考](./index.mdx)

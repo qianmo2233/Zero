@@ -23,7 +23,7 @@ use the [repository map](../architecture/current-tree.md) and [rules](../archite
 | [0007](0007-data-slice-and-async-json.md) | Data contracts live in `kernel.data`; the JSON backend is a platform adapter with an async writer | accepted |
 | [0008](0008-ui-dialog-and-item-mechanism.md) | Paper dialogs are the UI mechanism; item rendering stays in `game.item` under a narrow exception | accepted |
 | [0009](0009-release-and-publishing.md) | Maven Central is the release channel; releases are version-agnostic and signed | accepted |
-| [0010](0010-api-budget-and-v02-surface.md) | The public-type budget is 100; `0.2.0` adds `ClickKind` and `LocaleResolver` and fills the designed API gaps | accepted |
+| [0010](0010-api-budget-and-v02-surface.md) | The public-top-level-type budget is 100; `0.2.0` adds `ClickKind` and `LocaleResolver` and fills the designed API gaps | accepted; public nested types and the separate 40-type budget are added by [0025](0025-nested-api-budget.md) |
 | [0011](0011-0.4.0-entry-surface-and-policy-additions.md) | `0.4.0` adds five public types and `Zero.reload()` to close deferred developer-experience gaps; the layers, slices, modules and allowlist stay unchanged | accepted |
 | [0012](0012-rule-inventory-and-package-map.md) | The rule budget is 26 and the current-state documents (rules, current tree) govern the shipped package and port inventory | accepted, budget raised by [0014](0014-platform-spi-and-explicit-injection.md) |
 | [0013](0013-ten-modules-three-artifacts.md) | Ten leaf modules, three distributions under `distribution/`, and the `game→api`/`platform.data→data`/`bukkit`/`paper`/`folia` package renames | superseded by [0022](0022-single-paper-family-artifact.md) |
@@ -36,6 +36,11 @@ use the [repository map](../architecture/current-tree.md) and [rules](../archite
 | [0020](0020-temporary-listener-api.md) | `0.9.0` ports the UltiTools temporary listener as `Zero#listener(Class)`/`ZeroListener` in the `runtime` slice, adds the `ListenerRegistrar` port and two controlled platform types, and makes the owning instance clean up at close | accepted |
 | [0021](0021-execution-contexts.md) | `0.9.0` adds `ExecutionService`/`Executor`/`Execution` in the `runtime` slice behind `Zero#executors()`; global, async, region and entity contexts are explicit, result chains return to the owning context, and no API hides Folia's concurrency boundaries | accepted |
 | [0022](0022-single-paper-family-artifact.md) | `paper` absorbs `folia`; one `zero-paper` coordinate serves both; `ZeroPlugin` declares the platform and the entry interfaces are removed; the gates move to `qa` | accepted |
+| [0023](0023-item-data-components.md) | `ItemSpec` exposes typed, snapshot-safe data-component fields (glint, enchantments, tooltip hiding, modern custom model data), component `remove`/`reset`, value equality and amount 1..99; two controlled platform types are appended | accepted |
+| [0024](0024-resource-scopes.md) | `0.10.0` adds `ZeroScope`: listeners, tasks, commands, closeable values and child scopes share one owned lifetime; closing is global-thread, children-first and failure-isolated, and `CommandInstaller` gains runtime registration for one annotated command | accepted |
+| [0025](0025-nested-api-budget.md) | `0.10.0` indexes public nested types (builders, handles, failure records) with status/`@since`/Javadoc, splits the API budget into 100 top-level and 40 nested public types with schemaVersion 2, and rejects public types in unassigned packages | accepted; top-level budget raised to 112 by [0027](0027-zero-database.md) |
+| [0026](0026-audit-remediation-and-overdesign.md) | `0.10.0` dispositions the audit's over-design findings: keep the architecture, explicit Folia ownership, scopes, item components and 0.9.0 compatibility APIs; converge implementation duplication, split `ItemSpec`, unify the allowlist, index nested types, harden both JSON codecs and replace the YAML line writer with structured writing | accepted |
+| [0027](0027-zero-database.md) | `0.10.0` adds the optional `zero-database` artifact, a `kernel.data.spi.DataBackend` hook, the staged fluent `Repository.query()` DSL and explicitly scanned SQL/MongoDB migrations; the public extension package raises the indexed budget to 112 top-level types | accepted |
 
 ## Format
 
@@ -64,5 +69,8 @@ use the [repository map](../architecture/current-tree.md) and [rules](../archite
 - Every ADR has a review date. A review that finds the decision still valid updates the date and the
   evidence without rewriting the decision.
 - `superseded` records stay in the tree and keep their number.
+- The repository policy test enumerates `docs/adr/[0-9]{4}-*.md` from disk: every record must use
+  this template, link the seed design, have a non-expired review date and be linked from the index;
+  the index may not link a file that does not exist.
 - A structural pull request names its ADR in the description; `GOV-Z01` remains the automated
   check for references supplied in the PR body. Reviewers check that structural changes include one.

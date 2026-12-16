@@ -6,6 +6,7 @@ import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.Service;
 import dev.akinova.zero.kernel.runtime.ZeroException;
 import java.io.IOException;
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
 import java.nio.file.Path;
@@ -113,12 +114,26 @@ public final class ComponentScanner {
         }
     }
 
-    /** Loads classes annotated with {@code @Command} and validates their declaration shape. */
+    /**
+     * Loads classes carrying the exact {@code @Command} annotation and validates their declaration
+     * shape. Matching by annotation type, not by simple name, keeps a third-party {@code @Command}
+     * in the scanned package from being treated as a Zero declaration.
+     *
+     * @param classNames the candidate class names
+     * @param classLoader the loader used to read the classes
+     * @param diagnostics the activation diagnostics
+     * @param commandAnnotation the Zero {@code @Command} annotation type
+     * @return the validated command classes, sorted by name
+     */
     public List<Class<?>> loadCommands(
-            List<String> classNames, ClassLoader classLoader, Diagnostics diagnostics) {
+            List<String> classNames,
+            ClassLoader classLoader,
+            Diagnostics diagnostics,
+            Class<? extends Annotation> commandAnnotation) {
         Objects.requireNonNull(classNames, "classNames");
         Objects.requireNonNull(classLoader, "classLoader");
         Objects.requireNonNull(diagnostics, "diagnostics");
+        Objects.requireNonNull(commandAnnotation, "commandAnnotation");
         List<Class<?>> commands = new ArrayList<>();
         for (String className : classNames) {
             Class<?> type;
@@ -131,7 +146,7 @@ public final class ComponentScanner {
                         "cannot load command class: " + failure);
                 continue;
             }
-            if (!hasAnnotation(type, "Command")) {
+            if (!type.isAnnotationPresent(commandAnnotation)) {
                 continue;
             }
             if (validate(type, diagnostics, "command")) {
@@ -142,12 +157,28 @@ public final class ComponentScanner {
         return List.copyOf(commands);
     }
 
-    /** Loads classes annotated with {@code @ConfigFile} and validates the model shape. */
+    /**
+     * Loads classes carrying the exact {@code @ConfigFile} annotation and validates the model
+     * shape.
+     *
+     * @param classNames the candidate class names
+     * @param classLoader the loader used to read the classes
+     * @param diagnostics the activation diagnostics
+     * @param configFileAnnotation the Zero {@code @ConfigFile} annotation type
+     * @param configModelType the {@code ConfigModel} base type from the configuration slice
+     * @return the validated configuration classes, sorted by name
+     */
     public List<Class<?>> loadConfigs(
-            List<String> classNames, ClassLoader classLoader, Diagnostics diagnostics) {
+            List<String> classNames,
+            ClassLoader classLoader,
+            Diagnostics diagnostics,
+            Class<? extends Annotation> configFileAnnotation,
+            Class<?> configModelType) {
         Objects.requireNonNull(classNames, "classNames");
         Objects.requireNonNull(classLoader, "classLoader");
         Objects.requireNonNull(diagnostics, "diagnostics");
+        Objects.requireNonNull(configFileAnnotation, "configFileAnnotation");
+        Objects.requireNonNull(configModelType, "configModelType");
         List<Class<?>> configs = new ArrayList<>();
         for (String className : classNames) {
             Class<?> type;
@@ -160,13 +191,13 @@ public final class ComponentScanner {
                         "cannot load configuration class: " + failure);
                 continue;
             }
-            if (!hasAnnotation(type, "ConfigFile")) {
+            if (!type.isAnnotationPresent(configFileAnnotation)) {
                 continue;
             }
             if (!validate(type, diagnostics, "configuration")) {
                 continue;
             }
-            if (!extendsConfigModel(type)) {
+            if (!extendsConfigModel(type, configModelType)) {
                 diagnostics.add(
                         ErrorCode.CONFIG_VALIDATION_FAILED,
                         type.getName(),
@@ -208,22 +239,11 @@ public final class ComponentScanner {
         return List.copyOf(components);
     }
 
-    /**
-     * Annotation names are checked without importing the command or configuration contract so the
-     * runtime slice does not depend on its consumers; the slices therefore stay acyclic.
-     */
-    private static boolean hasAnnotation(Class<?> type, String simpleName) {
-        for (java.lang.annotation.Annotation annotation : type.getAnnotations()) {
-            if (annotation.annotationType().getSimpleName().equals(simpleName)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean extendsConfigModel(Class<?> type) {
-        for (Class<?> current = type; current != null; current = current.getSuperclass()) {
-            if (current.getSimpleName().equals("ConfigModel")) {
+    private static boolean extendsConfigModel(Class<?> type, Class<?> configModelType) {
+        for (Class<?> current = type.getSuperclass();
+                current != null && current != Object.class;
+                current = current.getSuperclass()) {
+            if (current == configModelType) {
                 return true;
             }
         }

@@ -194,6 +194,50 @@ class MessagesTest {
         assertThat(messages.has(messages.key("missing.path"))).isFalse();
     }
 
+    // AUD-TEXT-03: the catalog-wide has() keeps its meaning, while the locale-aware overloads and
+    // the *OrDefault helpers follow the recipient's chain.
+    @Test
+    void localeAwareHasAndFallbacksFollowTheRecipientChain() {
+        ServerMock server = MockBukkit.mock();
+        PlayerMock english = server.addPlayer("English");
+        PlayerMock german = server.addPlayer("German");
+        LocaleResolver resolver =
+                audience ->
+                        audience instanceof Player player && player.getName().equals("German")
+                                ? Locale.GERMANY
+                                : Locale.US;
+        Messages messages =
+                new Messages(
+                        "demo", new LocaleAwareBackend(), Locale.US, resolver, Path.of("messages"));
+
+        // Catalog-wide: the key exists somewhere, so the old predicate says true.
+        assertThat(messages.has("only_de")).isTrue();
+        // Recipient-aware: an English player cannot resolve it, a German player can.
+        assertThat(messages.has(messages.key("only_de"), english)).isFalse();
+        assertThat(messages.has(messages.key("only_de"), german)).isTrue();
+        assertThat(messages.has(messages.key("only_de"), Locale.GERMANY)).isTrue();
+        assertThat(messages.has("only_de", english)).isFalse();
+
+        assertThat(
+                        plain(
+                                messages.renderOrDefault(
+                                        english, messages.key("only_de"), Text.plain("fallback"))))
+                .isEqualTo("fallback");
+        assertThat(
+                        plain(
+                                messages.renderOrDefault(
+                                        german, messages.key("only_de"), Text.plain("fallback"))))
+                .isEqualTo("catalog");
+
+        // sendOrDefault chooses per recipient rather than once for the whole audience.
+        messages.sendOrDefault(
+                Audience.audience(List.of(english, german)),
+                messages.key("only_de"),
+                Text.plain("fallback"));
+        assertThat(plain(english.nextComponentMessage())).isEqualTo("fallback");
+        assertThat(plain(german.nextComponentMessage())).isEqualTo("catalog");
+    }
+
     /** Records {@link Title}s instead of sending them. */
     private static final class TitleRecorder implements Audience {
 
@@ -223,6 +267,33 @@ class MessagesTest {
         @Override
         public Component render(Text text, List<Arg> args, Locale requested) {
             return Component.text(text.value());
+        }
+    }
+
+    /** Catalog-wide has() says true, but only the German chain resolves the key. */
+    private static final class LocaleAwareBackend implements TextBackend {
+
+        @Override
+        public void load(Path catalogDirectory, Locale fallback) {}
+
+        @Override
+        public int messageCount() {
+            return 1;
+        }
+
+        @Override
+        public boolean hasMessage(String path) {
+            return "only_de".equals(path);
+        }
+
+        @Override
+        public boolean hasMessage(String path, Locale locale) {
+            return "only_de".equals(path) && locale.getLanguage().equals("de");
+        }
+
+        @Override
+        public Component render(Text text, List<Arg> args, Locale requested) {
+            return Component.text(text.isKey() ? "catalog" : text.value());
         }
     }
 

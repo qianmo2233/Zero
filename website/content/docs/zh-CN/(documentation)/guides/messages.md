@@ -108,8 +108,9 @@ Component rendered = messages.render(player, messages.key("shop.title"));
 | `render(text, args...)` | 使用配置的回退语言渲染 |
 | `render(text, locale, args...)` | 使用指定语言渲染 |
 | `render(audience, text, args...)` | 按单个 audience 的语言渲染 |
-| `renderOrDefault` / `sendOrDefault` | Key 缺失时使用回退文本 |
-| `has(key)` / `has(path)` | 检查目录是否包含路径 |
+| `renderOrDefault` / `sendOrDefault` | 按接收者回退：接收者语言链无法解析 key 时使用回退文本 |
+| `has(key)` / `has(path)` | 检查任意语言目录是否包含路径 |
+| `has(key, audience)` / `has(key, locale)` | 检查该接收者或该语言的链能否解析 key |
 
 广播时优先调用一次 `send(server, key)`，而不是循环调用 `send(player, key)`。audience 形式本来也会为每位接收者单独渲染，并且让广播逻辑更集中。
 
@@ -137,7 +138,9 @@ resolver 会在发送线程上针对每位接收者调用。标题两部分可�
 
 ## 6. 占位符
 
-参数使用具名形式。目录中的名称对应 tag，不含 `<` 和 `>`：
+参数使用具名形式。目录中的名称对应 tag，不含 `<` 和 `>`。名称必须符合 MiniMessage 的 tag 语法
+`[a-z0-9_-]+`（小写字母、数字、`_` 与 `-`）；带点号或大写字母的名称会在创建 `Arg` 时被拒绝，
+因此模板不会因为占位符名称非法而在渲染时抛异常：
 
 ```java
 messages.send(player, messages.key("shop.bought"),
@@ -184,8 +187,10 @@ ItemStack icon = Items.render(spec, messages, viewer);
 - Key 缺失时渲染为 `namespace:path`，并对每个 key 和语言记录一次警告。不会抛异常，也不会阻塞命令。
 - MiniMessage 模板格式无效时，会显示原始模板并记录 `ZERO-5004`。消息不会丢失，只是不带格式。
 - 消息目录缺失时记录 `ZERO-5004`，目录为空，命令仍会使用 key fallback 工作。
-- `messages.has(key)` 会搜索**所有**已加载语言。只有所有语言都缺少此路径时，`sendOrDefault` 才使用 fallback 文本。公共 key 也应在 fallback 语言中定义。
+- `messages.has(key)` 会搜索**所有**已加载语言；即使接收者自己的语言链无法解析，它也可能返回 `true`。需要按接收者判断时请使用 `has(key, audience)` 或 `has(key, locale)`。`sendOrDefault`/`renderOrDefault` 已经按接收者决策：语言链能解析时使用本地化条目，否则使用 fallback 文本。公共 key 仍应在 fallback 语言中定义，让所有接收者都能解析。
 - YAML 解析失败时会保留上一组目录。目录不存在或目录集合为空时，backend 不含条目。检查日志中的 `ZERO-5004`。
+- 重载会发布一个不可变的目录快照，并发渲染只会看到旧目录或完整的新目录，不会看到半应用的中间态；缺失 key 的警告集合是线程安全的。
+- 参数或模板问题不会让渲染抛异常：非法的 MiniMessage tag 名会在创建 `Arg` 时失败，格式错误的模板会以原始文本显示。
 
 插件目录属于可选内容且缺失时预期可用的情况下，使用 `sendOrDefault`：
 

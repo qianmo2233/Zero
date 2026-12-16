@@ -66,8 +66,8 @@ absent value.
 | `thenOn(Entity target, Consumer<? super T>)` | The context that owns the entity; skipped when it is retired. |
 | `thenOn(Handle<?> target, Consumer<? super T>)` | Resolves the handle on the global thread, then queues on its entity context. |
 | `onError(Consumer<? super Throwable>)` | The producing context; receives the original cause. |
-| `handle()` | The upstream `TaskHandle`; cancellation is best effort. |
-| `isDone()` | Whether the supplier completed, failed or was cancelled. |
+| `handle()` | The upstream `TaskHandle`; cancelling it completes the execution as cancelled, like `Zero.close()`. |
+| `isDone()` | Whether the supplier completed, failed or was cancelled; a cancelled queued execution reports done with a `CancellationException` through `onError`. |
 
 Each registration is an independent callback, not a sequential stage. A callback that throws is
 logged with `ZERO-5006` and does not change the completed execution or skip other callbacks. A
@@ -81,16 +81,21 @@ zero.executors().async(() -> database.loadPlayer(playerId))
         .onError(failure -> zero.logger().log(Level.WARNING, "Load failed", failure));
 ```
 
-`PlayerHandle#execute` and `EntityHandle#execute` are the handle-based shortcut. They require the
-global thread because resolving the target reads server state, and they throw `ZERO-5005` otherwise.
-In a Folia region event, use `zero.executors().entity(player)` with the live `Player`.
+`PlayerHandle#execute` and `EntityHandle#execute` are the handle-based shortcut. Resolving the
+target requires the server global thread or, on Folia, the region that owns the target; any other
+thread throws `ZERO-5005`. In a region event the live `Player` overload
+`zero.executors().entity(player)` avoids the extra resolution step.
 
 ## Shutdown and failures
 
-The service is owned by `Zero`. `Zero.close()` cancels outstanding tasks and later submissions fail
-with `ZERO-5002`. A region world that is unloaded at submission fails with `ZERO-5006`; a callback
-that throws is logged with the same code. Cancellation does not interrupt a supplier that has already
-started.
+The service is owned by the platform: `Platform#execution()` requires the platform to return a
+service that `Platform#close()` closes before the scheduler. The built-in Paper/Folia platforms do;
+the runtime also closes an execution service that implements `AutoCloseable` as a safety net.
+`Zero.close()` cancels outstanding tasks (queued executions complete as cancelled and report
+`CancellationException` through `onError`) and later submissions fail with `ZERO-5002`. Cancelled,
+retired and finished handles are removed from the tracking sets immediately. A region world that is
+unloaded at submission fails with `ZERO-5006`; a callback that throws is logged with the same code.
+Cancellation does not interrupt a supplier that has already started.
 
 [Runtime and threading](/docs/core-concepts/runtime-and-threading) ·
 [Folia and region scheduling](/docs/advanced/folia-and-regions) ·

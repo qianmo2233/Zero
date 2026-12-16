@@ -33,7 +33,8 @@ Zero 目前只覆盖组件路径：实现 `org.bukkit.event.Listener` 的组件�
 1. **归属 `runtime` 切片，不新增切片、模块或发布坐标。** 新增契约包 `api.runtime.listener` 与端口包
    `api.runtime.spi`；公共顶层类型恰好两个：`ZeroListener`（非泛型句柄，含嵌套 `Builder` 与
    `EventHandler`）和 `ListenerRegistrar`（平台端口）。本决策新增两个顶层类型，与同批的 ADR-0021
-   合计后公共类型预算为 **95/100**；嵌套类型不计数。
+   合计后公共类型预算为 **95/100**；嵌套类型不计数。发布注记：同批 ADR-0022 的合并同时移除
+   `UniversalPlatform`，`0.9.0` 发布索引因此为 **94/100**；本条 95 是合并前的计划值。
 2. **入口与形态对齐 UltiTools 的调用习惯，但由实例拥有。** `Zero#listener(Class<E extends Event>)`
    返回 `ZeroListener.Builder<E>`；`build()` 产出一个未注册的句柄，`register()` 安装，`listen(handler)`
    是「构建并注册」的便捷写法。`ZeroListener` 本身不带类型参数：句柄只负责生命周期，事件类型由
@@ -76,8 +77,9 @@ Zero 目前只覆盖组件路径：实现 `org.bukkit.event.Listener` 的组件�
   该变更写入 `docs/deprecation.md` 的 `0.9.0` 段，并给出返回 `BukkitListenerRegistrar` 的样板。
 - 负面：端口数从 8 变为 9，`current-tree.md` 的端口清单与「新端口需要 ADR」的复核项随之更新。
 - 负面：受控平台类型从 14 项变为 16 项；两个类型都是事件体系的值/枚举，不涉及机制句柄，风险可控。
-- 中性：本决策新增两个顶层类型，同批 ADR-0021 再增三个，公共类型预算为 95/100，仍低于 100；
-  不改变模块图、切片、依赖与发布坐标。
+- 中性：本决策新增两个顶层类型，同批 ADR-0021 再增三个，合并前三者的计划值为 95/100；同批
+  ADR-0022 移除 `UniversalPlatform`，`0.9.0` 发布索引为 94/100，仍低于 100；不改变模块图、
+  切片、依赖与发布坐标。
 
 ## 替代方案
 

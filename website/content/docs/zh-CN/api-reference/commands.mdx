@@ -35,6 +35,9 @@ public final class ShopCommand {
 | `permission` | `String` | `""` | 未显式声明权限的路由使用此默认权限。 |
 | `description` | `String` | `""` | 显示在自动生成的帮助中的说明。 |
 | `requireOp` | `boolean` | `false` | 除具备权限外，还要求操作者拥有 OP 身份。路由只能收紧这一要求。 |
+| `runtimeOnly` | `boolean` | `false` | 让该类不进入激活扫描，只能通过 `ZeroScope#command(...)` 登记；用 `ZeroBuilder.command(...)` 显式声明会被拒绝。 |
+
+当命令类位于默认扫描包内、但只用于作用域拥有的运行期登记（例如每场比赛或每轮命令）时，使用 `runtimeOnly = true`。激活扫描会跳过它；若被显式声明，会给出指向这里的明确诊断。
 
 ## `@Subcommand`
 
@@ -139,7 +142,13 @@ builder.suggestion("homes", (sender, prefix) ->
 | 方法 | 返回值 | 说明 |
 | --- | --- | --- |
 | `install(List<Object> commandInstances)` | `int` | 编译、验证并注册全部路由，返回路由数量。 |
-| `uninstallAll()` | `void` | 关闭时移除路由树。激活后再注册命令会报 `ZERO-1201`。 |
+| `register(Object commandInstance)` | `Registration` | 所属 `Zero` 仍处于激活状态时，编译并注册一条额外命令，返回单条移除句柄。 |
+| `uninstallAll()` | `void` | 移除该安装器注册的全部命令。第二次调用激活期 `install` 会报 `ZERO-1201`。 |
+
+`install` 是激活期的一次性整批安装。`register` 是 `ZeroScope.command(...)` 使用的运行期入口，即使
+此前没有声明过激活命令也可使用；它与激活命令和服务器命令共享根命名空间，只移除自己的命令
+和相关状态。两者以及每个 `Registration.unregister()` 都要求全局线程。自定义 `CommandInstaller`
+实现必须补上 `register`。
 
 ## 帮助与错误处理
 

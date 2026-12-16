@@ -1,0 +1,136 @@
+# Optional Zero Database backends
+
+Status: experimental, since `0.10.0`. Owner: data owner. Applies to `dev.akinova:zero-database`.
+
+Zero keeps its built-in JSON store. Plugins that need a database add the optional
+`zero-database` artifact, choose a backend explicitly and supply the driver and connection
+source themselves. No database driver is shaded into `zero-paper` or `zero-database`.
+
+## Select a backend
+
+```java
+SQLiteDataSource source = new SQLiteDataSource();
+source.setUrl("jdbc:sqlite:" + plugin.getDataFolder().toPath().resolve("plugin.db"));
+
+ZeroDatabase database =
+        ZeroDatabase.jdbc(
+                "my_plugin", DatabaseKind.SQLITE, source, plugin.getClass().getClassLoader());
+
+Zero zero = Zero.builder(plugin).dataBackend(database).enable();
+```
+
+MySQL and PostgreSQL use the same factory with `DatabaseKind.MYSQL` or
+`DatabaseKind.POSTGRESQL` and the plugin's pooled `DataSource`. A MongoDB plugin creates its
+`MongoClient` and uses:
+
+```java
+MongoZeroDatabase database =
+        MongoZeroDatabase.mongo(
+                "my_plugin", mongoClient, "my_plugin_db", plugin.getClass().getClassLoader());
+```
+
+`ZeroBuilder.dataBackend(...)` replaces only the data store; without it Zero uses JSON.
+Database reads, writes, transactions and migrations are blocking and reject the server main
+thread with `ZERO-3107`. Run them through `zero.executors().async()`.
+
+## Fluent queries
+
+The query DSL is in the core API and works with JSON and every database backend.
+
+```java
+List<Home> homes =
+        homes.query()
+                .where("player_id")
+                .eq(playerId)
+                .and("level")
+                .gte(10)
+                .and("name")
+                .like("base%")
+                .orderBy("name")
+                .offset(0)
+                .limit(20)
+                .list();
+```
+
+`where`/`and` choose a column and return a `QueryColumn`; finish the condition with `eq`, `ne`,
+`gt`, `gte`, `lt`, `lte`, `like`, `in`, `isNull` or `isNotNull`. Builders are immutable.
+Terminal operations are `list`, `first`, `exists`, `count`, `page` and `delete`; `delete`
+requires at least one condition, and `count`/`exists` ignore the result window. Conditions are
+AND-only over scalar columns. Collection columns can be stored but cannot be filtered or
+ordered. Explicit ordering has a final identifier ascending tie-breaker so pages are stable.
+
+## Explicit migrations
+
+Schema is never inferred from entity classes. Write one migration class per database-specific
+change, annotate it with a stable identifier and target, and scan the package that contains it.
+There is no automatic schema synchronization.
+
+```java
+@Migration(value = "20261216_create_homes", database = DatabaseKind.SQLITE)
+public final class CreateHomes implements SqlMigration {
+
+    @Override
+    public void up(SqlMigrationContext context) {
+        context.execute(
+                "CREATE TABLE homes ("
+                        + "id VARCHAR(64) PRIMARY KEY, "
+                        + "player_id VARCHAR(64), "
+                        + "name VARCHAR(64) UNIQUE, "
+                        + "level INTEGER)");
+    }
+
+    @Override
+    public void down(SqlMigrationContext context) {
+        context.execute("DROP TABLE homes");
+    }
+}
+```
+
+Apply pending migrations explicitly from an asynchronous startup task or before the first use:
+
+```java
+int applied = database.migrations()
+        .scan("com.example.plugin.database.migrations")
+        .run();
+```
+
+`run()` validates history, applies pending migrations in identifier order and returns how many
+this call applied. Repeated calls are no-ops. The manager records history in the reserved
+`zero_migrations` table/collection scoped by namespace and target. The atomic claim also
+coordinates concurrent servers. A failed or interrupted migration remains dirty (`FAILED`,
+`RUNNING`, `REVERT_FAILED` or `REVERTING`) and blocks later runs until an operator repairs the
+schema and history; migrations are never retried automatically.
+
+Rollback is always explicit and belongs in a maintenance window with all writers stopped:
+
+```java
+boolean reverted = database.migrations().revertLast();
+```
+
+`revertLast()` runs the last applied migration's `down` and removes its history row, making it
+pending again. A later `run()` re-applies it. Each migration is separate; SQL uses a transaction
+where the product supports transactional DDL (SQLite and PostgreSQL). MySQL DDL can commit
+implicitly, so a failure can leave a partial schema plus a dirty history row. MongoDB
+migrations use the driver's collection/index API and are not wrapped in a multi-document
+transaction. Entity collections must exist before repository access (MongoDB otherwise creates
+them implicitly on insert); the reserved collections `zero_migrations` and `zero_counters` are
+created by the framework on demand.
+
+## Semantics and limits
+
+- Identifiers are generated by Zero for string IDs (UUIDs) and natively by the database for long
+  IDs; MongoDB long IDs use an atomic counter in `zero_counters`.
+- SQL values are always bound parameters and identifiers come from validated entity metadata.
+  Constraints are enforced by the schema created in migrations; duplicate keys and other
+  integrity failures surface as `ZERO-3111`.
+- `DataStore.transaction()` uses a real JDBC transaction or a MongoDB session. Transactions are
+  bound to the opening thread, cannot nest and never cross Zero instances. MongoDB transactions
+  require a replica set or sharded cluster; standalone deployments fail with `ZERO-3112`.
+- Database stores have no deferred writer. `flush()` does not commit; only `commit()` does.
+- SQLite deployments shared by multiple processes should enable WAL mode and a busy timeout on
+  every pooled connection; the tests use both for the concurrent migration case.
+- UUID range comparison/ordering and collection filters/ordering are rejected before SQL
+  execution where a backend cannot reproduce the shared semantics.
+- The plugin owns drivers, pools and clients. Zero Database never loads a driver, parses a JDBC
+  URL, downloads an artifact or closes the caller's `DataSource`/`MongoClient`. A SQL-only
+  plugin does not need the MongoDB driver.

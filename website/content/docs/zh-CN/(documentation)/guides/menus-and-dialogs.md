@@ -50,7 +50,9 @@ zero.ui().open(player, menu);
 | `onClose(Consumer<Player>)` | 每个菜单会话关闭时调用一次 |
 | `build()` | 冻结菜单描述 |
 
-`fill` 和 `fillBorder` 在 `build()` 时生效，并通过 `putIfAbsent` 填充。无论声明顺序如何，显式按钮始终优先。`fill` 占据所有剩余槽位，`fillBorder` 占据外圈并优先于外圈上的 fill。两者都会创建无操作的 `Button.refresh`，点击会被取消且菜单保持打开。
+`fill` 和 `fillBorder` 在 `build()` 时生效，并通过 `putIfAbsent` 填充。无论声明顺序如何，显式按钮始终优先。`fill` 占据所有剩余槽位，`fillBorder` 占据外圈并优先于外圈上的 fill。两者都会创建无操作的 `Button.refresh`，点击会被取消且菜单保持打开。`Menu.buttons()` 按登记顺序返回按钮。
+
+后端会同时取消菜单视图内的点击和拖拽。Zero 菜单打开时，拖向玩家自己背包的 drag 也会被取消，使拖拽行为与点击策略一致，并防止把渲染出的按钮图标拖出菜单。
 
 ## 3. 按钮与点击
 
@@ -94,9 +96,9 @@ boolean open = zero.ui().isOpen(player);
 Optional<Menu> current = zero.ui().current(player);
 ```
 
-只有新旧菜单**行数相同**时，`update` 才会原位重新渲染。行数变化时会关闭并重新打开，因为背包大小在创建后固定。相同行数的更新会保留当前标题。要显示新标题，请显式调用 `open`，并注意旧会话的关闭钩子会执行。需要原位刷新的菜单应保持行数不变。
+只有新旧菜单**行数相同**时，`update` 才会原位重新渲染。行数变化时会关闭并重新打开，并像 `open` 一样执行旧会话的 `onClose`，因为背包大小在创建后固定。相同行数的更新会保留当前标题。要显示新标题，请显式调用 `open`。需要原位刷新的菜单应保持行数不变。
 
-玩家已有会话时，`open` 会先关闭旧菜单并调用 `onClose`；`update` 不会。切换屏幕时用 `open`，刷新同一屏幕时用 `update`。
+玩家已有会话时，`open` 会先关闭旧菜单并调用 `onClose`；相同行数的 `update` 不会，行数变化则按重新打开处理并调用。切换屏幕时用 `open`，刷新同一屏幕时用 `update`。
 
 ## 5. 关闭钩子与会话
 
@@ -107,9 +109,12 @@ Menu menu = Menu.builder(Text.plain("Shop"), 3)
 ```
 
 - `onClose` 每个会话调用一次。关闭背包、玩家离线或调用 `close(player)` 时都会触发。
-- `update` 不触发它。插件关闭时后端会直接丢弃会话，不会发送关闭通知。不要在关闭钩子中持久化关服数据，使用组件的 `@PreDestroy`。
+- 相同行数的 `update` 不触发它；行数变化会按重新打开处理并触发。
+- 插件关闭时也会触发：`Zero.close()` 会关闭仍打开的菜单背包、执行每个会话的 `onClose`，然后才移除监听器。需要插件级清理时仍建议使用组件的 `@PreDestroy`。
 - 会话与玩家绑定。玩家通过 `open` 打开另一个菜单时，旧会话会关闭并调用钩子。
 - `UiService.current(player)` 返回后端最近打开或更新的菜单值。没有会话时，`update` 会直接打开菜单。延迟刷新前先检查当前会话。
+- `InventoryOpenEvent` 被其他插件取消时不会留下会话：`isOpen` 保持 false，`update` 也不会写入已分离的背包。
+- `Zero.close()` 之后，`open`、`update`、`notice`、`confirm`、`form` 会以 `ZERO-5002` 失败；`close`、`isOpen` 和 `current` 仍可安全调用。
 
 ## 6. 分页
 
@@ -187,13 +192,15 @@ zero.ui().form(player, form);
 | `number(key, label, min, max, step, initial)` | 十进制文本 |
 | `choice(key, label, options, initial)` | 选项 ID |
 
-回答以 `Map<String, String>` 传入。必填字段为空时会重新提示，不会取消。只有点击取消按钮时才会调用 `onCancel`。请根据领域类型解析回答。步长允许小数时使用 `Double.parseDouble`，并在使用前检查范围。
+回答以 `Map<String, String>` 传入。必填字段为空时会重新提示，不会取消。只有点击取消按钮时才会调用 `onCancel`。请根据领域类型解析回答。步长允许小数时使用 `Double.parseDouble`，并在使用前检查范围。数字回答使用 Paper float 值的最短十进制表示（`0.1` 仍是 `0.1`，不会变成 `0.10000000149011612`）；整数形式不带多余 `.0`。
+
+Paper 对话框 API 需要运行中的注册表。在没有注册表的服务端或测试环境（例如 MockBukkit）中，对话框调用会以 `ZERO-5008` 失败并给出可操作的提示，而不是泄漏 `NoSuchElementException`；请在真实 Paper 服务端运行，或在测试中通过自定义 `Platform`/`UiBackend` 提供测试 presenter（内置 builder 没有 presenter 注入钩子）。菜单、物品、命令和数据在 MockBukkit 下仍可工作。
 
 ## 8. 线程
 
 Paper 上应在主线程调用 `UiService`。背包回调在事件分发线程执行。耗时操作会阻塞服务端，应移到异步任务，再使用 `scheduler.sync` 回到对应线程应用结果。
 
-后端会取消自身菜单的背包点击、在玩家离线时移除会话，并在关闭时释放会话。不要在长期存活的字段中持有 `Player` 引用，会话映射是唯一需要保存它的地方。
+后端会取消自身菜单的背包点击与拖拽、在玩家离线时移除会话，并在关闭时关闭仍打开的背包并执行关闭钩子。不要在长期存活的字段中持有 `Player` 引用，会话映射是唯一需要保存它的地方。
 
 ## 9. 常见错误
 
@@ -203,9 +210,10 @@ Paper 上应在主线程调用 `UiService`。背包回调在事件分发线程�
 | 菜单没有刷新 | 调用了 `Button.refresh`，但没有调用 `update` | 在操作中调用 `UiService.update` |
 | 标题没有变化 | 背包标题固定 | 使用 `open` 重新打开 |
 | 刷新导致菜单重新打开 | 行数变化 | 保持行数不变 |
-| `onClose` 未运行 | 插件关闭时不会通知 | 在 `@PreDestroy` 持久化，不要依赖 `onClose` |
+| `onClose` 未运行 | 插件在 0.10.0 之前关闭，或会话被其他插件替换 | `0.10.0` 起关服会执行它；`Zero.close()` 会关闭仍打开的会话及背包并只执行一次 |
 | 所有槽位都是灰色玻璃板 | 当前菜单没有显式按钮 | 检查菜单实例和槽位；填充顺序不影响显式按钮 |
 | 点击没有反应 | 槽位没有按钮，或点击发生在玩家背包中 | 添加按钮；只有顶部菜单会路由点击 |
+| 对话框抛出 `ZERO-5008` | Paper 对话框注册表不可用（例如 MockBukkit） | 在真实 Paper 上运行，或通过自定义 `Platform` 注入测试 presenter |
 
 ## 10. 验证
 
@@ -213,7 +221,7 @@ Paper 上应在主线程调用 `UiService`。背包回调在事件分发线程�
 2. 使用 `BiConsumer` 右键按钮并检查 `ClickKind`。
 3. 执行会调用 `update` 的操作，确认背包没有关闭。
 4. 改变行数后更新，确认菜单会重新打开。
-5. 按 Escape、离开服务端和关闭插件。只有前两种情况应调用 `onClose`。
+5. 关闭菜单、离开服务端和关闭插件；每种路径都应恰好调用一次 `onClose`，且关服后不应留下仍打开的 Zero 背包。
 6. 分别翻阅空列表、单页和多页菜单。
 7. 提交必填字段为空的表单，确认它重新提示。
 8. 在[Folia](../advanced/folia-and-regions.md)上启用前，检查事件线程和玩家归属。后端会在事件分发线程处理背包事件。

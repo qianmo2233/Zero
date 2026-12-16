@@ -124,8 +124,9 @@ Component rendered = messages.render(player, messages.key("shop.title"));
 | `render(text, args...)` | Renders for the configured fallback locale |
 | `render(text, locale, args...)` | Renders for an explicit locale |
 | `render(audience, text, args...)` | Renders for one audience's locale |
-| `renderOrDefault` / `sendOrDefault` | Uses a fallback text when the key is missing |
-| `has(key)` / `has(path)` | Whether the catalog contains the path |
+| `renderOrDefault` / `sendOrDefault` | Per-recipient fallback: uses the fallback text when the recipient's locale chain cannot resolve the key |
+| `has(key)` / `has(path)` | Whether the catalog contains the path in any locale |
+| `has(key, audience)` / `has(key, locale)` | Whether the locale chain resolves the key for that recipient or locale |
 
 Prefer one `send(server, key)` over a loop of `send(player, key)`: the audience form renders once per
 recipient anyway, and it keeps the broadcast in one place.
@@ -156,7 +157,10 @@ separately. Keep the resolver fast by reading an in-memory map.
 
 ## 6. Placeholders
 
-Arguments are named; the name in the catalog is the tag name without `<` and `>`:
+Arguments are named; the name in the catalog is the tag name without `<` and `>`. A name must match
+MiniMessage's tag grammar `[a-z0-9_-]+` (lower-case letters, digits, `_` and `-`); dotted or
+capitalised names are rejected when the `Arg` is created, so a template can never throw while
+rendering because of an invalid placeholder name:
 
 ```java
 messages.send(player, messages.key("shop.bought"),
@@ -209,10 +213,17 @@ plugin's catalog).
   lost; it is shown unformatted.
 - A missing catalog directory logs `ZERO-5004` and leaves the catalog empty. Commands keep working
   with key fallbacks.
-- `messages.has(key)` searches **all** loaded locales. The fallback in `sendOrDefault` is used
-  only when the path is missing everywhere. Define shared keys in your fallback language too.
+- `messages.has(key)` searches **all** loaded locales; it can return `true` for a key that the
+  recipient's own locale chain cannot resolve. Use `has(key, audience)` or `has(key, locale)` for a
+  recipient-aware check. `sendOrDefault`/`renderOrDefault` already decide per recipient: the
+  localized entry is used when the recipient's chain resolves it, otherwise the fallback text is.
+  Define shared keys in your fallback language so every recipient resolves them.
 - If a YAML file fails to parse, the previous set stays active. A missing directory or an empty
   set of catalogs leaves the backend with no entries. Look for `ZERO-5004` in the log.
+- A reload publishes one immutable catalog snapshot, so a concurrent render sees either the old or
+  the complete new catalog, never a half-applied one. The missing-key warning set is thread-safe.
+- Rendering never throws because of arguments or a bad template: an invalid MiniMessage tag name
+  fails when the `Arg` is created, and a malformed template is shown unformatted.
 
 Use `sendOrDefault` when a missing key is expected, for example a plugin that ships an optional
 catalog:

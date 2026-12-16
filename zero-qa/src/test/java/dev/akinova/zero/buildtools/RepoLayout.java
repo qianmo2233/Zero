@@ -16,6 +16,7 @@ public final class RepoLayout {
                     "zero-kernel",
                     "zero-api",
                     "zero-data",
+                    "zero-database",
                     "zero-bukkit",
                     "zero-bootstrap",
                     "zero-paper-platform",
@@ -24,6 +25,23 @@ public final class RepoLayout {
 
     public static final String DISTRIBUTION_DIR = "zero-distribution";
     public static final String PAPER_DISTRIBUTION = "zero-paper";
+    public static final String BENCHMARKS_DIR = "zero-benchmarks";
+
+    /**
+     * Modules whose {@code src/main/java} trees participate in the source rules, the API index and
+     * the structure report. {@code zero-benchmarks} is standalone but still scanned as production
+     * source; {@code zero-distribution} owns no sources of its own.
+     */
+    public static final List<String> SOURCE_MODULES =
+            List.of(
+                    "zero-kernel",
+                    "zero-api",
+                    "zero-data",
+                    "zero-database",
+                    "zero-bukkit",
+                    "zero-bootstrap",
+                    "zero-paper-platform",
+                    BENCHMARKS_DIR);
 
     private RepoLayout() {}
 
@@ -60,9 +78,21 @@ public final class RepoLayout {
         return moduleDir(module).resolve("src/main/java");
     }
 
-    public static List<Path> mainJavaDirs() {
+    public static List<Path> sourceJavaDirs() {
+        return SOURCE_MODULES.stream()
+                .map(module -> moduleDir(module).resolve("src/main/java"))
+                .toList();
+    }
+
+    public static List<Path> sourceServiceDirectories() {
+        return SOURCE_MODULES.stream()
+                .map(module -> moduleDir(module).resolve("src/main/resources/META-INF/services"))
+                .toList();
+    }
+
+    public static List<Path> testJavaDirs() {
         return MODULE_DIRS.stream()
-                .map(RepoLayout::mainJavaDir)
+                .map(module -> moduleDir(module).resolve("src/test/java"))
                 .filter(Files::isDirectory)
                 .toList();
     }
@@ -101,7 +131,15 @@ public final class RepoLayout {
 
     public static String projectVersion() {
         String configured = System.getProperty("zero.project.version");
-        return configured == null || configured.isBlank() ? "0.9.0" : configured;
+        if (configured != null && !configured.isBlank()) {
+            return configured;
+        }
+        Path pom = root().resolve("pom.xml");
+        String version = Poms.text(Poms.project(Poms.parse(pom)), "version");
+        if (version.isBlank()) {
+            throw new IllegalStateException("Cannot determine the project version from " + pom);
+        }
+        return version;
     }
 
     private static Path requireRoot(Path candidate) {

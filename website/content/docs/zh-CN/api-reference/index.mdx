@@ -3,7 +3,7 @@ title: "API 参考"
 description: "按功能切片查找 Zero 的公共类型、线程约定和源码入口。"
 ---
 
-本参考按功能切片组织。每页末尾都有根据 [`compatibility/api-index.json`](https://github.com/qianmo2233/Zero/blob/main/compatibility/api-index.json) 生成的**类型目录**，可以打开每个公共类型的准确声明。使用示例请查看[指南](/docs/guides)。
+本参考按功能切片组织。每页末尾都有根据 [`compatibility/api-index.json`](https://github.com/qianmo2233/Zero/blob/main/compatibility/api-index.json) 生成的**类型目录**，覆盖每个索引内的公共类型及其公开嵌套类型（构建器、登记句柄、失败记录等），可以打开准确声明。索引分别约束两个预算：**112 个顶层类型**与 **40 个公开嵌套类型**；`0.10.0` 索引包含 109 个顶层与 26 个嵌套条目（共 135 个）。使用示例请查看[指南](/docs/guides)。
 
 ## 如何阅读
 
@@ -23,7 +23,7 @@ description: "按功能切片查找 Zero 的公共类型、线程约定和源码
 | 物品 | `api.item` | [物品](./items.mdx) |
 | 数据 | `kernel.data` | [数据](./data.mdx) |
 | UI | `api.ui` | [UI](./ui.mdx) |
-| 运行时服务 | `kernel.runtime`、`api.runtime`、`api.runtime.listener`、`api.runtime.spi` | [运行时](./runtime.mdx) |
+| 运行时服务 | `kernel.runtime`、`api.runtime`、`api.runtime.listener`、`api.runtime.scope`、`api.runtime.spi` | [运行时](./runtime.mdx) |
 | 执行上下文 | `api.runtime.execution` | [执行](./execution.mdx) |
 | 响应式状态 | `api.runtime.signal` | [信号](./signals.mdx) |
 | 选择 | `api.runtime.selection` | [选择](./selection.mdx) |

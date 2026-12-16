@@ -17,7 +17,7 @@ Paper and Folia differences stay explicit. `zero.executors()` provides global, a
 and entity contexts, and an `Execution` chain returns an asynchronous result to the owning player or
 entity context without pretending that every region shares one thread.
 
-This checkout targets **0.9.0** and **JDK 25**. The API is experimental before 1.0.
+This checkout targets **0.10.0** and **JDK 25**. The API is experimental before 1.0.
 Check [compatibility](COMPATIBILITY.md) for the exact Paper build and
 [Folia thread ownership](website/content/docs/en/%28documentation%29/advanced/folia-and-regions.md) before choosing a server.
 
@@ -104,16 +104,17 @@ thread requirements and the two-argument builder for custom platforms.
 | Parse commands and inject a YAML model | [Commands](website/content/docs/en/%28documentation%29/guides/commands.md) · [Configuration](website/content/docs/en/%28documentation%29/guides/configuration.md) | [Plain JavaPlugin](examples/zero-plain/README.md) |
 | Translate messages and display items | [Messages](website/content/docs/en/%28documentation%29/guides/messages.md) · [Items](website/content/docs/en/%28documentation%29/guides/items.md) | [Demo plugin](examples/zero-demo/README.md) |
 | Save and query JSON rows | [Data](website/content/docs/en/%28documentation%29/guides/data.md) | [Repository and transactions](website/content/docs/en/api-reference/data.mdx) |
+| Use MySQL, PostgreSQL, SQLite or MongoDB | [Zero Database](docs/database.md) | [Explicit migrations](docs/database.md#explicit-migrations) |
 | Refresh a menu as stock changes | [Menus and dialogs](website/content/docs/en/%28documentation%29/guides/menus-and-dialogs.md) · [Signals](website/content/docs/en/%28documentation%29/guides/signals.md) | [Cookbook](docs/cookbook.md) |
 | Schedule work or select online players | [Scheduling](website/content/docs/en/%28documentation%29/guides/scheduling.md) · [Selection](website/content/docs/en/%28documentation%29/guides/selection.md) | [Threading](website/content/docs/en/%28documentation%29/core-concepts/runtime-and-threading.md) |
 | Wait for a player's next click or block selection | [Scheduling and listeners](website/content/docs/en/%28documentation%29/guides/scheduling.md) | [Cookbook](docs/cookbook.md) |
 | Diagnose a failure | [First-run checks](website/content/docs/en/%28documentation%29/getting-started/troubleshooting.md) · [Error handling](website/content/docs/en/%28documentation%29/guides/errors.md) | [Error codes](docs/error-codes/README.md) |
-| Upgrade a plugin | [UltiTools migration](docs/migration/ultitools.md) · [Zero upgrades](docs/deprecation.md) | [0.9.0 notes](docs/releases/0.9.0.md) |
+| Upgrade a plugin | [UltiTools migration](docs/migration/ultitools.md) · [Zero upgrades](docs/deprecation.md) | [0.10.0 notes](docs/releases/0.10.0.md) |
 
 ## Work on Zero
 
 Run `./mvnw -B -ntp clean verify` with JDK 25. The library JAR is built under
-`zero-distribution/zero-paper/target/`. The `zero-qa` module also writes a `structure-report.md`. The [repository map](docs/architecture/current-tree.md) explains the
+`zero-distribution/zero-paper/target/`, together with the advisory `structure-report.md`. The [repository map](docs/architecture/current-tree.md) explains the
 module boundaries and how they map to the public API.
 
 [Documentation map](docs/README.md) · [Build and checks](PROJECT.md) · [Contributing](CONTRIBUTING.md) · [Docs site](website/README.md) · [MIT license](LICENSE)

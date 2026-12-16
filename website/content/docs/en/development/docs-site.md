@@ -14,14 +14,14 @@ The [documentation site](https://qianmo2233.github.io/Zero/) publishes the curre
 | Shared sources | Edit the root document, example README or file in `docs/`. The [source map](https://github.com/qianmo2233/Zero/blob/main/website/docs.config.mjs) assigns its destination. |
 | Quick start | `docs/quickstart.md` and `docs/quickstart.zh-CN.md`. Their two H2 sections become [installation](/docs/getting-started/installation) and [the first plugin](/docs/getting-started/first-plugin). Keep all fenced examples identical. |
 | Decisions and releases | Add `docs/adr/NNNN-title.md` or `docs/releases/X.Y.Z.md`. Update the [decision index](./adrs/index.md) or [release table](./releases/index.md). |
-| Public types | Follow the [index workflow](./contributing.md#public-api-changes). Assign each type to one entry in `apiCatalogs`. The MDX pages include localized tables generated from the index. |
+| Public types | Follow the [index workflow](./contributing.md#public-api-changes). Assign each type to one entry in `apiCatalogs`. The generated catalog includes public nested types as well; run `./mvnw -B -ntp -pl zero-qa -am test -Dtest=ApiIndexTest -DfailIfNoTests=false -Dzero.api-index.write=true` to refresh `compatibility/api-index.json` (schema 2: 112 top-level + 40 nested budgets, current 109 + 26 = 135). The MDX pages include localized tables generated from the index. |
 
 ## Add or move a page
 
 1. Add a Markdown or MDX file with a short `title` and `description` in frontmatter. The layout supplies the H1. Start the body with the task or decision and use H2 headings for its sections.
 2. Register the page in the nearest `meta.json`. Add the matching Simplified Chinese page for all user-facing material. Project records fall back to their original language with a notice.
 3. Use relative file links such as `./commands.md` or `../api-reference/index.mdx` from the appropriate folder. For links across groups, use a site route such as `/docs/guides/commands`. The renderer applies the current locale. For a translated heading targeted by a shared link, keep the original anchor with `## 标题 [#original-id]`.
-4. Run `pnpm sync`, `pnpm types:check` and `pnpm build` sequentially in `website/`. Sync replaces only `content/generated/` and `content/generated-assets/`. The build checks the exported HTML links, anchors and static search.
+4. Run `pnpm sync`, `pnpm types:check` and `pnpm build` sequentially in `website/`. Sync replaces only `content/generated/` and `content/generated-assets/`. The build checks the exported HTML links, anchors, static search and the generated API catalog (135 rows including public nested types, plus the two-budget summary).
 
 The [quick-start exporter](https://github.com/qianmo2233/Zero/blob/main/scripts/quickstart.py) reads the five fenced snippets marked
 with `<!-- hello-zero: … -->`. Keep each marker with its file. The sample CI job builds the

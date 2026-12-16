@@ -28,6 +28,12 @@ final class QueryMatcher {
         Class<?> type = metadata.typeOf(column);
         Object actual = metadata.readValue(entity, column);
         Object expected = condition.value();
+        if (condition.op() == Query.Op.IS_NULL) {
+            return actual == null;
+        }
+        if (condition.op() == Query.Op.IS_NOT_NULL) {
+            return actual != null;
+        }
         if (condition.op() == Query.Op.IN) {
             return in(metadata, type, actual, expected);
         }

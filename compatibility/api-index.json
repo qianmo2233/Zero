@@ -1,9 +1,12 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "project": "Zero",
-  "version": "0.9.0",
-  "typeCount": 94,
-  "maxTypes": 100,
+  "version": "0.10.0",
+  "typeCount": 135,
+  "topLevelTypeCount": 109,
+  "nestedTypeCount": 26,
+  "maxTopLevelTypes": 112,
+  "maxNestedTypes": 40,
   "platformTypes": [
     "org.bukkit.entity.Player",
     "org.bukkit.command.CommandSender",
@@ -12,9 +15,11 @@
     "org.bukkit.World",
     "org.bukkit.entity.Entity",
     "org.bukkit.Material",
+    "org.bukkit.enchantments.Enchantment",
     "org.bukkit.NamespacedKey",
     "org.bukkit.plugin.Plugin",
     "io.papermc.paper.datacomponent.DataComponentType",
+    "io.papermc.paper.datacomponent.item.CustomModelData",
     "net.kyori.adventure.text.Component",
     "net.kyori.adventure.audience.Audience",
     "org.bukkit.entity.EntityType",
@@ -74,6 +79,17 @@
       "since": "0.5.0"
     },
     {
+      "name": "dev.akinova.zero.api.command.spi.CommandInstaller.Registration",
+      "simpleName": "CommandInstaller.Registration",
+      "kind": "interface",
+      "package": "dev.akinova.zero.api.command.spi",
+      "enclosing": "dev.akinova.zero.api.command.spi.CommandInstaller",
+      "layer": "api",
+      "slice": "command",
+      "status": "experimental",
+      "since": "0.10.0"
+    },
+    {
       "name": "dev.akinova.zero.api.config.spi.ConfigBinder",
       "simpleName": "ConfigBinder",
       "kind": "interface",
@@ -118,6 +134,17 @@
       "simpleName": "ItemSpec",
       "kind": "class",
       "package": "dev.akinova.zero.api.item",
+      "layer": "api",
+      "slice": "item",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "dev.akinova.zero.api.item.ItemSpec.Builder",
+      "simpleName": "ItemSpec.Builder",
+      "kind": "class",
+      "package": "dev.akinova.zero.api.item",
+      "enclosing": "dev.akinova.zero.api.item.ItemSpec",
       "layer": "api",
       "slice": "item",
       "status": "experimental",
@@ -212,6 +239,60 @@
       "slice": "runtime",
       "status": "experimental",
       "since": "0.9.0"
+    },
+    {
+      "name": "dev.akinova.zero.api.runtime.listener.ZeroListener.Builder",
+      "simpleName": "ZeroListener.Builder",
+      "kind": "interface",
+      "package": "dev.akinova.zero.api.runtime.listener",
+      "enclosing": "dev.akinova.zero.api.runtime.listener.ZeroListener",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.9.0"
+    },
+    {
+      "name": "dev.akinova.zero.api.runtime.listener.ZeroListener.EventHandler",
+      "simpleName": "ZeroListener.EventHandler",
+      "kind": "interface",
+      "package": "dev.akinova.zero.api.runtime.listener",
+      "enclosing": "dev.akinova.zero.api.runtime.listener.ZeroListener",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.9.0"
+    },
+    {
+      "name": "dev.akinova.zero.api.runtime.scope.ZeroScope",
+      "simpleName": "ZeroScope",
+      "kind": "interface",
+      "package": "dev.akinova.zero.api.runtime.scope",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.10.0"
+    },
+    {
+      "name": "dev.akinova.zero.api.runtime.scope.ZeroScope.Failure",
+      "simpleName": "ZeroScope.Failure",
+      "kind": "record",
+      "package": "dev.akinova.zero.api.runtime.scope",
+      "enclosing": "dev.akinova.zero.api.runtime.scope.ZeroScope",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.10.0"
+    },
+    {
+      "name": "dev.akinova.zero.api.runtime.scope.ZeroScope.Registration",
+      "simpleName": "ZeroScope.Registration",
+      "kind": "interface",
+      "package": "dev.akinova.zero.api.runtime.scope",
+      "enclosing": "dev.akinova.zero.api.runtime.scope.ZeroScope",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.10.0"
     },
     {
       "name": "dev.akinova.zero.api.runtime.selection.EntityHandle",
@@ -334,6 +415,39 @@
       "since": "0.7.0"
     },
     {
+      "name": "dev.akinova.zero.api.runtime.signal.AsyncValue.Data",
+      "simpleName": "AsyncValue.Data",
+      "kind": "record",
+      "package": "dev.akinova.zero.api.runtime.signal",
+      "enclosing": "dev.akinova.zero.api.runtime.signal.AsyncValue",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.7.0"
+    },
+    {
+      "name": "dev.akinova.zero.api.runtime.signal.AsyncValue.Error",
+      "simpleName": "AsyncValue.Error",
+      "kind": "record",
+      "package": "dev.akinova.zero.api.runtime.signal",
+      "enclosing": "dev.akinova.zero.api.runtime.signal.AsyncValue",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.7.0"
+    },
+    {
+      "name": "dev.akinova.zero.api.runtime.signal.AsyncValue.Loading",
+      "simpleName": "AsyncValue.Loading",
+      "kind": "record",
+      "package": "dev.akinova.zero.api.runtime.signal",
+      "enclosing": "dev.akinova.zero.api.runtime.signal.AsyncValue",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.7.0"
+    },
+    {
       "name": "dev.akinova.zero.api.runtime.signal.ReadOnlySignal",
       "simpleName": "ReadOnlySignal",
       "kind": "interface",
@@ -374,6 +488,17 @@
       "since": "0.7.0"
     },
     {
+      "name": "dev.akinova.zero.api.runtime.signal.SignalScope.Failure",
+      "simpleName": "SignalScope.Failure",
+      "kind": "record",
+      "package": "dev.akinova.zero.api.runtime.signal",
+      "enclosing": "dev.akinova.zero.api.runtime.signal.SignalScope",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.7.0"
+    },
+    {
       "name": "dev.akinova.zero.api.runtime.signal.Subscription",
       "simpleName": "Subscription",
       "kind": "interface",
@@ -388,6 +513,17 @@
       "simpleName": "ListenerRegistrar",
       "kind": "interface",
       "package": "dev.akinova.zero.api.runtime.spi",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.9.0"
+    },
+    {
+      "name": "dev.akinova.zero.api.runtime.spi.ListenerRegistrar.Registration",
+      "simpleName": "ListenerRegistrar.Registration",
+      "kind": "interface",
+      "package": "dev.akinova.zero.api.runtime.spi",
+      "enclosing": "dev.akinova.zero.api.runtime.spi.ListenerRegistrar",
       "layer": "api",
       "slice": "runtime",
       "status": "experimental",
@@ -444,6 +580,17 @@
       "since": "0.1.0"
     },
     {
+      "name": "dev.akinova.zero.api.ui.Confirm.Builder",
+      "simpleName": "Confirm.Builder",
+      "kind": "class",
+      "package": "dev.akinova.zero.api.ui",
+      "enclosing": "dev.akinova.zero.api.ui.Confirm",
+      "layer": "api",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
       "name": "dev.akinova.zero.api.ui.Form",
       "simpleName": "Form",
       "kind": "class",
@@ -454,10 +601,98 @@
       "since": "0.1.0"
     },
     {
+      "name": "dev.akinova.zero.api.ui.Form.Builder",
+      "simpleName": "Form.Builder",
+      "kind": "class",
+      "package": "dev.akinova.zero.api.ui",
+      "enclosing": "dev.akinova.zero.api.ui.Form",
+      "layer": "api",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "dev.akinova.zero.api.ui.Form.ChoiceField",
+      "simpleName": "Form.ChoiceField",
+      "kind": "record",
+      "package": "dev.akinova.zero.api.ui",
+      "enclosing": "dev.akinova.zero.api.ui.Form",
+      "layer": "api",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "dev.akinova.zero.api.ui.Form.Field",
+      "simpleName": "Form.Field",
+      "kind": "interface",
+      "package": "dev.akinova.zero.api.ui",
+      "enclosing": "dev.akinova.zero.api.ui.Form",
+      "layer": "api",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "dev.akinova.zero.api.ui.Form.NumberField",
+      "simpleName": "Form.NumberField",
+      "kind": "record",
+      "package": "dev.akinova.zero.api.ui",
+      "enclosing": "dev.akinova.zero.api.ui.Form",
+      "layer": "api",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "dev.akinova.zero.api.ui.Form.Option",
+      "simpleName": "Form.Option",
+      "kind": "record",
+      "package": "dev.akinova.zero.api.ui",
+      "enclosing": "dev.akinova.zero.api.ui.Form",
+      "layer": "api",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "dev.akinova.zero.api.ui.Form.TextField",
+      "simpleName": "Form.TextField",
+      "kind": "record",
+      "package": "dev.akinova.zero.api.ui",
+      "enclosing": "dev.akinova.zero.api.ui.Form",
+      "layer": "api",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "dev.akinova.zero.api.ui.Form.ToggleField",
+      "simpleName": "Form.ToggleField",
+      "kind": "record",
+      "package": "dev.akinova.zero.api.ui",
+      "enclosing": "dev.akinova.zero.api.ui.Form",
+      "layer": "api",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
       "name": "dev.akinova.zero.api.ui.Menu",
       "simpleName": "Menu",
       "kind": "class",
       "package": "dev.akinova.zero.api.ui",
+      "layer": "api",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "dev.akinova.zero.api.ui.Menu.Builder",
+      "simpleName": "Menu.Builder",
+      "kind": "class",
+      "package": "dev.akinova.zero.api.ui",
+      "enclosing": "dev.akinova.zero.api.ui.Menu",
       "layer": "api",
       "slice": "ui",
       "status": "experimental",
@@ -484,6 +719,17 @@
       "since": "0.4.0"
     },
     {
+      "name": "dev.akinova.zero.api.ui.PagedMenu.Builder",
+      "simpleName": "PagedMenu.Builder",
+      "kind": "class",
+      "package": "dev.akinova.zero.api.ui",
+      "enclosing": "dev.akinova.zero.api.ui.PagedMenu",
+      "layer": "api",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
       "name": "dev.akinova.zero.api.ui.UiService",
       "simpleName": "UiService",
       "kind": "class",
@@ -502,6 +748,106 @@
       "slice": "ui",
       "status": "experimental",
       "since": "0.1.0"
+    },
+    {
+      "name": "dev.akinova.zero.data.database.DatabaseKind",
+      "simpleName": "DatabaseKind",
+      "kind": "enum",
+      "package": "dev.akinova.zero.data.database",
+      "layer": "platform",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.10.0"
+    },
+    {
+      "name": "dev.akinova.zero.data.database.Migration",
+      "simpleName": "Migration",
+      "kind": "annotation",
+      "package": "dev.akinova.zero.data.database",
+      "layer": "platform",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.10.0"
+    },
+    {
+      "name": "dev.akinova.zero.data.database.MigrationManager",
+      "simpleName": "MigrationManager",
+      "kind": "class",
+      "package": "dev.akinova.zero.data.database",
+      "layer": "platform",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.10.0"
+    },
+    {
+      "name": "dev.akinova.zero.data.database.MongoMigration",
+      "simpleName": "MongoMigration",
+      "kind": "interface",
+      "package": "dev.akinova.zero.data.database",
+      "layer": "platform",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.10.0"
+    },
+    {
+      "name": "dev.akinova.zero.data.database.MongoMigrationContext",
+      "simpleName": "MongoMigrationContext",
+      "kind": "interface",
+      "package": "dev.akinova.zero.data.database",
+      "layer": "platform",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.10.0"
+    },
+    {
+      "name": "dev.akinova.zero.data.database.MongoMigrationManager",
+      "simpleName": "MongoMigrationManager",
+      "kind": "class",
+      "package": "dev.akinova.zero.data.database",
+      "layer": "platform",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.10.0"
+    },
+    {
+      "name": "dev.akinova.zero.data.database.MongoZeroDatabase",
+      "simpleName": "MongoZeroDatabase",
+      "kind": "class",
+      "package": "dev.akinova.zero.data.database",
+      "layer": "platform",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.10.0"
+    },
+    {
+      "name": "dev.akinova.zero.data.database.SqlMigration",
+      "simpleName": "SqlMigration",
+      "kind": "interface",
+      "package": "dev.akinova.zero.data.database",
+      "layer": "platform",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.10.0"
+    },
+    {
+      "name": "dev.akinova.zero.data.database.SqlMigrationContext",
+      "simpleName": "SqlMigrationContext",
+      "kind": "interface",
+      "package": "dev.akinova.zero.data.database",
+      "layer": "platform",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.10.0"
+    },
+    {
+      "name": "dev.akinova.zero.data.database.ZeroDatabase",
+      "simpleName": "ZeroDatabase",
+      "kind": "class",
+      "package": "dev.akinova.zero.data.database",
+      "layer": "platform",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.10.0"
     },
     {
       "name": "dev.akinova.zero.kernel.command.ArgumentType",
@@ -578,6 +924,17 @@
       "simpleName": "UsageLimit",
       "kind": "annotation",
       "package": "dev.akinova.zero.kernel.command.annotation",
+      "layer": "kernel",
+      "slice": "command",
+      "status": "experimental",
+      "since": "0.4.0"
+    },
+    {
+      "name": "dev.akinova.zero.kernel.command.annotation.UsageLimit.Scope",
+      "simpleName": "UsageLimit.Scope",
+      "kind": "enum",
+      "package": "dev.akinova.zero.kernel.command.annotation",
+      "enclosing": "dev.akinova.zero.kernel.command.annotation.UsageLimit",
       "layer": "kernel",
       "slice": "command",
       "status": "experimental",
@@ -684,6 +1041,17 @@
       "since": "0.1.0"
     },
     {
+      "name": "dev.akinova.zero.kernel.data.DataStore.Transaction",
+      "simpleName": "DataStore.Transaction",
+      "kind": "interface",
+      "package": "dev.akinova.zero.kernel.data",
+      "enclosing": "dev.akinova.zero.kernel.data.DataStore",
+      "layer": "kernel",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
       "name": "dev.akinova.zero.kernel.data.Entity",
       "simpleName": "Entity",
       "kind": "class",
@@ -714,6 +1082,59 @@
       "since": "0.1.0"
     },
     {
+      "name": "dev.akinova.zero.kernel.data.Query.Condition",
+      "simpleName": "Query.Condition",
+      "kind": "record",
+      "package": "dev.akinova.zero.kernel.data",
+      "enclosing": "dev.akinova.zero.kernel.data.Query",
+      "layer": "kernel",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "dev.akinova.zero.kernel.data.Query.Op",
+      "simpleName": "Query.Op",
+      "kind": "enum",
+      "package": "dev.akinova.zero.kernel.data",
+      "enclosing": "dev.akinova.zero.kernel.data.Query",
+      "layer": "kernel",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "dev.akinova.zero.kernel.data.Query.Order",
+      "simpleName": "Query.Order",
+      "kind": "record",
+      "package": "dev.akinova.zero.kernel.data",
+      "enclosing": "dev.akinova.zero.kernel.data.Query",
+      "layer": "kernel",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "dev.akinova.zero.kernel.data.QueryBuilder",
+      "simpleName": "QueryBuilder",
+      "kind": "class",
+      "package": "dev.akinova.zero.kernel.data",
+      "layer": "kernel",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.10.0"
+    },
+    {
+      "name": "dev.akinova.zero.kernel.data.QueryColumn",
+      "simpleName": "QueryColumn",
+      "kind": "class",
+      "package": "dev.akinova.zero.kernel.data",
+      "layer": "kernel",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.10.0"
+    },
+    {
       "name": "dev.akinova.zero.kernel.data.Repository",
       "simpleName": "Repository",
       "kind": "interface",
@@ -732,6 +1153,26 @@
       "slice": "data",
       "status": "experimental",
       "since": "0.1.0"
+    },
+    {
+      "name": "dev.akinova.zero.kernel.data.spi.DataBackend",
+      "simpleName": "DataBackend",
+      "kind": "interface",
+      "package": "dev.akinova.zero.kernel.data.spi",
+      "layer": "kernel",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.10.0"
+    },
+    {
+      "name": "dev.akinova.zero.kernel.data.spi.DataBackendContext",
+      "simpleName": "DataBackendContext",
+      "kind": "class",
+      "package": "dev.akinova.zero.kernel.data.spi",
+      "layer": "kernel",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.10.0"
     },
     {
       "name": "dev.akinova.zero.kernel.runtime.Autowired",

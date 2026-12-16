@@ -2,6 +2,7 @@ package dev.akinova.zero.kernel.runtime.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.akinova.zero.kernel.command.annotation.Command;
 import dev.akinova.zero.kernel.runtime.Component;
 import dev.akinova.zero.kernel.runtime.Diagnostics;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
@@ -37,6 +38,23 @@ class ComponentScannerTest {
         assertThat(diagnostics.all()).hasSize(3);
         assertThat(diagnostics.all())
                 .allMatch(diagnostic -> diagnostic.code() == ErrorCode.CONTAINER_INVALID_COMPONENT);
+    }
+
+    @Test
+    void aForeignCommandAnnotationWithTheSameSimpleNameIsIgnored() {
+        Diagnostics diagnostics = new Diagnostics();
+
+        List<Class<?>> commands =
+                scanner.loadCommands(
+                        List.of(
+                                "dev.akinova.zero.kernel.runtime.internal.foreign"
+                                        + ".ForeignMarkedCommand"),
+                        getClass().getClassLoader(),
+                        diagnostics,
+                        Command.class);
+
+        assertThat(commands).isEmpty();
+        assertThat(diagnostics.all()).isEmpty();
     }
 
     @Test

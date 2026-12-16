@@ -59,6 +59,19 @@ public final class Poms {
         return result;
     }
 
+    /** Names of all direct child elements, in document order. */
+    public static List<String> childElementNames(Element parent) {
+        List<String> names = new ArrayList<>();
+        NodeList nodes = parent.getChildNodes();
+        for (int index = 0; index < nodes.getLength(); index++) {
+            Node node = nodes.item(index);
+            if (node.getNodeType() == Node.ELEMENT_NODE) {
+                names.add(node.getNodeName());
+            }
+        }
+        return names;
+    }
+
     public static String property(Document document, String propertyName) {
         Element properties = firstChild(project(document), "properties");
         return properties == null ? "" : text(properties, propertyName);
@@ -80,23 +93,83 @@ public final class Poms {
         if (dependencies == null) {
             return List.of();
         }
+        return parseDependencies(dependencies);
+    }
+
+    /** Dependencies declared inside {@code <profiles><profile><dependencies>}. */
+    public static List<Dependency> profileDependencies(Document document) {
+        List<Dependency> result = new ArrayList<>();
+        for (Element profile : profiles(document)) {
+            Element dependencies = firstChild(profile, "dependencies");
+            if (dependencies != null) {
+                result.addAll(parseDependencies(dependencies));
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Managed dependencies from the project's {@code <dependencyManagement>} and from every
+     * profile's {@code <dependencyManagement>}.
+     */
+    public static List<Dependency> managedDependencies(Document document) {
+        List<Dependency> result = new ArrayList<>();
+        Element management = firstChild(project(document), "dependencyManagement");
+        if (management != null) {
+            Element dependencies = firstChild(management, "dependencies");
+            if (dependencies != null) {
+                result.addAll(parseDependencies(dependencies));
+            }
+        }
+        for (Element profile : profiles(document)) {
+            Element profileManagement = firstChild(profile, "dependencyManagement");
+            if (profileManagement != null) {
+                Element dependencies = firstChild(profileManagement, "dependencies");
+                if (dependencies != null) {
+                    result.addAll(parseDependencies(dependencies));
+                }
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    public static List<String> profileIds(Document document) {
+        return profiles(document).stream()
+                .map(profile -> text(profile, "id"))
+                .filter(id -> !id.isEmpty())
+                .toList();
+    }
+
+    private static List<Element> profiles(Document document) {
+        Element profiles = firstChild(project(document), "profiles");
+        return profiles == null ? List.of() : children(profiles, "profile");
+    }
+
+    private static List<Dependency> parseDependencies(Element dependencies) {
         List<Dependency> result = new ArrayList<>();
         for (Element dependency : children(dependencies, "dependency")) {
             String scope = text(dependency, "scope");
+            String type = text(dependency, "type");
             result.add(
                     new Dependency(
                             text(dependency, "groupId"),
                             text(dependency, "artifactId"),
                             text(dependency, "version"),
-                            scope.isEmpty() ? "compile" : scope));
+                            scope.isEmpty() ? "compile" : scope,
+                            type.isEmpty() ? "jar" : type));
         }
         return List.copyOf(result);
     }
 
-    public record Dependency(String groupId, String artifactId, String version, String scope) {
+    public record Dependency(
+            String groupId, String artifactId, String version, String scope, String type) {
 
         public String coordinate() {
             return groupId + ":" + artifactId;
+        }
+
+        public String key() {
+            return coordinate() + ":" + scope + ":" + type;
         }
     }
 }

@@ -2,10 +2,13 @@ package dev.akinova.zero.bukkit.runtime.execution.internal;
 
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
 import dev.akinova.zero.api.runtime.execution.Executor;
+import dev.akinova.zero.bukkit.runtime.internal.TrackedTask;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.ZeroException;
 import dev.akinova.zero.kernel.runtime.spi.RuntimeBackend;
 import dev.akinova.zero.kernel.runtime.spi.TaskHandle;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,17 +24,27 @@ import org.bukkit.plugin.java.JavaPlugin;
  * region and entity work uses the Paper-provided Folia scheduler API, which Paper shims to the main
  * thread and Folia maps to the owning region thread.
  *
+ * <p>Every scheduled action is registered in a tracking set before the platform is asked to run it;
+ * cancelling a handle releases it immediately, and {@link #close()} cancels every outstanding
+ * handle. A queued execution completes as cancelled when its handle is cancelled by the close, so
+ * {@code onError} observes the cancellation instead of hanging forever.
+ *
+ * <p>It is also {@link AutoCloseable}: a composition root may close it as a safety net even when a
+ * custom {@link dev.akinova.zero.api.entry.Platform} forgets to close the service inside its own
+ * {@code close()}. Closing twice is idempotent.
+ *
  * <p>Implementation package. It is public so the Paper platform can construct it; it is not part of
  * the public contract.
  */
-public final class BukkitExecutionService implements ExecutionService {
+public final class BukkitExecutionService implements ExecutionService, AutoCloseable {
 
     private static final String PREFIX = "[Zero] ";
 
     private final JavaPlugin plugin;
     private final RuntimeBackend runtime;
     private final Server server;
-    private final Set<TaskHandle> tasks = ConcurrentHashMap.newKeySet();
+    private final Set<TrackedTask> tasks = ConcurrentHashMap.newKeySet();
+    private final Object lock = new Object();
     private final Executor global = new ExecutionExecutors.Global(this);
     private final Executor async = new ExecutionExecutors.Async(this);
     private volatile boolean closed;
@@ -97,22 +110,18 @@ public final class BukkitExecutionService implements ExecutionService {
         }
     }
 
-    TaskHandle track(TaskHandle handle) {
-        tasks.add(handle);
+    TrackedTask register(Runnable onCancel) {
+        TrackedTask handle = new TrackedTask(tasks::remove, onCancel);
+        synchronized (lock) {
+            ensureOpen();
+            tasks.add(handle);
+        }
         return handle;
     }
 
-    void untrack(TaskHandle handle) {
-        if (handle != null) {
-            tasks.remove(handle);
-        }
-    }
-
-    TaskHandle scheduleOneShot(long delayTicks, boolean async, Runnable action) {
-        ensureOpen();
+    TaskHandle scheduleOneShot(long delayTicks, boolean async, Runnable action, Runnable onCancel) {
         Objects.requireNonNull(action, "action");
-        ExecutionTaskHandles.Mutable handle = new ExecutionTaskHandles.Mutable();
-        tasks.add(handle);
+        TrackedTask handle = register(onCancel);
         try {
             TaskHandle scheduled =
                     runtime.schedule(
@@ -120,18 +129,22 @@ public final class BukkitExecutionService implements ExecutionService {
                             0,
                             async,
                             () -> {
+                                if (handle.isCancelled()) {
+                                    handle.finish();
+                                    return;
+                                }
                                 try {
                                     action.run();
                                 } catch (RuntimeException failure) {
                                     report(failure);
                                 } finally {
-                                    untrack(handle);
+                                    handle.finish();
                                 }
                             });
             handle.attach(scheduled);
             return handle;
-        } catch (RuntimeException failure) {
-            untrack(handle);
+        } catch (RuntimeException | Error failure) {
+            handle.cancel();
             throw failure;
         }
     }
@@ -149,17 +162,17 @@ public final class BukkitExecutionService implements ExecutionService {
 
     /** Cancels every queued execution and rejects new work. Idempotent. */
     public void close() {
-        if (closed) {
-            return;
-        }
-        closed = true;
-        for (TaskHandle task : tasks) {
-            try {
-                task.cancel();
-            } catch (RuntimeException ignored) {
-                // A retired task may already be gone; close must remain idempotent.
+        List<TrackedTask> snapshot;
+        synchronized (lock) {
+            if (closed) {
+                return;
             }
+            closed = true;
+            snapshot = new ArrayList<>(tasks);
+            tasks.clear();
         }
-        tasks.clear();
+        for (TrackedTask task : snapshot) {
+            task.cancel();
+        }
     }
 }

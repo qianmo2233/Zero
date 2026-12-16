@@ -1,6 +1,6 @@
 # Current tree, ports and drift log
 
-Status: living document. Baseline: `0.9.0` (temporary listeners and execution contexts). Owner: architecture
+Status: living document. Baseline: `0.10.0` (resource scopes and audit remediation). Owner: architecture
 owner. Review: every release and whenever a package, port or gate changes.
 
 Use this map to locate the code for a change. The [original proposal](../zero-design.md)
@@ -14,6 +14,7 @@ and [automated checks](rules.md) describe how that design evolved.
 | kernel | `zero-kernel` | `zero-kernel/` | no |
 | api | `zero-api` | `zero-api/` | no |
 | platform | `zero-data` | `zero-data/` | no |
+| platform | `zero-database` | `zero-database/` | **yes (optional)** |
 | platform | `zero-bukkit` | `zero-bukkit/` | no |
 | platform | `zero-paper-platform` | `zero-paper-platform/` | no (shaded) |
 | bootstrap | `zero-bootstrap` | `zero-bootstrap/` | no |
@@ -22,7 +23,9 @@ and [automated checks](rules.md) describe how that design evolved.
 
 `zero-distribution/pom.xml` is an internal `pom` aggregator and shared build parent; it never deploys.
 Dependency direction: `zero-paper-platform → zero-bootstrap → zero-api → zero-kernel`;
-`zero-paper-platform → zero-bukkit → zero-data → zero-api → zero-kernel`.
+`zero-paper-platform → zero-bukkit → zero-data → zero-api → zero-kernel`; the optional
+`zero-database → zero-kernel` is not shaded into core and is selected through
+`ZeroBuilder.dataBackend(...)`.
 The platform implementation depends on the composition root; `zero-bootstrap` keeps no compile
 dependency on `zero-data`/`zero-bukkit`/`zero-paper-platform` (`ARCH-Z22`). `zero-qa` depends on
 every module at test scope, ships no
@@ -32,7 +35,8 @@ production classes and never publishes.
 
 Short package names below are relative to `dev.akinova.zero`. A package ending in
 `.internal` is an implementation detail. See the [public API index](../../compatibility/api-index.json)
-for the full names of consumer types.
+for the full names of consumer types; since ADR-0025 it also lists public nested types and states
+the two API budgets (`0.10.0`: 109 top-level + 26 nested = 135 public types).
 
 | Layer | Slice | Package | Kind |
 | --- | --- | --- | --- |
@@ -48,12 +52,14 @@ for the full names of consumer types.
 | kernel | text | `kernel.text` | contract: `Text`, `Arg`, `MessageKey` |
 | kernel | text | `kernel.text.spi` | port: `TextBackend` |
 | kernel | data | `kernel.data` | contract and port: `DataStore`, `Repository`, `Query`, `Entity`, `Page` |
+| kernel | data | `kernel.data.spi` | extension point: `DataBackend`, `DataBackendContext` |
 | api | entry | `api.entry` | composition SPI: `Platform`, `PlatformFactory` |
 | api | runtime | `api.runtime` | contract: `Scheduler`, `Ticks`, `ReloadReport` |
 | api | runtime | `api.runtime.execution` | contract: `ExecutionService`, `Executor`, `Execution` |
 | api | runtime | `api.runtime.selection` | contract: `Selection` family, handles, `SelectionService` |
 | api | runtime | `api.runtime.signal` | contract: `Signal`, `ReadOnlySignal`, `Ref`, `Subscription`, `SignalScope`, `AsyncSignal`, `AsyncValue` |
 | api | runtime | `api.runtime.listener` | contract: `ZeroListener` and its builder |
+| api | runtime | `api.runtime.scope` | contract: `ZeroScope`, its registration handle and failure record |
 | api | runtime | `api.runtime.spi` | port: `ListenerRegistrar` |
 | api | command | `api.command` | contract: `CommandContext`, `SuggestionProvider` |
 | api | command | `api.command.spi` | port: `CommandInstaller` |
@@ -64,6 +70,7 @@ for the full names of consumer types.
 | api | ui | `api.ui` | contract: `Menu`, `Button`, `PagedMenu`, dialogs, `UiService` |
 | api | ui | `api.ui.spi` | port: `UiBackend` |
 | platform | data | `data`, `data.internal` | JSON row store |
+| platform | data | `data.database` (+ `.internal`) | optional JDBC/MongoDB stores and explicit migrations |
 | platform | config | `bukkit.config`, `bukkit.config.internal` | YAML binding and comment-preserving writes |
 | platform | command | `bukkit.command`, `bukkit.command.internal` | command compilation and CommandMap registration |
 | platform | item | `bukkit.item`, `bukkit.item.internal` | `ItemSpec` → `ItemStack` |
@@ -88,6 +95,10 @@ wiring and carries no compatibility guarantee.
 Nine ports ship. A port is listed only when a platform adapter implements it and a test can replace
 it.
 
+The optional data extension also exposes `DataBackend`/`DataBackendContext` so a plugin can
+provide a store without changing `Platform`; its JDBC and MongoDB implementations live in
+`zero-database` and are selected explicitly with `ZeroBuilder.dataBackend(...)`.
+
 | Port | Declared in | Implemented by | Purpose |
 | --- | --- | --- | --- |
 | `Platform` | `api.entry` | `platform.paper` / `platform.folia` factories returning package-private implementations | creates every other port; the composition SPI |
@@ -96,7 +107,7 @@ it.
 | `ItemRenderer` | `api.item.spi` | `bukkit.item.internal` | `ItemSpec` → `ItemStack` |
 | `UiBackend` | `api.ui.spi` | `bukkit.ui.internal` (with the Paper dialog presenter) | menus, dialogs, sessions |
 | `DataStore` | `kernel.data` | `data.internal` | row access, indexes and per-file persistence |
-| `CommandInstaller` | `api.command.spi` | `bukkit.command.internal` | compile, validate and register commands |
+| `CommandInstaller` | `api.command.spi` | `bukkit.command.internal` | compile, validate and register activation commands; register and remove one scoped command at runtime |
 | `ConfigBinder` | `api.config.spi` | `bukkit.config.internal` | bind a `@ConfigFile` model and reload it |
 | `ListenerRegistrar` | `api.runtime.spi` | `bukkit.runtime.internal` | register and remove one per-event callback |
 
@@ -106,7 +117,11 @@ services the platform implements directly rather than SPI ports. `UiBackend` own
 kind of composition-root service: the runtime creates the root scope, registers it as a component
 and closes it, so the signal API adds no port. The temporary-listener registry is an `api.runtime`
 implementation the composition root creates per instance; it is not a port, but it uses
-`ListenerRegistrar` and one aggregate ledger entry. Since ADR-0019 the factory calls happen when a
+`ListenerRegistrar` and one aggregate ledger entry. `ZeroScope` is likewise not a port: the
+composition root creates a per-instance scope owner, closes its top-level scopes before the ledger,
+and the scope implementation uses `ListenerRegistrar`, `Scheduler` and the root `SignalScope`
+directly. Scoped command registration is the only new runtime capability of the
+`CommandInstaller` port. Since ADR-0019 the factory calls happen when a
 slice is first needed: `runtime()`/`scheduler()` at construction, the other ports on the first
 injection or accessor call. A new port requires an ADR; the `0.5.0` additions are recorded in
 ADR-0014, the `0.6.0` entry in ADR-0015/0016, the selection API in ADR-0017, the progressive
@@ -122,7 +137,8 @@ Paper-family artifact in ADR-0022.
    combines explicit and discovered names for each declaration kind.
 3. [ZeroRuntime](../../zero-bootstrap/src/main/java/dev/akinova/zero/bootstrap/internal/ZeroRuntime.java)
    registers external services, binds configs, creates components and installs commands,
-   listeners and scheduled tasks. Its registration ledger tracks cleanup.
+   listeners and scheduled tasks. Its registration ledger tracks cleanup; top-level scopes are
+   tracked and closed first by the scope owner, before that ledger and the container.
 4. [ZeroServices](../../zero-bootstrap/src/main/java/dev/akinova/zero/bootstrap/internal/ZeroServices.java)
    initializes services on demand. [Lifecycle and rollback](../../website/content/docs/en/%28documentation%29/core-concepts/lifecycle.md)
    explains how shutdown handles partially initialized state.
@@ -136,9 +152,9 @@ Paper-family artifact in ADR-0022.
 | `@Scheduled(periodKey/delayKey)` deferred to v1.1 | shipped in `0.4.0` | provider registration needs no cross-slice dependency |
 | `platform.data.json` is a public package | implementation is `data.internal` | the JAR exposes no adapter type |
 | `Menu#refresh` planned for v1.1 | `Button.refresh` + `UiService.update` | the refresh is a property of the click |
-| `ItemSpec.glint`, fluent `Query`, `Confirm.Answer` | `glow()`, immutable `Query` with `Op`, `Consumer<Player>` callbacks | implementation feedback recorded before 0.1.0 |
+| `ItemSpec.glint`, fluent `Query`, `Confirm.Answer` | `glow()`, immutable `Query` with `Op`, `Consumer<Player>` callbacks | implementation feedback recorded before 0.1.0; ADR-0023 restores `glint(Boolean)` as a data-component field and keeps `glow()` as its shorthand |
 | seven ports | nine ports | ADR-0014 adds `Platform`, `CommandInstaller` and `ConfigBinder`; `DataStore` and `TextBackend` stay; ADR-0020 adds `ListenerRegistrar` |
-| four modules, one artifact | ten leaf modules, three artifacts | ADR-0013; the artifact count returns to one in ADR-0022 |
+| four modules, one artifact | eight leaf modules, one artifact | ADR-0013 shipped ten leaf modules and three artifacts from `0.5.0` to `0.8.0`; ADR-0022 returns the tree to eight leaf modules and one published artifact |
 | Folia is a non-goal | `zero-paper-platform` carries both backends and `zero-paper` serves both | ADR-0022; the seed stays historical |
 | `zero-bootstrap` constructs Paper adapters | `zero-bootstrap` asks `Platform` | ADR-0014 |
 | the seed design says player queries are not abstracted behind an interface | `zero.selection()` exposes live player/entity/chunk queries and handles with a global-thread contract | ADR-0017; the seed stays historical |
@@ -165,7 +181,7 @@ Findings from the audit that produced this page. "Corrected" means the fix is in
 | D10 | all public types were `experimental` and the promotion review never happened | recorded in §6; no status changed |
 | D11 | `0.4.0` docs said Folia was a non-goal while the requested `0.5.0` topology adds a Folia module | ADR-0013 records the change; the seed stays historical |
 | D12 | the composition root imported Paper adapters while `0.5.0` requires a platform-agnostic `bootstrap` | ADR-0014 introduces `Platform` and explicit injection |
-| D13 | per-module coverage would report bootstrap as uncovered because its integration tests exercise the whole tree | the integration tests moved into `bootstrap`, and `CoverageGateTest` sums every library module's JaCoCo report before enforcing one LINE threshold |
+| D13 | per-module coverage would report bootstrap as uncovered because its integration tests exercise the whole tree | corrected in the `0.10.0` audit: the MockBukkit integration tests live in `zero-paper-platform`, but `zero-qa` now merges the six library modules' JaCoCo execution data with `report-aggregate`, so those tests are attributed to `zero-bootstrap`. `CoverageGateTest` reads the merged report and enforces aggregate ≥70% plus per-module floors (kernel 75/api 75/data 55/bukkit 65/bootstrap 30/paper-platform 50); `StartupScanBudgetTest` and `CiWorkflowPolicyTest` add the activation-scan and CI-policy gates |
 | D14 | the single artifact needs a runtime platform choice without `ServiceLoader` or project package literals | `PaperPlatforms` probes the server's own Folia marker class; ADR-0014/ADR-0022 record it as the only probe |
 
 No layer, slice, cyclic-dependency, `.internal` leakage, `Bukkit.*` or static-state violation was

@@ -52,15 +52,25 @@ final class ComputedNode<T> extends GraphNode implements ReadOnlySignal<T>, Trac
         }
         Evaluation evaluation = scope.beginEvaluation(this, false);
         T next;
+        boolean committed = false;
         try {
             next = Objects.requireNonNull(computation.apply(evaluation), "computed value");
+            committed = true;
         } catch (RuntimeException | Error failure) {
             dirty = true;
             computedOnce = false;
             throw failure;
         } finally {
-            scope.endEvaluation(evaluation);
-            lastEvaluation = evaluation;
+            if (committed) {
+                lastEvaluation = evaluation;
+            }
+            scope.endEvaluation(evaluation, committed);
+            if (!committed) {
+                evaluation.runCleanups(
+                        failure ->
+                                scope.reportFailure(
+                                        SignalErrors.effectFailed(describe(), failure)));
+            }
         }
         cached = next;
         computedOnce = true;

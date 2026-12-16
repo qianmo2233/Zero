@@ -18,7 +18,7 @@ use the [Maven Shade configuration](../../docs/quickstart.md#package-zero-with-m
 ./mvnw -B -ntp install
 ./mvnw -B -ntp -f examples/zero-demo/pom.xml clean package
 out=examples/zero-demo/target
-jar --extract --file zero-distribution/zero-paper/target/zero-paper-0.9.0.jar \
+jar --extract --file zero-distribution/zero-paper/target/zero-paper-0.10.0.jar \
     --dir "$out/zero" dev/akinova/zero
 jar --create --file "$out/zero-demo-local.jar" \
     -C "$out/classes" . -C "$out/zero" dev/akinova/zero -C . LICENSE
@@ -72,8 +72,12 @@ For a persistence check, save a home, stop the server normally, restart and list
   update. The [shop](src/main/java/com/example/zerodemo/ShopCommand.java) grants items independently
   of this component.
 
-The [Paper](../../scripts/paper-smoke.sh) and [Folia](../../scripts/folia-smoke.sh) scripts look for
-`ZERO-SMOKE OK`. They currently copy the thin sample JAR and library as separate files. A skipped
-CI job or a successful compile alone gives no evidence that these plugins loaded. Zero selects the
-regionized backend on Folia, but the plugin still opts in to Folia and owns region-safe world
-access. This sample targets Paper for the hands-on steps above.
+The [Paper](../../scripts/paper-smoke.sh) and [Folia](../../scripts/folia-smoke.sh) scripts assemble
+the same self-contained bundle as the manual flow above (demo classes, resources and the shaded
+Zero tree) and copy it as the only plugin. They wait for the server's `Done (` marker, send
+`zero-smoke`, wait for `ZERO-SMOKE OK`, then stop; a timeout, a plugin load/enable/disable error or
+a missing marker fails the run. Pass `--bundle-only` to build and validate the bundle without
+starting a server — that is the no-secret mode CI runs. The demo descriptor declares
+`folia-supported: true`, so the same bundle is used on Paper and Folia; Zero selects the regionized
+backend on Folia and the demo keeps its world access region-safe. This sample still targets Paper
+for the hands-on steps above.

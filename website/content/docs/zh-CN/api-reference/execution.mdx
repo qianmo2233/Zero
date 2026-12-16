@@ -63,8 +63,8 @@ entity/region executor 只授予该实体或区块的拥有权，不会让跨 re
 | `thenOn(Entity target, Consumer<? super T>)` | 拥有该实体的上下文；实体 retired 时跳过。 |
 | `thenOn(Handle<?> target, Consumer<? super T>)` | 在 global 线程解析 handle，再排队到实体上下文。 |
 | `onError(Consumer<? super Throwable>)` | 产出上下文；收到原始 cause。 |
-| `handle()` | 上游 `TaskHandle`；取消是 best-effort。 |
-| `isDone()` | 供应商是否已完成、失败或取消。 |
+| `handle()` | 上游 `TaskHandle`；取消它会像 `Zero.close()` 一样把执行完成为已取消。 |
+| `isDone()` | 供应商是否已完成、失败或取消；被取消的排队执行会以已完成状态报告，并通过 `onError` 收到 `CancellationException`。 |
 
 每次注册都是独立回调，不是串行 stage。回调抛异常会以 `ZERO-5006` 记录，不改变已完成的执行，也不
 跳过其他回调。供应商失败同样以 `ZERO-5006`（或原 `ZeroException` 错误码）记录；`onError` 是反应
@@ -76,14 +76,18 @@ zero.executors().async(() -> database.loadPlayer(playerId))
         .onError(failure -> zero.logger().log(Level.WARNING, "加载失败", failure));
 ```
 
-`PlayerHandle#execute` 与 `EntityHandle#execute` 是 handle 形式的快捷入口。解析目标需要读服务器
-状态，因此要求 global 线程，否则抛 `ZERO-5005`。在 Folia region 事件里，请使用实时 `Player` 和
-`zero.executors().entity(player)`。
+`PlayerHandle#execute` 与 `EntityHandle#execute` 是 handle 形式的快捷入口。解析目标要求服务器
+global 线程，或在 Folia 上要求目标所属的 region 线程；其他线程抛 `ZERO-5005`。在 region 事件里
+使用实时 `Player` 与 `zero.executors().entity(player)` 可以省掉一次解析。
 
 ## 关闭与失败
 
-服务由 `Zero` 拥有。`Zero.close()` 取消未完成任务，之后的提交抛 `ZERO-5002`。提交时 region 世界
-已卸载抛 `ZERO-5006`；回调抛异常也以同一错误码记录。取消不会中断已经开始的供应商。
+服务由平台拥有：`Platform#execution()` 要求平台返回一个由 `Platform#close()` 在调度器之前关闭的
+服务；内置 Paper/Folia 平台会这样做，运行时也会兜底关闭实现了 `AutoCloseable` 的执行服务。
+`Zero.close()` 会取消未完成任务（排队中的执行以取消完成，并通过 `onError` 报告
+`CancellationException`），之后的提交抛 `ZERO-5002`；已取消、已 retired 和已完成的 handle 会立即
+从跟踪集合移除。提交时 region 世界已卸载抛 `ZERO-5006`；回调抛异常也以同一错误码记录。取消不会
+中断已经开始的供应商。
 
 [运行时与线程](/docs/core-concepts/runtime-and-threading) ·
 [Folia 与区域调度](/docs/advanced/folia-and-regions) ·

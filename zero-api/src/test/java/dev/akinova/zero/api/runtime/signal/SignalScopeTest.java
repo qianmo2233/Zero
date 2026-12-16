@@ -194,28 +194,36 @@ class SignalScopeTest {
     }
 
     @Test
-    void closeDuringBatchIsRejected() {
-        assertCode(() -> scope.batch(scope::close), ErrorCode.SIGNAL_ILLEGAL_OPERATION);
+    void closeDuringABatchIsDeferredUntilTheBatchEnds() {
+        scope.batch(
+                () -> {
+                    scope.close();
+                    assertThat(scope.isClosed()).isTrue();
+                    assertCode(() -> scope.state(1), ErrorCode.SIGNAL_DISPOSED);
+                });
+
+        assertThat(scope.isClosed()).isTrue();
+        assertCode(() -> scope.effect(ref -> {}), ErrorCode.SIGNAL_DISPOSED);
     }
 
     @Test
-    void closeInsideEffectIsReported() {
+    void closeInsideAnEffectCompletesAtTheEndOfTheDispatch() {
         Signal<Integer> value = scope.state(1);
+        int[] runs = new int[1];
         scope.effect(
                 ref -> {
                     if (ref.watch(value) == 2) {
                         scope.close();
                     }
+                    runs[0]++;
                 });
 
         value.set(2);
 
-        assertThat(failures).hasSize(1);
-        assertThat(((ZeroException) failures.get(0)).code())
-                .isSameAs(ErrorCode.SIGNAL_EFFECT_FAILED);
-        assertThat(failures.get(0)).hasCauseInstanceOf(ZeroException.class);
-        assertThat(((ZeroException) failures.get(0).getCause()).code())
-                .isSameAs(ErrorCode.SIGNAL_ILLEGAL_OPERATION);
+        assertThat(failures).isEmpty();
+        assertThat(scope.isClosed()).isTrue();
+        assertThat(runs[0]).isEqualTo(2);
+        assertCode(() -> value.set(3), ErrorCode.SIGNAL_DISPOSED);
     }
 
     @Test
@@ -238,12 +246,13 @@ class SignalScopeTest {
     }
 
     @Test
-    void disposingAnEffectAfterCloseFails() {
+    void disposingAnAlreadyDisposedEffectAfterCloseIsANoOp() {
         Signal<Integer> value = scope.state(1);
         Subscription subscription = scope.effect(ref -> ref.watch(value));
         scope.close();
 
-        assertCode(subscription::dispose, ErrorCode.SIGNAL_DISPOSED);
+        subscription.dispose();
+        assertThat(subscription.isDisposed()).isTrue();
     }
 
     private static void assertCode(ThrowableAssert.ThrowingCallable call, ErrorCode code) {

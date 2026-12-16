@@ -26,7 +26,10 @@ import org.bukkit.plugin.java.JavaPlugin;
  * {@code @Component}, {@code @Service}, {@code @Command} and {@code @ConfigFile} classes. Override
  * {@link #configure(ZeroBuilder)} for additional declarations or settings.
  *
- * <p>Thread affinity: {@link dev.akinova.zero.kernel.runtime.spi.Affinity#GLOBAL}.
+ * <p>Thread affinity: {@link dev.akinova.zero.kernel.runtime.spi.Affinity#GLOBAL}. On Folia the
+ * server disables plugins on a dedicated shutdown thread rather than the global tick thread; the
+ * runtime accepts that shutdown context so {@link #onDisable()} still closes every scope,
+ * registration and store.
  *
  * @since 0.1.0
  */

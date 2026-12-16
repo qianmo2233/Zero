@@ -63,8 +63,11 @@ Nested classes are skipped by scanning and rejected as explicit declarations.
 4. **Inject members.** After construction, Zero sets `@Autowired` fields, then calls annotated
    methods. Fields must be mutable instance fields. A missing unnamed dependency leaves a field
    annotated `@Autowired(required = false)` at its initial value. Method parameters are required.
+   A method annotated in both a superclass and a subclass (the same signature) runs once — the
+   most-derived declaration wins.
 5. **Run lifecycle hooks.** `@PostConstruct` runs after injection. A failure rolls back startup.
-   `@PreDestroy` runs in reverse creation order at close. Both callbacks take no arguments.
+   `@PreDestroy` runs in reverse creation order at close. Both callbacks take no arguments and an
+   overridden callback declared in a superclass and its subclass runs once.
 
 A circular dependency raises `ZERO-4101`. Move the shared operation into a third service that
 both constructors can depend on. For a missing bean (`ZERO-4103`), check the scan prefix,

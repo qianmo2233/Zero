@@ -49,8 +49,13 @@ ZERO-2102 plugins/UltiShop/config.yml:shop.name: must not be empty
 1. 阅读异常及其 cause。聚合错误以 `N declaration error(s)` 开头。
 2. 修复所有列出的位置。不了解某个代码时，请查阅[错误代码](../../development/error-codes.md)。
 3. 重启。激活要么完整成功，要么全部回滚，不会留下需要手动清理的半成品实例。
-4. `ZERO-5003`（不支持的服务端）目前属于规划代码，尚未发出。不支持的 Paper API 会在平台类加载时失败，请核对服务端版本和构件。
+4. 不支持的 Paper API 会在平台类加载时失败，请核对服务端版本和构件。
 5. 单独出现 `ZERO-5004` 消息目录警告仍可激活。检查是否还有其他启动异常。
+
+### 对话框无法显示
+
+1. 日志出现 `ZERO-5008` 表示 Paper 的对话框注册表不可用，常见于 MockBukkit 测试或没有对话框 API 的服务端。请在真实 Paper 服务端运行该流程，或在测试中提供自定义 `Platform`/`UiBackend`；内置 builder 没有 presenter 注入钩子。
+2. 内置 Paper 平台渲染的对话框需要运行中的真实服务端；菜单、物品、命令、数据与库的其余部分在 MockBukkit 下仍可工作。
 
 ### 命令返回错误回执
 

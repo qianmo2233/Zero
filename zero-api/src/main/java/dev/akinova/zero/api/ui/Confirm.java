@@ -7,6 +7,8 @@ import org.bukkit.entity.Player;
 
 /**
  * A two-button confirmation dialog. The backend closes the dialog before running either action.
+ * Escape dismissal is disabled, so the cancel button is the only way out and exactly one of the
+ * callbacks always runs.
  *
  * <p>Thread affinity: {@link dev.akinova.zero.kernel.runtime.spi.Affinity#GLOBAL}.
  *
@@ -58,6 +60,11 @@ public final class Confirm {
         return onCancel;
     }
 
+    /**
+     * Builds a validated confirmation.
+     *
+     * @since 0.1.0
+     */
     public static final class Builder {
 
         private final Text title;

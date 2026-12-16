@@ -47,8 +47,11 @@ scheduler.runAsyncRepeating(Ticks.zero(), Ticks.ofSeconds(30), task -> refreshCa
 | `runAsync(Runnable)` | async | no |
 | `runAsyncRepeating(Ticks delay, Ticks period, Consumer<TaskHandle>)` | async | yes |
 
-A repeating period must be positive; zero or negative is rejected. A repeating action receives its
-own `TaskHandle` so it can stop itself. `cancel()` is idempotent; `isCancelled()` reports the state.
+A repeating period must be positive; zero or negative is rejected. A zero **initial delay** is
+valid: Paper starts the task on the next tick and the Folia backend normalises it to a one-tick
+delay, so `Ticks.zero()` works for repeating tasks on both server families. A repeating action
+receives its own `TaskHandle` so it can stop itself. `cancel()` is idempotent; `isCancelled()`
+reports the state.
 
 Every task is owned by the `Zero` instance that created it. `zero.close()` cancels all of them; you
 do not keep a list of Bukkit task ids.
@@ -149,9 +152,11 @@ public final class Restock {
 | `delayKey` | Provider key for the delay |
 | `async` | Run on an async thread instead of the global thread |
 
-Exactly one of `period`/`periodKey` is required. `delay` and `delayKey` cannot both be set. The method
-should take no arguments; a parameterised method fails when the scheduler invokes it. Private methods
-are fine. A static method is not a component method; avoid it.
+Exactly one of `period`/`periodKey` is required. `delay` and `delayKey` cannot both be set. The
+method must be a non-static method with no parameters; a parameterised, static or otherwise invalid
+declaration fails activation with `ZERO-4103`, aggregated with the other declaration errors, instead
+of failing on the first tick. Private methods are fine. An overridden method annotated in both a
+superclass and its subclass runs once, not once per declaration.
 
 ### Configuration-bound timing
 
@@ -298,7 +303,7 @@ inventory safe.
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | `IllegalArgumentException` scheduling | Negative delay or non-positive repeating period | Use a positive `Ticks` |
-| `ZERO-4103` on a scheduled method | Invalid timing declaration or provider | Supply one positive period or a registered `periodKey` |
+| `ZERO-4103` on a scheduled method | Invalid timing declaration, provider or method signature (parameters, static, invalid return) | Supply one positive period or a registered `periodKey`, and declare a non-static no-argument method |
 | Task runs after the arena ended | No cancellation condition | Cancel on the end event or when the player leaves |
 | `ConcurrentModificationException` | Iterating a live collection while a task mutates it | Snapshot the collection before iterating |
 | Work runs on the wrong thread | Used `runAsync` for world state | Return with `thenOn(executors.entity(player), ...)` or `thenOn(executors.global(), ...)`; do not assume every player shares the global thread on Folia |

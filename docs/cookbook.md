@@ -430,8 +430,32 @@ ItemSpec icon = Items.builder(Material.EMERALD)
 ItemStack stack = zero.items().render(icon, player);
 ```
 
-The default renderer resolves the text for the viewer and uses the plugin's marker. To read
-that snapshot later, call `Items.read(stack, ItemMarker.forPlugin(zero.plugin()))`.
+`zero.items()` resolves the text for the viewer and uses the plugin's marker; both of its render
+overloads share that marker. To read that snapshot later, call
+`Items.read(stack, ItemMarker.forPlugin(zero.plugin()))`.
+
+### Data components, glint and tooltips
+
+```java
+ItemSpec blade = Items.builder(Material.DIAMOND_SWORD)
+        .name(Text.parsed("<gold>Blade"))
+        .enchant(Enchantment.SHARPNESS, 5)
+        .glint(true)
+        .addHiddenComponent(DataComponentTypes.ATTRIBUTE_MODIFIERS)
+        .customModelDataComponent(
+                CustomModelData.customModelData().addString("blade").build())
+        .remove(DataComponentTypes.UNBREAKABLE)
+        .build();
+
+ItemStack stack = zero.items().render(blade, player);
+ItemSpec restored = Items.read(stack, ItemMarker.forPlugin(zero.plugin())).orElseThrow();
+```
+
+Typed fields survive the JSON snapshot. Components added with `data(...)` are applied on every
+render but stay out of the snapshot; `remove(...)` and `reset(...)` run last, so they can drop or
+restore the material defaults. The snapshot carries `"version": 1` and is validated strictly (a
+wrong-typed known field makes it unreadable), the item codec caps nesting at 64 levels and input at
+1 MiB, and `Items.builder(Material.AIR)` is rejected.
 
 ### Title and subtitle without a client mod
 
@@ -577,9 +601,12 @@ zero.dataStore().transaction(tx -> {
 ```
 
 A table first opened inside the callback joins the transaction. Throwing from the callback
-restores the in-memory snapshots. Commit waits for a flush. A disk failure during commit can
+restores the in-memory snapshots. Commit waits for a flush, but the flush drains on the calling
+thread, so committing from a command or event on the global thread works without a scheduler
+heartbeat; only the tables the transaction touched are rewritten. Closing the store with an
+unfinished transaction rolls it back before the shutdown flush. A disk failure during commit can
 leave the files inconsistent, and a transaction cannot reverse an external payment or a message
-already sent. See [persistence and recovery](../COMPATIBILITY.md#6-persistence-and-capacity-json-backend-v1).
+already sent. See [persistence and recovery](../COMPATIBILITY.md#6-persistence-and-capacity-json-default-optional-database-backends).
 
 ### Find rows by range or set
 
@@ -809,3 +836,34 @@ A `PlayerHandle#execute` also works but resolves the target on the global thread
 handler, prefer the live `Player` and `executors.entity(player)`. See
 [execution contexts](../website/content/docs/en/api-reference/execution.mdx) and
 [Folia and regions](../website/content/docs/en/%28documentation%29/advanced/folia-and-regions.md).
+
+## Scoped sessions and cleanup
+
+When a listener, task, command and some state start and end together, register them on one
+`ZeroScope` instead of keeping a separate handle for each. The scope closes children first, then
+releases its own resources in reverse order and finally disposes its signal graph.
+
+```java
+public final class MatchSession {
+    private final ZeroScope scope;
+    private final Signal<Integer> score;
+
+    public MatchSession(Zero zero) {
+        this.scope = zero.scope("match");
+        this.score = scope.signals().state(0);
+        scope.listen(PlayerQuitEvent.class, event -> end());
+        scope.scheduler().runRepeating(Ticks.of(20), Ticks.of(20), task -> { /* ... */ });
+        scope.command(new EndMatchCommand(scope));
+    }
+
+    public void end() {
+        scope.close();
+    }
+}
+```
+
+`zero.scope(...)` and `close()` run on the global thread. On Folia, a region callback hands the
+close to `zero.executors().global().execute(scope::close)` instead of blocking the region thread.
+`scope.close()` logs cleanup failures as `ZERO-5007`; `scope.closeWithFailures()` returns them.
+Use `scope.child()` when only part of the session ends, and keep `zero.listener(...)` for a
+one-shot listener. See the [resource-scope guide](../website/content/docs/en/%28documentation%29/guides/scopes.md).

@@ -43,7 +43,7 @@ Check the [quickstart](../getting-started/installation.md) for complete build an
 
 ```yaml
 libraries:
-  - dev.akinova:zero-paper:0.9.0
+  - dev.akinova:zero-paper:0.10.0
 ```
 
 A runtime resolver needs access to the exact published artifact on a cold cache. A local Maven

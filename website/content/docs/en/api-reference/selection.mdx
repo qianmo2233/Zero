@@ -20,9 +20,10 @@ platform, obtained from `zero.selection()` or injected, and belongs to the `runt
 | `player(UUID uuid)` | `PlayerHandle` | — |
 | `entity(UUID uuid)` | `EntityHandle` | — |
 
-Factories may be called from any thread. The last two return UUID handles, the others live selections. Terminal operations on
-a live selection require the global thread. Queries never include offline players and never load a
-chunk.
+Factories may be called from any thread while the service is open (after `Zero.close()` they fail
+with `ZERO-5002`). The last two return UUID handles, the others live selections. Terminal
+operations on a live selection require the global thread. Queries never include offline players and
+never load a chunk.
 
 Arguments: a null location, world, permission, type or UUID throws `NullPointerException`; a negative
 or non-finite radius throws `IllegalArgumentException`; a blank permission throws
@@ -100,10 +101,13 @@ Use `toOptional()` for a possibly absent value. `NumericProperty.toOptional()` r
 | `snapshot()` / `first()` on a live selection | global |
 | Operations on a snapshot or single selection | any thread |
 | Handle `uuid()` and obtaining an accessor | any thread |
-| Handle presence, resolution, actions and property reads/writes | global |
+| Handle presence, resolution, actions and property reads/writes | global, or the target's owning region thread on Folia |
 
-An off-thread violation throws `ZeroException` with `ZERO-5005`. On Folia the contract is the global
-thread, not REGION or ENTITY affinity.
+An off-thread violation throws `ZeroException` with `ZERO-5005`. On Folia handle access is allowed on
+the global thread or on the region that owns the target, matching the server's ownership rules.
+After `Zero.close()`, live queries, handles and factory methods fail with `ZERO-5002`; a
+snapshot/single selection captured before close keeps its frozen membership and stays readable, but
+the captured server objects still follow the server's thread rules.
 
 ## Limits
 

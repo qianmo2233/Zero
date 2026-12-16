@@ -23,19 +23,29 @@ Optional<ItemSpec> restored = Items.read(stack, ItemMarker.forPlugin(zero.plugin
 | `static builder(Material)` | `ItemSpec.Builder` | 开始构建物品规格。 |
 | `toBuilder()` | `Builder` | 基于现有规格修改，无需重新设置每个字段。 |
 | `material()` | `Material` | 材质。 |
-| `amount()` | `int` | 数量。 |
+| `amount()` | `int` | 数量，1 至 99。 |
 | `name()` | `Optional<Text>` | 显示名称。 |
 | `lore()` | `List<Text>` | 物品描述。 |
-| `glow()` | `boolean` | 是否发光。 |
-| `customModelData()` | `OptionalInt` | 自定义模型数据。 |
+| `glow()` | `boolean` | 渲染后是否会发光：先看类型化 `glint(...)`，再看受控/原始光效覆盖，最后由 `remove`/`reset` 清除。 |
+| `glint()` | `Optional<Boolean>` | 三态 `minecraft:enchantment_glint_override`。 |
+| `enchantments()` | `Map<Enchantment, Integer>` | `minecraft:enchantments` 组件。 |
+| `tooltipHidden()` / `hiddenComponents()` | `boolean` / `Set<DataComponentType>` | `minecraft:tooltip_display` 组件。 |
+| `customModelData()` | `OptionalInt` | 旧版整型形式；与现代形式互斥（设置一个会清除另一个）。 |
+| `customModelDataComponent()` | `Optional<CustomModelData>` | 现代形式；同时包含两者的快照读取现代组件。 |
 | `marker()` | `Optional<String>` | 插件作用域内的标记。 |
 | `components()` / `flags()` | `Map<DataComponentType, Object>` / `Set<DataComponentType>` | 只包含受控组件和标志。 |
 | `rawComponents()` / `rawFlags()` | 同上 | 白名单以外的组件和标志。 |
+| `removedComponents()` / `resetComponents()` | `Set<DataComponentType>` | 通过 `unsetData` 移除或通过 `resetData` 恢复的组件。 |
 | `static allowedComponent(String key)` | `DataComponentType` | 在白名单中查找指定键。 |
+| `equals` / `hashCode` / `toString` | | 对全部属性做值相等。 |
 
-构建器提供 `amount`、`name`、`lore`（集合或可变参数）、`addLore`（追加且保留现有内容）、`glow`、`customModelData`、`marker`、`component` / `flag`（受控组件和标志）、`data`（原始组件）以及 `build`。
+构建器提供 `amount`、`name`、`lore`（集合或可变参数）、`addLore`（追加且保留现有内容）、`glow` / `glint`、`enchant` / `enchantments`、`tooltipHidden` / `hiddenComponents` / `addHiddenComponent`、`customModelData`（旧版）、`customModelDataComponent`、`marker`、`component` / `flag`（受控组件和标志）、`data`（原始组件）、`remove` / `reset` 以及 `build`。设置类型化字段会清除该组件先前的 `remove`/`reset` 记录，包括空值形式（`glint(null)`、`enchantments(Map.of())`、`tooltipHidden(false)`、`hiddenComponents(List.of())`、`customModelData(null)`、`customModelDataComponent(null)`）。`customModelData(Integer)` 与 `customModelDataComponent(...)` 互斥；非有限的模型浮点值会被 builder 拒绝。
 
-受控白名单包括 `minecraft:max_stack_size`、`minecraft:max_damage`、`minecraft:damage`、`minecraft:enchantment_glint_override`、`minecraft:item_model`、`minecraft:tooltip_style` 以及 `minecraft:unbreakable` 标志。优先使用 `component(...)`，只有需要白名单以外的组件时才用 `data(...)`。原始组件在受控组件之后应用，**不会**写入 JSON 快照，因此 `read` 也不会返回这些组件。
+受控白名单包括 `minecraft:max_stack_size`、`minecraft:max_damage`、`minecraft:damage`、`minecraft:enchantment_glint_override`、`minecraft:item_model`、`minecraft:tooltip_style` 以及 `minecraft:unbreakable` 标志。优先使用类型化字段或 `component(...)`，只有需要白名单以外的组件时才用 `data(...)`。类型化与受控字段会写入 JSON 快照；原始组件在它们之后应用，**不会**写入快照，因此 `read` 也不会返回这些组件。
+
+渲染优先级依次为 `ItemMeta` 名称/描述/旧版自定义模型数据、类型化字段、受控组件、原始组件、`remove` / `reset`。`remove(type)` 对应 `ItemStack#unsetData`，`reset(type)` 对应 `ItemStack#resetData`。
+
+JSON 快照包含 `"version": 1`；缺少版本的快照按 v1 读取，版本不是整数或大于 1 则无效。已知字段会被严格校验：JSON 类型错误或整数字段出现小数会使整个快照无效（`Items.read` 返回空 Optional），未知 key 仍会跳过。物品 codec 最多接受 64 层嵌套与 1 MiB 输入。`Items.builder(Material)` 会拒绝 `AIR` 等非物品材质，读取 `AIR` 物品堆返回空。
 
 ## `Items`
 
@@ -56,9 +66,11 @@ Optional<ItemSpec> restored = Items.read(stack, ItemMarker.forPlugin(zero.plugin
 
 编码后的数据是带版本号的 NBT，由 Paper 在 Minecraft 各版本间迁移。它不适合作为跨服务器协议，也不应由其他工具解析。
 
+快照回读会通过 Paper 的只读注册表访问解析附魔和组件 key：未知 key 跳过；已知字段结构错误、非法组件 key、过深或超大文档、缺少物品元数据都会使快照无效并返回空 Optional，而不是泄漏运行时异常。
+
 ## `ItemMarker`
 
-`dev.akinova.zero.api.item.ItemMarker` 保存标记文本和 JSON 快照所用的键。内置的 `zero.items().render(spec, player)` 使用 `ItemMarker.forPlugin(zero.plugin())`，不指定查看者的重载则使用 `ItemMarker.defaultMarker()`。请按[物品指南](/docs/guides/items)中的示例配对使用渲染和读取方法。
+`dev.akinova.zero.api.item.ItemMarker` 保存标记文本和 JSON 快照所用的键。`zero.items()` 的两条重载都使用 `ItemMarker.forPlugin(zero.plugin())`；静态 `Items.render(spec)` 仍使用 `ItemMarker.defaultMarker()`。请按[物品指南](/docs/guides/items)中的示例配对使用渲染和读取方法。
 
 | 成员 | 说明 |
 | --- | --- |
@@ -84,6 +96,7 @@ Optional<ItemSpec> restored = Items.read(stack, ItemMarker.forPlugin(zero.plugin
 
 - 构建器是可变对象。调用 `spec.toBuilder().amount(2).build()` 可创建新的规格。
 - `addLore(...)` 追加物品描述，`lore(...)` 替换已有描述。
+- `glow()` 设置光效覆盖，不会添加附魔；`glow()`/`glint()` 报告渲染后实际生效的状态。`0.10.0` 之前的快照保留 `glow` 标志，读回为 true 的光效覆盖。
 - 本地化名称和物品描述时，使用 `render(spec, viewer)`。内置的 `render(spec)` 会把未解析的键作为文本显示。
 - `Items.encode` 用于持久化，不能用来向客户端发送物品。
 

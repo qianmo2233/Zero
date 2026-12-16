@@ -10,7 +10,7 @@ UI 切片提供箱子菜单、分页列表、Paper 对话框和类型化表单�
 | 方法 | 说明 |
 | --- | --- |
 | `open(Player, Menu)` | 打开菜单或刷新玩家会话。 |
-| `update(Player, Menu)` | 行数不变时原地重绘已打开的菜单，行数变化时重新打开。无法原地更改标题。 |
+| `update(Player, Menu)` | 行数不变时原地重绘已打开的菜单；行数变化时重新打开，并像 `open` 一样执行旧菜单的 `onClose`。无法原地更改标题。 |
 | `close(Player)` | 关闭当前菜单。 |
 | `isOpen(Player)` | 检查此服务是否拥有该玩家的会话。 |
 | `current(Player)` | 以 `Optional<Menu>` 返回当前后端持有的最新菜单。 |
@@ -18,7 +18,7 @@ UI 切片提供箱子菜单、分页列表、Paper 对话框和类型化表单�
 | `confirm(Player, Confirm)` | 显示确认对话框。 |
 | `form(Player, Form)` | 显示类型化表单对话框。 |
 
-`UiService` 的线程亲和性为 `GLOBAL`。打开、更新和关闭操作都在服务器线程执行。可以通过 `zero.ui()` 或依赖注入取得服务实例。
+`UiService` 的线程亲和性为 `GLOBAL`。打开、更新和关闭操作都在服务器线程执行。可以通过 `zero.ui()` 或依赖注入取得服务实例。`Zero.close()` 之后，会修改状态的方法（`open`、`update`、`notice`、`confirm`、`form`）以 `ZERO-5002` 失败；`close`、`isOpen` 和 `current` 仍可安全调用。
 
 ## `Menu`
 
@@ -46,7 +46,7 @@ zero.ui().open(player, menu);
 | `Builder.onClose(Consumer<Player>)` | 玩家关闭菜单、退出游戏或插件主动关闭菜单时，回调执行一次。 |
 | `Builder.build()` | 构建并固定菜单。 |
 
-内置后端在两种 `update` 操作期间都不会触发 `onClose`，包括因尺寸变化而重新打开物品栏时。服务关闭时会直接移除会话，不调用会话的关闭钩子。
+内置后端在会话结束的每条路径上恰好执行一次 `onClose`：玩家关闭、退出、`UiService.close`、`open` 替换会话，以及尺寸变化的 `update`。同尺寸 `update` 保持会话、不触发回调。`Zero.close()` 会关闭仍打开的菜单背包、执行每个会话的 `onClose`，然后移除监听器。后端会取消自身菜单视图内的点击与拖拽（包括菜单打开时拖向玩家背包的 drag）；`InventoryOpenEvent` 被取消时不会记录会话。
 
 ## `Button`
 
@@ -111,6 +111,8 @@ zero.ui().confirm(player, confirm);
 | `confirmLabel()` / `cancelLabel()` | 确认和取消按钮的文字，默认为 “Confirm” 和 “Cancel”。 |
 | `onConfirm()` / `onCancel()` | 确认和取消时的回调。 |
 
+通知对话框可以用 Escape 关闭且没有回调。`Confirm` 与 `Form` 禁用 Escape 关闭，因此取消按钮是唯一的关闭路径，确认/取消回调必定执行其一。
+
 ## `Form`
 
 ```java
@@ -125,7 +127,9 @@ Form.builder(Text.plain("Configure"))
 
 构建器提供 `text(key, label, required[, initial])`、`toggle(key, label, initial)`、`number(key, label, min, max, step, initial)`、`choice(key, label, options, initial)`、`onSubmit(Consumer<Map<String, String>>)` 和 `onCancel(Consumer<Player>)`。
 
-表单答案均以字符串形式传入。开关值为 `"true"` 或 `"false"`，数字为十进制文本，选择项为选项 ID。必填字段为空白时会再次提示。表单至少要有一个字段，且各字段的键必须唯一。数字字段要求 `min < max`、步长为正且初始值在范围内。选择字段至少要有一个选项，选项 ID 必须唯一，初始 ID 必须有效。按下取消按钮时调用 `onCancel`。
+表单答案均以字符串形式传入。开关值为 `"true"` 或 `"false"`，数字为十进制文本，选择项为选项 ID。必填字段为空白时会再次提示。表单至少要有一个字段，且各字段的键必须唯一。数字字段要求 `min < max`、步长为正且初始值在范围内，`NaN`/`Infinity` 与超出 Paper float 范围的值会被拒绝；数字答案使用 Paper float 值的最短十进制表示（`0.1` 仍是 `0.1`，整数无多余 `.0`）。选择字段至少要有一个选项，选项 ID 必须唯一，初始 ID 必须有效。按下取消按钮时调用 `onCancel`。
+
+Paper 对话框 API 需要运行中的对话框注册表。在没有注册表的服务端或测试环境（例如 MockBukkit）中，对话框调用会以 `ZERO-5008` 和可操作提示失败，而不是泄漏 `NoSuchElementException`；请在真实 Paper 服务端运行，或通过自定义 `Platform` 注入测试 presenter。
 
 ## `UiBackend`
 
@@ -138,9 +142,9 @@ Form.builder(Text.plain("Configure"))
 | `close(Player)` | 关闭会话。 |
 | `notice` / `confirm` / `form` | 渲染对话框。 |
 | `isOpen(Player)` / `current(Player)` | 检查会话状态和当前菜单。 |
-| `shutdown()` | 关闭时释放会话。 |
+| `shutdown()` | 幂等地关闭仍打开的背包、执行每个会话的 `onClose`、关闭 dialogs 并注销监听器；之后改变状态的方法以 `ZERO-5002` 失败。 |
 
-后端会取消点击事件，玩家退出时会移除会话。表单会在提交前收集必填字段。Paper 适配器通过 Paper 对话框 API 渲染对话框，测试平台可以用模拟会话来呈现。
+后端会取消点击与拖拽事件，玩家退出时会移除会话，表单会在提交前收集必填字段，关闭时会关闭仍打开的会话。Paper 适配器通过 Paper 对话框 API 渲染对话框，测试平台可以用模拟会话来呈现。
 
 [构建菜单与对话框](/docs/guides/menus-and-dialogs) · [API 参考](./index.mdx)
 

@@ -46,8 +46,16 @@ Rules:
 - A write that compares equal does not invalidate dependents.
 - Computed values are lazy and memoized; effects run immediately and again synchronously at the end
   of the outermost write or `batch(...)`.
+- Effects run in creation order within a dispatch round. The update guard counts rounds, not
+  individual effects, so one write with a large fan-out (one observer per player) is fine; a graph
+  that still fails to settle after 100 rounds reports `ZERO-4206`.
 - An evaluation may watch signals in its own scope or an ancestor. Dependencies on a child,
   sibling or unrelated graph fail with `ZERO-4201`.
+- A failed effect run keeps the dependencies observed on its last successful run, so a later
+  change can retrigger recovery. A disposed or first-run-failed effect is removed from the scope.
+- Closing a scope from an effect or batch is accepted: disposal is deferred until dispatch
+  finishes and runs after the other cleanup steps. During the scope's own close, cleanup actions
+  may write its signals and dispose sibling subscriptions.
 - A child scope may be used in try-with-resources; `@PlayerCache Map<UUID, SignalScope>` closes a
   player's scope on quit.
 
@@ -70,7 +78,7 @@ the owning service into consumers that need the read-only view.
 | --- | --- | --- |
 | `Ref` | `<T> T watch(ReadOnlySignal<T>)` | Reads a signal and records the dependency. |
 | `Ref` | `onDispose(Runnable)` | Registers cleanup that runs before the next computation and on scope close. |
-| `Subscription` | `dispose()` | Stops an effect; idempotent. |
+| `Subscription` | `dispose()` | Stops an effect; idempotent, including after the scope closed (a no-op then). |
 | `Subscription` | `isDisposed()` | Current state. |
 
 ## `AsyncSignal` and `AsyncValue`
@@ -91,18 +99,21 @@ List<String> visible = names.get().valueOrElse(List.of());
 
 A load keeps the previous value available through `previousValue()` while it is loading, so a view
 does not flash empty between refreshes. The loader runs on an async thread; the signal is updated on
-the global thread.
+the global thread. If the scheduler rejects the loader submission (for example after the scheduler
+closed), the signal publishes `AsyncValue.Error` and reports `ZERO-4205` instead of staying in
+`Loading`; closing the scope stops delivery.
 
 ## Threading
 
 Read `isClosed()` and state snapshots from any thread. Use the global thread for graph operations. Writes, computed evaluation, effects, node creation and scope lifecycle are all global.
-Off-thread calls fail with `ZERO-4202`; use-after-close with `ZERO-4203`; node creation inside an
-evaluation with `ZERO-4204`.
+Off-thread calls fail with `ZERO-4202`; use-after-close with `ZERO-4203`; node creation or
+subscription disposal inside an evaluation with `ZERO-4204`.
 
-An effect body must not create nodes, close scopes or dispose subscriptions. It may read signals and
-write other signals; those writes settle before the outer call returns. A failing first run throws
-`ZERO-4205` and disposes the effect; a later failure is reported to the scope's failure handler and
-the effect stays subscribed.
+An effect body must not create nodes or dispose subscriptions, but it may read signals, write other
+signals and close a scope (the signal disposal is deferred until dispatch finishes). Writes settle
+before the outer call returns. A failing first run throws `ZERO-4205` and disposes the effect; a
+later failure is reported to the scope's failure handler, keeps the previous dependencies and
+leaves the effect subscribed.
 
 ## Ownership
 

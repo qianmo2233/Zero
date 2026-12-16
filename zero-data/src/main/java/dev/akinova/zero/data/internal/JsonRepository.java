@@ -16,6 +16,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -116,16 +117,19 @@ final class JsonRepository<T extends Entity<ID>, ID> implements Repository<T, ID
         Objects.requireNonNull(entity, "entity");
         metadata.assignId(entity, entities.values());
         ID id = entity.id();
-        if (metadata.uniqueConflict(entity, entities.values())) {
+        // Serialize before touching the in-memory rows: a non-finite number is rejected here, so a
+        // failed save never leaves a half-written entity or index behind.
+        Map<String, Object> raw = metadata.toMap(entity, rawRows.get(id));
+        String conflict = metadata.uniqueConflictColumn(entity, entities.values());
+        if (conflict != null) {
             throw new IllegalArgumentException(
                     "duplicate value for unique column '"
-                            + metadata.describeUniqueConflict(entity)
+                            + conflict
                             + "' in table "
                             + metadata.table());
         }
         T previous = entities.put(id, entity);
         indexRemove(previous);
-        Map<String, Object> raw = metadata.toMap(entity, rawRows.get(id));
         rawRows.put(id, raw);
         indexAdd(entity);
         persist();
@@ -149,6 +153,7 @@ final class JsonRepository<T extends Entity<ID>, ID> implements Repository<T, ID
     public synchronized List<T> query(Query query) {
         ensureOpen();
         Objects.requireNonNull(query, "query");
+        validate(query);
         return List.copyOf(window(query, matching(query)));
     }
 
@@ -175,8 +180,33 @@ final class JsonRepository<T extends Entity<ID>, ID> implements Repository<T, ID
     public synchronized long count(Query query) {
         ensureOpen();
         Objects.requireNonNull(query, "query");
+        validate(query);
         // COUNT matches the filter, not the result window.
         return matching(query).size();
+    }
+
+    /**
+     * Validates the column names and value shapes of every condition and ordering clause before
+     * anything is compared, so a wrong-typed filter is a clear {@link IllegalArgumentException}
+     * instead of a silent empty result.
+     */
+    private void validate(Query query) {
+        for (Query.Condition condition : query.conditions()) {
+            Class<?> type = metadata.typeOf(condition.column());
+            if (condition.op() == Query.Op.LIKE) {
+                continue;
+            }
+            if (condition.op() == Query.Op.IN) {
+                for (Object element : (Collection<?>) condition.value()) {
+                    ValueCodec.validateQueryValue(type, element);
+                }
+                continue;
+            }
+            ValueCodec.validateQueryValue(type, condition.value());
+        }
+        for (Query.Order order : query.orders()) {
+            metadata.typeOf(order.column());
+        }
     }
 
     private List<T> matching(Query query) {
@@ -225,8 +255,21 @@ final class JsonRepository<T extends Entity<ID>, ID> implements Repository<T, ID
         if (equality == null) {
             return new ArrayList<>(entities.values());
         }
+        if (equality.column().equals("id") && equality.value() == null) {
+            // A null identifier equality is a legal query that never matches; the id is never null.
+            return List.of();
+        }
         Map<Object, List<T>> index = indexFor(equality.column());
-        Object key = metadata.indexKeyFor(equality.column(), equality.value());
+        Object key;
+        try {
+            key = metadata.indexKeyFor(equality.column(), equality.value());
+        } catch (IllegalArgumentException failure) {
+            if (equality.value() instanceof Number) {
+                // A fractional or out-of-range number cannot equal an integral column value.
+                return List.of();
+            }
+            throw failure;
+        }
         List<T> candidates = index.get(key);
         return candidates == null ? List.of() : new ArrayList<>(candidates);
     }
@@ -339,9 +382,7 @@ final class JsonRepository<T extends Entity<ID>, ID> implements Repository<T, ID
     }
 
     private void persist() {
-        if (store.inTransaction()) {
-            return;
-        }
+        // markDirty records the table on the active transaction instead of scheduling a write.
         store.markDirty(this);
     }
 

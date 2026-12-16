@@ -6,10 +6,11 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   adr-reference:
-    name: Every structural PR names an existing ADR
+    name: Structural PRs name an existing ADR
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -17,17 +18,29 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check ADR references in the pull-request body
+      - name: Require an ADR reference for structural changes
         env:
           BODY: ${{ github.event.pull_request.body }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$BODY" ]; then
             echo "Empty pull-request body; fill the PR template." >&2
             exit 1
           fi
-          if ! printf '%s' "$BODY" | grep -Eo 'ADR-[0-9]{4}' | sort -u | grep -q .; then
-            echo "No ADR-NNNN reference in the PR body; structural changes must add one."
+
+          gh api "repos/${{ github.repository }}/pulls/${PR}/files" --paginate --jq '.[].filename' > changed-files.txt
+          STRUCTURAL="$(grep -E '^(pom\.xml|zero-[^/]+/pom\.xml|zero-distribution/.*/pom\.xml|zero-qa/src/test/java/dev/akinova/zero/buildtools/|docs/adr/|docs/architecture/rules\.md|compatibility/api-index\.json|zero-distribution/)' changed-files.txt || true)"
+          if [ -z "$STRUCTURAL" ]; then
+            echo "No structural paths changed; an ADR reference is optional for this pull request."
             exit 0
+          fi
+
+          echo "Structural paths changed:"
+          printf '%s\n' "$STRUCTURAL"
+          if ! printf '%s' "$BODY" | grep -Eo 'ADR-[0-9]{4}' | sort -u | grep -q .; then
+            echo "A structural change (module/build gates, rules, ADRs, distribution or API index) must name an ADR-NNNN reference in the pull-request body." >&2
+            exit 1
           fi
           for ADR in $(printf '%s' "$BODY" | grep -Eo 'ADR-[0-9]{4}' | sort -u); do
             NUMBER="${ADR#ADR-}"
@@ -36,3 +49,4 @@ jobs:
               exit 1
             fi
           done
+          echo "ADR references resolve: $(printf '%s' "$BODY" | grep -Eo 'ADR-[0-9]{4}' | sort -u | tr '\n' ' ')"

@@ -43,7 +43,7 @@ public final class MyPlugin extends ZeroPlugin {
 | `runtime()`、`scheduler()` | 创建运行时期间 | 使用一致的全局线程检查和任务所有权模型。 |
 | `execution()` | 注入或首次访问 `zero.executors()` 时 | 返回上下文执行服务；运行时持有它，并通过 `Platform.close()` 取消其任务。 |
 | `config(converters)` | 声明配置或之后按需绑定时 | 工厂可能被多次调用。 |
-| `commands(messages, argumentTypes, suggestions, cooldownProviders)` | 安装命令时 | 转发所有提供器映射。安装命令需要消息门面。 |
+| `commands(messages, argumentTypes, suggestions, cooldownProviders)` | 安装命令时 | 转发所有提供器映射。安装命令需要消息门面。返回的安装器还必须实现运行期命令的 `register(Object)` 与 `uninstallAll()`。 |
 | `playerCacheCleanup(purge)` | 至少存在一个有效缓存字段时 | 返回供 Zero 注册的监听器。 |
 | `listenerRegistrar()` | 首次调用 `zero.listener(...)` 时 | 返回按事件注册的端口；临时监听器由运行时持有，并在关闭时移除。 |
 | `text()`、`items(messages, marker)`、`selection()`、`execution()` | 注入或首次访问时 | 可能在调用线程初始化。配置好的渲染器会绕过 `items`。 |

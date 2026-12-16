@@ -110,7 +110,7 @@ if (handle.isPresent()) {
 | `uuid()` | 稳定标识符，可在任意线程获取 |
 | `name()`、`health()`、`location()` | 实时属性视图 |
 | `teleport(destination)` | 对当前玩家执行操作 |
-| `execute(action)` | 在全局线程解析目标，再排队到实体所属上下文 |
+| `execute(action)` | 在全局线程或目标所属 region 线程解析目标，再排队到实体所属上下文 |
 | `EntityHandle.isValid()`、`remove()`、`type()` | 实体专属操作 |
 
 不存在时的行为：
@@ -122,8 +122,8 @@ if (handle.isPresent()) {
 
 竞技场成员、邮件收件人或商店所有者等之后才会访问的目标适合使用句柄。要求玩家立即在线时，直接使用对象引用更合适。
 
-`execute` 是 handle 形式的「回到对象所属上下文」入口。解析句柄需要读服务器状态，因此要求全局线程；
-动作本身在实体所属上下文执行：
+`execute` 是 handle 形式的「回到对象所属上下文」入口。解析句柄需要读服务器状态，因此要求全局线程，
+或在 Folia 上要求目标所属的 region 线程；动作本身在实体所属上下文执行：
 
 ```java
 PlayerHandle handle = selection.player(uuid);
@@ -131,7 +131,7 @@ handle.execute(() -> handle.health().set(20));
 ```
 
 如果 Folia 区域回调已经持有实时 `Player`，优先使用
-`zero.executors().entity(player).execute(...)`；它省去全局解析步骤，也不会抛 `ZERO-5005`。
+`zero.executors().entity(player).execute(...)`；它省去额外的解析步骤。
 
 ## 7. 线程
 
@@ -142,12 +142,15 @@ handle.execute(() -> handle.health().set(20));
 | 实时 Selection 的终端操作 | 全局线程 |
 | 实时 Selection 的 `snapshot()` / `first()` | 全局线程 |
 | Snapshot 或 Single Selection 读取 | 任意线程 |
-| 句柄存在性、解析、操作和属性访问 | 全局线程 |
+| 句柄存在性、解析、操作和属性访问 | 全局线程，或 Folia 上目标所属的 region 线程 |
 | 句柄 `uuid()` 和获取访问器 | 任意线程 |
 
-违反线程要求会抛出带有 `ZERO-5005` 的 `ZeroException`。在 Folia 上句柄契约要求的是全局线程，不是
-REGION 或 ENTITY affinity。`execute` 在全局线程解析后再排队到实体上下文；持有实时实体的区域工作请改用
-`zero.executors().entity(entity)`。
+违反线程要求会抛出带有 `ZERO-5005` 的 `ZeroException`。在 Folia 上，句柄可以在全局线程或目标所属的
+region 线程访问，二者都符合服务器所有权规则。`execute` 在该线程解析后再排队到实体上下文；持有实时
+实体的区域工作请改用 `zero.executors().entity(entity)`。
+
+`Zero.close()` 之后，实时查询、句柄访问和工厂方法会以 `ZERO-5002` 失败；关闭前取得的快照或单选
+选择仍保留冻结的成员关系，可以继续读取，但访问捕获的服务器对象仍须遵守服务端线程规则。
 
 在全局线程冻结成员。交给工作线程之前先复制标识符。快照保留原玩家对象，传入异步报告并不会让这些对象可以安全调用：
 
@@ -173,7 +176,7 @@ zero.scheduler().runAsync(() -> report(participantIds));
 
 | 现象 | 原因 | 修复 |
 | --- | --- | --- |
-| `ZERO-5005` | 在全局线程之外执行了实时查询的终端操作 | 将操作移到全局线程，或先在全局线程创建快照 |
+| `ZERO-5005` | 在全局线程之外执行了实时查询的终端操作，或在不属于全局/目标 region 的线程访问句柄 | 移到正确线程，或先在全局线程创建快照 |
 | 查询结果仍包含旧的玩家列表 | 一直在复用先前查询返回的 `List<Player>` | 保留实时选择集或重新获取快照 |
 | 玩家重新连接后，代码仍引用旧对象 | 保存了 `Player` 引用 | 改为保存 `PlayerHandle` |
 | `NoSuchElementException` | 读取了目标不存在的句柄属性 | 先检查 `isPresent()`，或使用 `ifPresent` |
@@ -189,7 +192,7 @@ zero.scheduler().runAsync(() -> report(participantIds));
 4. 创建快照后移动一名玩家，确认快照中的成员没有变化。
 5. 保存一个 `PlayerHandle`，让玩家断开并重新连接，确认同一个句柄仍可找到该玩家。
 6. 在异步任务中执行实时选择集的终端操作，确认抛出 `ZERO-5005`。
-7. 在 Folia 的区域回调中重复第 6 步。除非先切回全局线程，否则仍应抛出 `ZERO-5005`。
+7. 在 Folia 上，从目标所属的 region 线程访问句柄（应成功），再从无关的 region/异步线程访问（应抛出 `ZERO-5005`）。
 
 单元测试可以用普通列表验证业务规则，也可以注入一个返回快照的模拟 `SelectionService`。平台测试已覆盖真实的排序与权限行为。插件测试应验证自己的代码如何使用查询结果。
 

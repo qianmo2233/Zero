@@ -15,6 +15,11 @@ import org.bukkit.entity.Player;
  * submits its textual value without a trailing {@code .0}, and a choice submits the selected option
  * id. The form itself never converts an answer to a domain type.
  *
+ * <p>Number fields must be finite and fit the platform slider (a 32-bit float): the backend casts
+ * {@code min}/{@code max}/{@code step}/{@code initial} to the server's number input range and
+ * formats answers back from it, so a value such as {@code 0.1} submits {@code "0.1"} rather than a
+ * binary-float artifact.
+ *
  * <p>Thread affinity: {@link dev.akinova.zero.kernel.runtime.spi.Affinity#GLOBAL}.
  *
  * @since 0.1.0
@@ -65,7 +70,11 @@ public final class Form {
         return onCancel;
     }
 
-    /** One prompt; the concrete type selects the dialog input. */
+    /**
+     * One prompt; the concrete type selects the dialog input.
+     *
+     * @since 0.1.0
+     */
     public sealed interface Field permits TextField, ToggleField, NumberField, ChoiceField {
 
         /** The answer key, also used as the dialog input key. */
@@ -83,6 +92,7 @@ public final class Form {
      * @param required whether a blank answer re-prompts
      * @param initial the value the dialog pre-fills; an empty string leaves the input blank (the
      *     component and the four-argument constructor were added in 0.4.0)
+     * @since 0.1.0
      */
     public record TextField(String key, Text label, boolean required, String initial)
             implements Field {
@@ -99,7 +109,11 @@ public final class Form {
         }
     }
 
-    /** A boolean toggle. */
+    /**
+     * A boolean toggle.
+     *
+     * @since 0.1.0
+     */
     public record ToggleField(String key, Text label, boolean initial) implements Field {
 
         public ToggleField {
@@ -108,7 +122,12 @@ public final class Form {
         }
     }
 
-    /** A numeric slider between {@code min} and {@code max}. */
+    /**
+     * A numeric slider between {@code min} and {@code max}. Every value must be finite and within
+     * the 32-bit float range the platform slider uses.
+     *
+     * @since 0.1.0
+     */
     public record NumberField(
             String key, Text label, double min, double max, double step, double initial)
             implements Field {
@@ -116,6 +135,10 @@ public final class Form {
         public NumberField {
             validateKey(key);
             Objects.requireNonNull(label, "label");
+            validateSliderValue(min, "min");
+            validateSliderValue(max, "max");
+            validateSliderValue(step, "step");
+            validateSliderValue(initial, "initial");
             if (!(min < max)) {
                 throw new IllegalArgumentException("a number field needs min < max");
             }
@@ -128,7 +151,11 @@ public final class Form {
         }
     }
 
-    /** A single-choice (radio) input. */
+    /**
+     * A single-choice (radio) input.
+     *
+     * @since 0.1.0
+     */
     public record ChoiceField(String key, Text label, List<Option> options, String initial)
             implements Field {
 
@@ -151,7 +178,11 @@ public final class Form {
         }
     }
 
-    /** One option of a {@link ChoiceField}. */
+    /**
+     * One option of a {@link ChoiceField}.
+     *
+     * @since 0.1.0
+     */
     public record Option(String id, Text label) {
 
         public Option {
@@ -160,7 +191,11 @@ public final class Form {
         }
     }
 
-    /** Builds a validated form. */
+    /**
+     * Builds a validated form.
+     *
+     * @since 0.1.0
+     */
     public static final class Builder {
 
         private final Text title;
@@ -247,6 +282,20 @@ public final class Form {
         Objects.requireNonNull(key, "key");
         if (!KEY.matcher(key).matches()) {
             throw new IllegalArgumentException("invalid form key: " + key);
+        }
+    }
+
+    /**
+     * Rejects NaN, infinities and values outside the 32-bit float range the platform number input
+     * converts to (GAP-UI-7).
+     */
+    private static void validateSliderValue(double value, String name) {
+        if (!Double.isFinite(value)) {
+            throw new IllegalArgumentException("number field " + name + " must be finite");
+        }
+        if (Math.abs(value) > Float.MAX_VALUE) {
+            throw new IllegalArgumentException(
+                    "number field " + name + " must fit a 32-bit float slider");
         }
     }
 }

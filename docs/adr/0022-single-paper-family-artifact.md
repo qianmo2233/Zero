@@ -11,6 +11,10 @@
 - 决策者：maintainer / architecture owner
 - 关联：`docs/zero-design.md` §3.1、§3.2、§3.4；ADR-0001；ADR-0013；ADR-0014；ADR-0015；ADR-0019；`ARCH-Z02`、`ARCH-Z11`、`ARCH-Z22`
 
+> 当前树注记（0.10.0）：本文保留决策当时（0.9.0）的模块名。`qa` 模块现为 `zero-qa`，
+> `paper` 目录现为 `zero-paper-platform`，`distribution/zero-paper` 现为
+> `zero-distribution/zero-paper`；其余拓扑结论不变。
+
 ## 背景
 
 ADR-0013 把 reactor 拆成十个模块与三个发布坐标，理由是「Paper 专有 / Folia 专有 / 共享

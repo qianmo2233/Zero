@@ -7,6 +7,7 @@ import dev.akinova.zero.api.runtime.ReloadReport;
 import dev.akinova.zero.api.runtime.Scheduler;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
 import dev.akinova.zero.api.runtime.listener.ZeroListener;
+import dev.akinova.zero.api.runtime.scope.ZeroScope;
 import dev.akinova.zero.api.runtime.selection.SelectionService;
 import dev.akinova.zero.api.runtime.signal.SignalScope;
 import dev.akinova.zero.api.text.Messages;
@@ -167,6 +168,43 @@ public final class Zero {
     }
 
     /**
+     * Opens a top-level resource scope owned by this instance. Register listeners, tasks, commands
+     * and closeable resources through the scope and close it when their common lifetime ends. This
+     * instance closes every remaining top-level scope during {@link #close()}; closing one scope
+     * does not affect another.
+     *
+     * <p>Thread affinity: the server global thread. On Folia, a callback running on a region thread
+     * must hand the close to the global context explicitly with {@code
+     * zero.executors().global().execute(scope::close)}.
+     *
+     * @return a new top-level scope
+     * @throws dev.akinova.zero.kernel.runtime.ZeroException with {@code ZERO-5001} off the global
+     *     thread or {@code ZERO-5002} after close
+     * @since 0.10.0
+     */
+    public ZeroScope scope() {
+        return runtime.scope();
+    }
+
+    /**
+     * Opens a named top-level resource scope. The name is a diagnostic label used in cleanup
+     * failure paths and scope-owned signal names; it need not be unique.
+     *
+     * <p>Thread affinity: the server global thread.
+     *
+     * @param name the scope label
+     * @return a new top-level scope
+     * @throws NullPointerException if {@code name} is {@code null}
+     * @throws IllegalArgumentException if {@code name} is blank
+     * @throws dev.akinova.zero.kernel.runtime.ZeroException with {@code ZERO-5001} off the global
+     *     thread or {@code ZERO-5002} after close
+     * @since 0.10.0
+     */
+    public ZeroScope scope(String name) {
+        return runtime.scope(name);
+    }
+
+    /**
      * Starts building a temporary listener for one event type. The returned builder is not
      * registered until {@link ZeroListener#register()} runs, and its handler decides whether the
      * listener removes itself after the first handled event.
@@ -284,6 +322,12 @@ public final class Zero {
      * Releases registrations and components, disposes the root signal scope and closes the data
      * store and platform. The built-in JSON store writes all open tables synchronously. Call this
      * on the global thread. Repeated calls have no effect.
+     *
+     * <p>On Folia, {@code onDisable} runs on the server's shutdown thread instead of the global
+     * tick thread; while the server is stopping that context is accepted, so every cleanup step
+     * still runs. An off-thread close during normal operation still fails with {@code ZERO-5001}.
+     * Closing from inside a signal effect is allowed: the signal scope is marked closed immediately
+     * and its node disposal completes at the end of the current dispatch.
      */
     public void close() {
         runtime.close();

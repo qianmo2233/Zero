@@ -6,6 +6,8 @@ import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.ZeroException;
 import dev.akinova.zero.kernel.runtime.spi.RuntimeBackend;
 import dev.akinova.zero.kernel.runtime.spi.TaskHandle;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -18,8 +20,9 @@ public final class TaskScheduler implements Scheduler {
     private static final String PREFIX = "[Zero] ";
 
     private final RuntimeBackend backend;
-    private final Set<TaskHandle> tasks = ConcurrentHashMap.newKeySet();
-    private boolean closed;
+    private final Set<TrackedTask> tasks = ConcurrentHashMap.newKeySet();
+    private final Object lock = new Object();
+    private volatile boolean closed;
 
     public TaskScheduler(RuntimeBackend backend) {
         this.backend = Objects.requireNonNull(backend, "backend");
@@ -27,168 +30,169 @@ public final class TaskScheduler implements Scheduler {
 
     /** Cancels every task owned by this scheduler and rejects new work. Idempotent. */
     public void close() {
-        if (closed) {
-            return;
+        List<TrackedTask> snapshot;
+        synchronized (lock) {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            snapshot = new ArrayList<>(tasks);
+            tasks.clear();
         }
-        closed = true;
-        for (TaskHandle task : tasks) {
+        for (TrackedTask task : snapshot) {
             task.cancel();
-        }
-        tasks.clear();
-    }
-
-    private void ensureOpen() {
-        if (closed) {
-            throw new ZeroException(ErrorCode.LIFECYCLE_CLOSED, "the scheduler is closed");
         }
     }
 
     @Override
     public TaskHandle runLater(Ticks delay, Runnable action) {
-        ensureOpen();
         Objects.requireNonNull(delay, "delay");
         Objects.requireNonNull(action, "action");
-        java.util.concurrent.atomic.AtomicReference<TaskHandle> reference =
-                new java.util.concurrent.atomic.AtomicReference<>();
-        TaskHandle handle =
-                backend.schedule(
-                        delay.value(),
-                        0,
-                        false,
-                        () -> {
-                            try {
-                                action.run();
-                            } finally {
-                                tasks.remove(reference.get());
-                            }
-                        });
-        reference.set(handle);
-        tasks.add(handle);
-        return handle;
+        TrackedTask handle = register();
+        try {
+            TaskHandle scheduled =
+                    backend.schedule(
+                            delay.value(),
+                            0,
+                            false,
+                            () -> {
+                                if (handle.isCancelled()) {
+                                    handle.finish();
+                                    return;
+                                }
+                                try {
+                                    action.run();
+                                } finally {
+                                    handle.finish();
+                                }
+                            });
+            handle.attach(scheduled);
+            return handle;
+        } catch (RuntimeException | Error failure) {
+            handle.cancel();
+            throw failure;
+        }
     }
 
     @Override
     public TaskHandle runRepeating(Ticks delay, Ticks period, Consumer<TaskHandle> action) {
-        ensureOpen();
         Objects.requireNonNull(delay, "delay");
         Objects.requireNonNull(period, "period");
         Objects.requireNonNull(action, "action");
         if (period.value() <= 0) {
             throw new IllegalArgumentException("A repeating period must be positive");
         }
-        MutableTaskHandle handle = new MutableTaskHandle();
-        TaskHandle scheduled =
-                backend.schedule(
-                        delay.value(),
-                        period.value(),
-                        false,
-                        () -> {
-                            if (handle.isCancelled()) {
-                                return;
-                            }
-                            try {
-                                action.accept(handle);
-                            } catch (RuntimeException failure) {
-                                backend.logger()
-                                        .log(
-                                                Level.WARNING,
-                                                PREFIX + "scheduled action failed",
-                                                failure);
-                            }
-                        });
-        handle.attach(scheduled);
-        tasks.add(handle);
-        return handle;
+        TrackedTask handle = register();
+        try {
+            TaskHandle scheduled =
+                    backend.schedule(
+                            delay.value(),
+                            period.value(),
+                            false,
+                            () -> {
+                                if (handle.isCancelled()) {
+                                    handle.finish();
+                                    return;
+                                }
+                                try {
+                                    action.accept(handle);
+                                } catch (RuntimeException failure) {
+                                    backend.logger()
+                                            .log(
+                                                    Level.WARNING,
+                                                    PREFIX + "scheduled action failed",
+                                                    failure);
+                                }
+                            });
+            handle.attach(scheduled);
+            return handle;
+        } catch (RuntimeException | Error failure) {
+            handle.cancel();
+            throw failure;
+        }
     }
 
     @Override
     public TaskHandle runAsync(Runnable action) {
-        ensureOpen();
         Objects.requireNonNull(action, "action");
-        java.util.concurrent.atomic.AtomicReference<TaskHandle> reference =
-                new java.util.concurrent.atomic.AtomicReference<>();
-        TaskHandle handle =
-                backend.schedule(
-                        0,
-                        0,
-                        true,
-                        () -> {
-                            try {
-                                action.run();
-                            } finally {
-                                tasks.remove(reference.get());
-                            }
-                        });
-        reference.set(handle);
-        tasks.add(handle);
-        return handle;
+        TrackedTask handle = register();
+        try {
+            TaskHandle scheduled =
+                    backend.schedule(
+                            0,
+                            0,
+                            true,
+                            () -> {
+                                if (handle.isCancelled()) {
+                                    handle.finish();
+                                    return;
+                                }
+                                try {
+                                    action.run();
+                                } finally {
+                                    handle.finish();
+                                }
+                            });
+            handle.attach(scheduled);
+            return handle;
+        } catch (RuntimeException | Error failure) {
+            handle.cancel();
+            throw failure;
+        }
     }
 
     @Override
     public TaskHandle runAsyncRepeating(Ticks delay, Ticks period, Consumer<TaskHandle> action) {
-        ensureOpen();
         Objects.requireNonNull(delay, "delay");
         Objects.requireNonNull(period, "period");
         Objects.requireNonNull(action, "action");
         if (period.value() <= 0) {
             throw new IllegalArgumentException("A repeating period must be positive");
         }
-        MutableTaskHandle handle = new MutableTaskHandle();
-        TaskHandle scheduled =
-                backend.schedule(
-                        delay.value(),
-                        period.value(),
-                        true,
-                        () -> {
-                            if (handle.isCancelled()) {
-                                return;
-                            }
-                            try {
-                                action.accept(handle);
-                            } catch (RuntimeException failure) {
-                                backend.logger()
-                                        .log(
-                                                Level.WARNING,
-                                                PREFIX + "asynchronous action failed",
-                                                failure);
-                            }
-                        });
-        handle.attach(scheduled);
-        tasks.add(handle);
-        return handle;
+        TrackedTask handle = register();
+        try {
+            TaskHandle scheduled =
+                    backend.schedule(
+                            delay.value(),
+                            period.value(),
+                            true,
+                            () -> {
+                                if (handle.isCancelled()) {
+                                    handle.finish();
+                                    return;
+                                }
+                                try {
+                                    action.accept(handle);
+                                } catch (RuntimeException failure) {
+                                    backend.logger()
+                                            .log(
+                                                    Level.WARNING,
+                                                    PREFIX + "asynchronous action failed",
+                                                    failure);
+                                }
+                            });
+            handle.attach(scheduled);
+            return handle;
+        } catch (RuntimeException | Error failure) {
+            handle.cancel();
+            throw failure;
+        }
     }
 
     @Override
     public TaskHandle sync(Runnable action) {
-        ensureOpen();
-        return runLater(Ticks.zero(), Objects.requireNonNull(action, "action"));
+        Objects.requireNonNull(action, "action");
+        return runLater(Ticks.zero(), action);
     }
 
-    private static final class MutableTaskHandle implements TaskHandle {
-
-        private volatile TaskHandle delegate;
-        private volatile boolean cancelled;
-
-        private void attach(TaskHandle taskHandle) {
-            this.delegate = taskHandle;
-            if (cancelled) {
-                taskHandle.cancel();
+    private TrackedTask register() {
+        TrackedTask handle = new TrackedTask(tasks::remove);
+        synchronized (lock) {
+            if (closed) {
+                throw new ZeroException(ErrorCode.LIFECYCLE_CLOSED, "the scheduler is closed");
             }
+            tasks.add(handle);
         }
-
-        @Override
-        public void cancel() {
-            cancelled = true;
-            TaskHandle current = delegate;
-            if (current != null) {
-                current.cancel();
-            }
-        }
-
-        @Override
-        public boolean isCancelled() {
-            TaskHandle current = delegate;
-            return cancelled || (current != null && current.isCancelled());
-        }
+        return handle;
     }
 }

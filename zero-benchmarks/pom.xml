@@ -6,7 +6,7 @@
 
     <groupId>dev.akinova</groupId>
     <artifactId>zero-benchmarks</artifactId>
-    <version>0.9.0</version>
+    <version>0.10.0</version>
     <packaging>jar</packaging>
     <name>Zero Benchmarks</name>
 
@@ -20,7 +20,7 @@
         <dependency>
             <groupId>dev.akinova</groupId>
             <artifactId>zero-paper</artifactId>
-            <version>0.9.0</version>
+            <version>0.10.0</version>
         </dependency>
         <dependency>
             <groupId>org.openjdk.jmh</groupId>
