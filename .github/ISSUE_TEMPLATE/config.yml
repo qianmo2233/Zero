@@ -1,7 +1,7 @@
 blank_issues_enabled: true
 contact_links:
   - name: Quick start and examples
-    url: https://github.com/qianmo2233/Zero/blob/main/docs/README.md
+    url: https://qianmo2233.github.io/Zero-Docs/
     about: Find the first plugin tutorial, API reference and troubleshooting steps.
   - name: Compatibility promises
     url: https://github.com/qianmo2233/Zero/blob/main/COMPATIBILITY.md

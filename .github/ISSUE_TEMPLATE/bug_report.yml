@@ -8,7 +8,7 @@ body:
       value: |
         Please remove tokens, passwords, private paths, IPs and player data from logs.
 
-        For startup issues, follow the [first-run checks](https://qianmo2233.github.io/Zero/docs/getting-started/troubleshooting/)
+        For startup issues, follow the [first-run checks](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/troubleshooting.mdx)
         and [error catalog](https://github.com/qianmo2233/Zero/blob/main/docs/error-codes/README.md).
         For a documentation issue, include the page URL, section and expected result.
   - type: input
@@ -16,7 +16,7 @@ body:
     attributes:
       label: Zero version or commit
       description: Version from the POM, or the commit SHA you built.
-      placeholder: "0.9.0 / 1a2b3c4"
+      placeholder: "0.11.0 / 1a2b3c4"
     validations:
       required: true
   - type: input

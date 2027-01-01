@@ -43,5 +43,6 @@ run/
 .planning/
 .gsd/
 
-# Node documentation site caches (the site lives in website/)
+# Local caches and audit workspaces
 .pnpm-store/
+audit/
