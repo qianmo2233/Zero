@@ -4,6 +4,7 @@ import dev.akinova.zero.api.command.SuggestionProvider;
 import dev.akinova.zero.api.command.spi.CommandInstaller;
 import dev.akinova.zero.api.config.spi.ConfigBinder;
 import dev.akinova.zero.api.item.ItemMarker;
+import dev.akinova.zero.api.item.Recipes;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.runtime.Scheduler;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
@@ -88,6 +89,15 @@ public interface Platform {
 
     /** Creates the default item renderer for the given catalog facade and marker. */
     ItemRenderer items(Messages messages, ItemMarker marker);
+
+    /**
+     * Creates the plugin-owned native registry on first use, on the global thread.
+     *
+     * @since 0.11.0
+     */
+    default Recipes.Registry recipes(ItemRenderer items, Recipes.Extension extension) {
+        throw new UnsupportedOperationException("This platform does not support recipes");
+    }
 
     /** Creates the UI backend for the given catalog facade and item renderer. */
     UiBackend ui(Messages messages, ItemRenderer itemRenderer);

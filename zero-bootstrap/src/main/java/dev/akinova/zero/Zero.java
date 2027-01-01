@@ -2,6 +2,7 @@ package dev.akinova.zero;
 
 import dev.akinova.zero.api.entry.Platform;
 import dev.akinova.zero.api.entry.PlatformFactory;
+import dev.akinova.zero.api.item.Recipes;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.runtime.ReloadReport;
 import dev.akinova.zero.api.runtime.Scheduler;
@@ -43,6 +44,15 @@ import org.bukkit.plugin.java.JavaPlugin;
  * @since 0.1.0
  */
 public final class Zero {
+    /**
+     * Returns the plugin-owned recipe registry. Call on the global thread. Registrations survive
+     * configuration reloads unless opted in and are removed on close.
+     *
+     * @since 0.11.0
+     */
+    public Recipes.Registry recipes() {
+        return runtime.recipes();
+    }
 
     private final ZeroRuntime runtime;
 

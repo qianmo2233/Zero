@@ -2,6 +2,7 @@ package dev.akinova.zero;
 
 import dev.akinova.zero.api.command.SuggestionProvider;
 import dev.akinova.zero.api.entry.Platform;
+import dev.akinova.zero.api.item.Recipes;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.text.LocaleResolver;
 import dev.akinova.zero.bootstrap.internal.ZeroRuntime;
@@ -67,6 +68,18 @@ public final class ZeroBuilder {
     private Duration dataFlushTimeout = Duration.ofSeconds(5);
     private DataBackend dataBackend;
     private ItemRenderer itemRenderer;
+    private Recipes.Extension recipeExtension;
+
+    /**
+     * Enables an optional recipe provider before managed components register recipes.
+     *
+     * @since 0.11.0
+     */
+    public ZeroBuilder recipeExtension(Recipes.Extension extension) {
+        recipeExtension = Objects.requireNonNull(extension, "extension");
+        return this;
+    }
+
     private LocaleResolver localeResolver;
     private Locale localeFallback = Locale.US;
     private boolean enabled;
@@ -420,6 +433,7 @@ public final class ZeroBuilder {
                         dataFlushTimeout,
                         dataBackend,
                         itemRenderer,
+                        recipeExtension,
                         localeFallback,
                         localeResolver,
                         Map.copyOf(argumentTypes),

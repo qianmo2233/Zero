@@ -3,6 +3,7 @@ package dev.akinova.zero.bootstrap.internal;
 import dev.akinova.zero.Zero;
 import dev.akinova.zero.api.command.spi.CommandInstaller;
 import dev.akinova.zero.api.entry.Platform;
+import dev.akinova.zero.api.item.Recipes;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.runtime.ReloadReport;
 import dev.akinova.zero.api.runtime.Scheduler;
@@ -65,6 +66,7 @@ public final class ZeroRuntime {
     private final RegistrationLedger ledger = new RegistrationLedger();
     private final ComponentScanner scanner = new ComponentScanner();
     private final RuntimeConfigs configs;
+    private final RecipeDeclarations recipes;
     private final ScopeRuntime scopes;
 
     private Container container;
@@ -98,6 +100,8 @@ public final class ZeroRuntime {
                         settings.itemRenderer(),
                         this::reportSignalFailure);
         this.configs = new RuntimeConfigs(platform, settings);
+        this.recipes =
+                new RecipeDeclarations(platform, services, backend, settings.recipeExtension());
         this.scopes =
                 new ScopeRuntime(
                         backend::isGlobalThread,
@@ -152,6 +156,7 @@ public final class ZeroRuntime {
             // The UI shutdown is a fixed ledger entry: it runs even if the UI never initialises,
             // and it keeps the pre-0.8.0 close ordering when the UI is created lazily later.
             ledger.add("ui", services::shutdownUi);
+            ledger.add("recipes", recipes::close);
             registerExternals(zero);
             configs.bindDeclared(declarations.configs(), container);
             container.instantiateComponents();
@@ -159,6 +164,7 @@ public final class ZeroRuntime {
             // @PlayerCache, @Scheduled and Listener declarations on a command class share one
             // consistent ownership model.
             routes = installCommands(declarations.commands());
+            recipes.discover(container.managedInstances());
             registerPlayerCaches();
             listeners = registerListeners();
             schedules =
@@ -200,6 +206,11 @@ public final class ZeroRuntime {
             }
             throw failure;
         }
+    }
+
+    public Recipes.Registry recipes() {
+        ensureOpen();
+        return recipes.registry();
     }
 
     public Scheduler scheduler() {
@@ -355,7 +366,7 @@ public final class ZeroRuntime {
                     ErrorCode.LIFECYCLE_CLOSED,
                     "Zero.reload() is not available before activation completes");
         }
-        return configs.reload(services.messages(), schedules, plugin.getLogger());
+        return configs.reload(services.messages(), schedules, recipes, plugin.getLogger());
     }
 
     public void close() {

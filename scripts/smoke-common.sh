@@ -171,9 +171,10 @@ smoke_run_server() {
         esac
     fi
     cat > "$server_dir/server.properties" <<PROPS
+server-ip=127.0.0.1
 online-mode=false
 server-port=$port
-level-type=flat
+level-type=minecraft:normal
 spawn-protection=0
 max-players=1
 view-distance=4

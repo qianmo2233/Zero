@@ -16,7 +16,7 @@ import java.util.List;
  *
  * @param configs the number of models that reloaded successfully, including their hooks
  * @param messageEntries the number of entries across the currently loaded catalogs
- * @param failures model diagnostics followed by schedule diagnostics
+ * @param failures model, schedule and opt-in recipe diagnostics
  * @since 0.4.0
  */
 public record ReloadReport(int configs, int messageEntries, List<Diagnostic> failures) {
@@ -32,7 +32,7 @@ public record ReloadReport(int configs, int messageEntries, List<Diagnostic> fai
     }
 
     /**
-     * Whether the model and schedule diagnostics are both empty. Catalog warnings are logged
+     * Whether there are no model, schedule or recipe diagnostics. Catalog warnings are logged
      * separately.
      */
     public boolean successful() {

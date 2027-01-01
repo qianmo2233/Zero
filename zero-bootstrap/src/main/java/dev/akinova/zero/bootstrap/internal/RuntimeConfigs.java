@@ -62,7 +62,11 @@ final class RuntimeConfigs {
         return model;
     }
 
-    ReloadReport reload(Messages messages, ScheduledTasks.Schedules schedules, Logger logger) {
+    ReloadReport reload(
+            Messages messages,
+            ScheduledTasks.Schedules schedules,
+            RecipeDeclarations recipes,
+            Logger logger) {
         int messageEntries = messages.reload();
         int reloaded = 0;
         List<Diagnostic> failures = new ArrayList<>();
@@ -96,6 +100,7 @@ final class RuntimeConfigs {
         // refreshed, so an operator interval applies without a restart. A failing provider keeps
         // the previous schedule and is reported like a configuration failure.
         failures.addAll(schedules.reschedule());
+        failures.addAll(recipes.reload());
         logger.info(
                 PREFIX
                         + "Reloaded "
