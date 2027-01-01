@@ -40,7 +40,11 @@ public final class ArchitectureRules {
                 .layer("api")
                 .definedBy(ZERO + ".api..")
                 .layer("platform")
-                .definedBy(ZERO + ".data..", ZERO + ".bukkit..", ZERO + ".platform..")
+                .definedBy(
+                        ZERO + ".data..",
+                        ZERO + ".bukkit..",
+                        ZERO + ".platform..",
+                        ZERO + ".ultraft..")
                 .layer("bootstrap")
                 .definedBy(ZERO, ZERO + ".bootstrap..")
                 .whereLayer("kernel")
@@ -112,7 +116,11 @@ public final class ArchitectureRules {
                 .resideInAnyPackage(ZERO, ZERO + ".bootstrap..")
                 .should()
                 .dependOnClassesThat()
-                .resideInAnyPackage(ZERO + ".data..", ZERO + ".bukkit..", ZERO + ".platform..");
+                .resideInAnyPackage(
+                        ZERO + ".data..",
+                        ZERO + ".bukkit..",
+                        ZERO + ".platform..",
+                        ZERO + ".ultraft..");
     }
 
     public static ArchRule bannedPackageNames() {

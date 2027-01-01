@@ -61,10 +61,7 @@ class CiWorkflowPolicyTest {
         assertThat(release)
                 .as("release needs contents: write to create the GitHub release")
                 .contains("permissions:\n  contents: write");
-        String docs = workflow("docs.yml");
-        assertThat(docs)
-                .as("docs may deploy Pages but only read the repository")
-                .contains("contents: read", "pages: write", "id-token: write");
+        assertThat(ci).doesNotContain("pages: write", "id-token: write");
         String adr = workflow("adr-check.yml");
         assertThat(adr)
                 .as("ADR check reads pull request files")
@@ -137,7 +134,7 @@ class CiWorkflowPolicyTest {
         String dependabot = read(".github/dependabot.yml");
         assertThat(dependabot)
                 .contains("package-ecosystem: maven", "package-ecosystem: github-actions")
-                .contains("package-ecosystem: npm");
+                .contains("directory: /examples/hello-zero");
         Path supplyChain = RepoLayout.root().resolve("scripts/supply-chain.py");
         assertThat(supplyChain).isRegularFile();
         String script = Files.readString(supplyChain, StandardCharsets.UTF_8);

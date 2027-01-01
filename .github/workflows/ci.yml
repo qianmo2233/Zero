@@ -191,13 +191,14 @@ jobs:
       - name: Install the library locally
         run: ./mvnw -B -ntp -DskipTests -Djacoco.skip=true install
 
-      - name: Compile the three standalone samples
+      - name: Compile the standalone samples
         run: |
           ./mvnw -B -ntp -f examples/zero-demo/pom.xml package
           ./mvnw -B -ntp -f examples/zero-demo-libraries/pom.xml package
           ./mvnw -B -ntp -f examples/zero-plain/pom.xml package
+          ./mvnw -B -ntp -f examples/zero-ultraft/pom.xml package
 
-      - name: Build the shaded project from the quick start
+      - name: Build the shaded HelloZero sample
         run: |
           python3 scripts/quickstart.py
           unzip -q target/hello-zero.zip -d "$RUNNER_TEMP"

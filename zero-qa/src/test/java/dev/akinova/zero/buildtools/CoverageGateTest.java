@@ -20,7 +20,7 @@ import org.xml.sax.SAXException;
  * Enforces one project-wide line-coverage threshold and a floor for every library module.
  *
  * <p>The gate reads the merged {@code jaCoCo report-aggregate} output produced by {@code zero-qa}
- * before its tests run. Merging the execution data of all seven library modules attributes coverage
+ * before its tests run. Merging the execution data of all eight library modules attributes coverage
  * to the module that owns the class, so the integration tests in {@code zero-paper-platform} now
  * count towards {@code zero-bootstrap} instead of being invisible to it. Module-local reports are
  * deliberately not gated: they under-report cross-module coverage.
@@ -49,6 +49,7 @@ class CoverageGateTest {
                     "zero-api", 0.75,
                     "zero-data", 0.55,
                     "zero-database", 0.55,
+                    "zero-ultraft", 0.65,
                     "zero-bukkit", 0.65,
                     "zero-bootstrap", 0.30,
                     "zero-paper-platform", 0.50);
@@ -97,7 +98,7 @@ class CoverageGateTest {
             }
         }
         assertThat(modules.keySet())
-                .as("merged report groups for the seven library modules")
+                .as("merged report groups for the eight library modules")
                 .containsExactlyInAnyOrderElementsOf(MODULE_LINE_FLOORS.keySet());
 
         long mergedCovered = 0;

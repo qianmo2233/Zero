@@ -38,7 +38,9 @@ public final class PlatformTypes {
                     "org.bukkit.entity.EntityType",
                     "org.bukkit.Chunk",
                     "org.bukkit.event.Event",
-                    "org.bukkit.event.EventPriority");
+                    "org.bukkit.event.EventPriority",
+                    "org.bukkit.persistence.PersistentDataType",
+                    "org.bukkit.block.TileState");
 
     /** Packages whose public types expose platform types by contract. */
     private static final List<String> SUBJECT_PREFIXES =
@@ -53,7 +55,7 @@ public final class PlatformTypes {
     public static List<Violation> check(JavaClasses classes) {
         List<Violation> violations = new ArrayList<>();
         for (JavaClass type : classes) {
-            if (!isSubject(type.getName())) {
+            if (!isSubject(type)) {
                 continue;
             }
             Set<JavaClass> used = new LinkedHashSet<>();
@@ -102,7 +104,7 @@ public final class PlatformTypes {
     public static Set<String> usedAllowlistedTypes(JavaClasses classes) {
         Set<String> used = new LinkedHashSet<>();
         for (JavaClass type : classes) {
-            if (!isSubject(type.getName())) {
+            if (!isSubject(type)) {
                 continue;
             }
             Set<JavaClass> involved = new LinkedHashSet<>();
@@ -150,7 +152,11 @@ public final class PlatformTypes {
         return nested > 0 ? name.substring(0, nested) : name;
     }
 
-    private static boolean isSubject(String name) {
+    private static boolean isSubject(JavaClass type) {
+        String name = type.getName();
+        // Optional artifacts share their extension package with package-private adapters.
+        if (ApiIndex.PUBLIC_EXTENSION_PACKAGES.contains(type.getPackageName())
+                && type.getModifiers().contains(JavaModifier.PUBLIC)) return true;
         for (String prefix : SUBJECT_PREFIXES) {
             if (name.startsWith(prefix)) {
                 return true;

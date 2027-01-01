@@ -19,6 +19,7 @@ class DependencyPolicyTest {
     private static final String KERNEL = "zero-kernel";
     private static final String API = "zero-api";
     private static final String DATA = "zero-data";
+    private static final String ULTRAFT = "zero-ultraft";
     private static final String DATABASE = "zero-database";
     private static final String BUKKIT = "zero-bukkit";
     private static final String BOOTSTRAP = "zero-bootstrap";
@@ -27,7 +28,17 @@ class DependencyPolicyTest {
     private static final String PAPER_DISTRIBUTION = "zero-distribution/zero-paper";
 
     private static final List<String> LEAF_MODULES =
-            List.of(KERNEL, API, DATA, DATABASE, BUKKIT, BOOTSTRAP, PAPER, QA, PAPER_DISTRIBUTION);
+            List.of(
+                    KERNEL,
+                    API,
+                    DATA,
+                    DATABASE,
+                    ULTRAFT,
+                    BUKKIT,
+                    BOOTSTRAP,
+                    PAPER,
+                    QA,
+                    PAPER_DISTRIBUTION);
 
     private static final Set<String> KERNEL_DEPENDENCIES =
             Set.of(
@@ -106,6 +117,7 @@ class DependencyPolicyTest {
                     "dev.akinova:zero-api:runtime",
                     "dev.akinova:zero-data:runtime",
                     "dev.akinova:zero-database:runtime",
+                    "dev.akinova:zero-ultraft:runtime",
                     "dev.akinova:zero-bukkit:runtime",
                     "dev.akinova:zero-bootstrap:runtime",
                     "dev.akinova:zero-paper-platform:runtime",
@@ -148,6 +160,7 @@ class DependencyPolicyTest {
                         API,
                         DATA,
                         DATABASE,
+                        ULTRAFT,
                         BUKKIT,
                         BOOTSTRAP,
                         PAPER,
@@ -163,6 +176,7 @@ class DependencyPolicyTest {
         assertThat(artifactId(API)).isEqualTo("zero-api");
         assertThat(artifactId(DATA)).isEqualTo("zero-data");
         assertThat(artifactId(DATABASE)).isEqualTo("zero-database");
+        assertThat(artifactId(ULTRAFT)).isEqualTo(ULTRAFT);
         assertThat(artifactId(BUKKIT)).isEqualTo("zero-bukkit");
         assertThat(artifactId(BOOTSTRAP)).isEqualTo("zero-bootstrap");
         assertThat(artifactId(PAPER)).isEqualTo("zero-paper-platform");
@@ -229,7 +243,8 @@ class DependencyPolicyTest {
 
     @Test
     void paperIsProvidedWhereverItAppears() {
-        for (String module : List.of(API, BUKKIT, BOOTSTRAP, PAPER, QA, PAPER_DISTRIBUTION)) {
+        for (String module :
+                List.of(API, ULTRAFT, BUKKIT, BOOTSTRAP, PAPER, QA, PAPER_DISTRIBUTION)) {
             assertThat(dependencySet(module))
                     .as("%s must declare paper-api as provided", module)
                     .contains("io.papermc.paper:paper-api:provided");
@@ -250,6 +265,8 @@ class DependencyPolicyTest {
                 .containsExactlyInAnyOrder("dev.akinova:zero-kernel", "dev.akinova:zero-api");
         assertThat(internalCompileDependencies(DATABASE))
                 .containsExactly("dev.akinova:zero-kernel");
+        assertThat(internalCompileDependencies(ULTRAFT))
+                .containsExactlyInAnyOrder("dev.akinova:zero-api", "dev.akinova:zero-kernel");
         assertThat(internalCompileDependencies(BUKKIT))
                 .containsExactlyInAnyOrder(
                         "dev.akinova:zero-kernel", "dev.akinova:zero-api", "dev.akinova:zero-data");
@@ -276,6 +293,11 @@ class DependencyPolicyTest {
         assertThat(dependencySet(DATA)).containsExactlyInAnyOrderElementsOf(DATA_DEPENDENCIES);
         assertThat(dependencySet(DATABASE))
                 .containsExactlyInAnyOrderElementsOf(DATABASE_DEPENDENCIES);
+        assertThat(dependencySet(ULTRAFT))
+                .containsExactlyInAnyOrderElementsOf(
+                        BUKKIT_DEPENDENCIES.stream()
+                                .filter(dep -> !dep.equals("dev.akinova:zero-data:compile"))
+                                .toList());
         assertThat(dependencySet(BUKKIT)).containsExactlyInAnyOrderElementsOf(BUKKIT_DEPENDENCIES);
         assertThat(dependencySet(BOOTSTRAP))
                 .containsExactlyInAnyOrderElementsOf(BOOTSTRAP_DEPENDENCIES);
@@ -444,6 +466,8 @@ class DependencyPolicyTest {
                     .isEmpty();
         }
         assertThat(Poms.property(Poms.parse(modulePom(PAPER_DISTRIBUTION)), "maven.deploy.skip"))
+                .isEqualTo("false");
+        assertThat(Poms.property(Poms.parse(modulePom(ULTRAFT)), "maven.deploy.skip"))
                 .isEqualTo("false");
         assertThat(Poms.property(Poms.parse(modulePom(DATABASE)), "maven.deploy.skip"))
                 .isEqualTo("false");

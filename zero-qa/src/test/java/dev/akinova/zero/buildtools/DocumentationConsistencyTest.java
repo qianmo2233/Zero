@@ -60,13 +60,12 @@ class DocumentationConsistencyTest {
         assertThat(read("README.zh-CN.md")).contains("api-version: '" + apiVersion + "'");
         assertThat(read("COMPATIBILITY.md"))
                 .contains("| Minecraft API version | `" + apiVersion + "`");
-        for (String example : List.of("zero-demo", "zero-demo-libraries", "zero-plain")) {
+        for (String example :
+                List.of("zero-demo", "zero-demo-libraries", "zero-plain", "hello-zero")) {
             assertThat(read("examples/" + example + "/src/main/resources/plugin.yml"))
                     .as("%s plugin.yml", example)
                     .contains("api-version: '" + apiVersion + "'");
         }
-        assertThat(read("docs/quickstart.md")).contains("api-version: '" + apiVersion + "'");
-        assertThat(read("docs/quickstart.zh-CN.md")).contains("api-version: '" + apiVersion + "'");
     }
 
     @Test
@@ -128,40 +127,16 @@ class DocumentationConsistencyTest {
                                 + " nested = "
                                 + total
                                 + " public types");
-
-        String websiteEnglish = read("website/content/docs/en/api-reference/index.mdx");
-        assertThat(websiteEnglish)
-                .contains(maxTopLevel + " top-level types")
-                .contains(maxNested + " nested public types")
-                .contains(
-                        "`"
-                                + version
-                                + "` index contains "
-                                + topLevel
-                                + " top-level and "
-                                + nested
-                                + " nested")
-                .contains("entries (" + total + " total)");
-
-        String websiteChinese = read("website/content/docs/zh-CN/api-reference/index.mdx");
-        assertThat(websiteChinese)
-                .contains("`" + version + "`")
-                .contains(maxTopLevel + " 个顶层类型")
-                .contains(maxNested + " 个公开嵌套类型")
-                .contains(topLevel + " 个顶层与 " + nested + " 个嵌套")
-                .contains("共 " + total + " 个");
     }
 
     @Test
     void quickstartAndExamplesPointAtTheCurrentVersion() throws IOException {
         String version = RepoLayout.projectVersion();
-        for (String guide : List.of("docs/quickstart.md", "docs/quickstart.zh-CN.md")) {
-            String content = read(guide);
-            assertThat(content)
-                    .as("%s zero-paper version", guide)
-                    .contains("<version>" + version + "</version>")
-                    .contains("dev.akinova:zero-paper:" + version);
-        }
+        Document quickstart = Poms.parse(RepoLayout.root().resolve("examples/hello-zero/pom.xml"));
+        assertThat(Poms.directDependencies(quickstart))
+                .filteredOn(dep -> dep.artifactId().equals("zero-paper"))
+                .extracting(Poms.Dependency::version)
+                .containsExactly(version);
         for (String example : List.of("zero-demo", "zero-demo-libraries", "zero-plain")) {
             assertThat(read("examples/" + example + "/README.md"))
                     .as("%s README version", example)
@@ -170,7 +145,7 @@ class DocumentationConsistencyTest {
     }
 
     @Test
-    void adrIndexAndMigrationDocumentArePresent() throws IOException {
+    void adrIndexAndDeprecationLedgerArePresent() throws IOException {
         String index = read("docs/adr/README.md");
         assertThat(index).contains("0007-data-slice-and-async-json.md");
         assertThat(index).contains("0008-ui-dialog-and-item-mechanism.md");
@@ -179,7 +154,6 @@ class DocumentationConsistencyTest {
         assertThat(index).contains("0013-ten-modules-three-artifacts.md");
         assertThat(index).contains("0014-platform-spi-and-explicit-injection.md");
         assertThat(index).contains("0024-resource-scopes.md");
-        assertThat(read("docs/migration/ultitools.md")).contains("Entity<String>");
         assertThat(read("docs/deprecation.md")).contains("0.2.0");
     }
 

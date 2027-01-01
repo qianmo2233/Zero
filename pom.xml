@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0"
+<project child.project.url.inherit.append.path="false"
+    xmlns="http://maven.apache.org/POM/4.0.0"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
     <!--
-        Aggregator and parent for the Zero reactor. One artifact is published:
-        dev.akinova:zero-paper, built under zero-distribution/. This POM produces no JAR and
-        never deploys (maven.deploy.skip=true, overridden only by that distribution).
+        Aggregator and parent for the Zero reactor. The three artifacts share one repository:
+        zero-paper under zero-distribution/, zero-database and zero-ultraft.
+        This POM produces no JAR and never deploys.
 
         Layer direction is enforced physically by the modules: zero-kernel has no paper-api on its
         classpath, zero-api has no platform implementation, zero-data has no Bukkit,
@@ -17,7 +18,7 @@
     -->
     <groupId>dev.akinova</groupId>
     <artifactId>zero-parent</artifactId>
-    <version>0.10.0</version>
+    <version>0.11.0</version>
     <packaging>pom</packaging>
 
     <name>Zero</name>
@@ -32,7 +33,9 @@
         </license>
     </licenses>
 
-    <scm>
+    <scm child.scm.connection.inherit.append.path="false"
+        child.scm.developerConnection.inherit.append.path="false"
+        child.scm.url.inherit.append.path="false">
         <connection>scm:git:https://github.com/qianmo2233/Zero.git</connection>
         <developerConnection>scm:git:https://github.com/qianmo2233/Zero.git</developerConnection>
         <url>https://github.com/qianmo2233/Zero</url>
@@ -51,6 +54,7 @@
         <module>zero-api</module>
         <module>zero-data</module>
         <module>zero-database</module>
+        <module>zero-ultraft</module>
         <module>zero-bukkit</module>
         <module>zero-bootstrap</module>
         <module>zero-paper-platform</module>
@@ -100,7 +104,7 @@
         <mongo.driver.version>5.5.0</mongo.driver.version>
         <build-helper-maven-plugin.version>3.6.1</build-helper-maven-plugin.version>
 
-        <!-- Only the distribution publishes. The parent, the modules and qa skip. -->
+        <!-- Only zero-paper, zero-database and zero-ultraft opt into deployment. -->
         <maven.deploy.skip>true</maven.deploy.skip>
 
         <!-- Set to true to rewrite compatibility/api-index.json from the current sources. -->

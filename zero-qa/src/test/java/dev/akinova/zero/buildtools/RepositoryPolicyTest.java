@@ -73,10 +73,8 @@ class RepositoryPolicyTest {
                     "docs/architecture/rules.md",
                     "docs/architecture/debt.md",
                     "docs/error-codes/README.md",
-                    "docs/migration/ultitools.md",
-                    "docs/cookbook.md",
                     "docs/deprecation.md",
-                    "docs/quickstart.md");
+                    "examples/hello-zero/pom.xml");
 
     private static final Pattern VERSION = Pattern.compile("^(\\d+)\\.(\\d+)\\.(\\d+).*$");
     private static final Pattern ADR_FILE = Pattern.compile("^(\\d{4})-[a-z0-9-]+\\.md$");

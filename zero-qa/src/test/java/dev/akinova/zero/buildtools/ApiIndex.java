@@ -33,7 +33,7 @@ import javax.lang.model.element.Modifier;
 public final class ApiIndex {
 
     /** Budget for top-level public types (ADR-0010). */
-    public static final int MAX_TOP_LEVEL_TYPES = 112;
+    public static final int MAX_TOP_LEVEL_TYPES = 116;
 
     /** Budget for public nested types in the api/kernel layers (ADR-0025). */
     public static final int MAX_NESTED_TYPES = 40;
@@ -59,7 +59,8 @@ public final class ApiIndex {
      * Public extension packages in the platform layer. They are opt-in modules whose public
      * contracts are indexed without becoming platform adapters (ADR-0027).
      */
-    public static final Set<String> PUBLIC_EXTENSION_PACKAGES = Set.of(ROOT + ".data.database");
+    public static final Set<String> PUBLIC_EXTENSION_PACKAGES =
+            Set.of(ROOT + ".data.database", ROOT + ".ultraft");
 
     private ApiIndex() {}
 

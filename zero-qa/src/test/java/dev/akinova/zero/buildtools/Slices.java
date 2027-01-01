@@ -37,6 +37,7 @@ public final class Slices {
                 yield parts.length >= 2 && OWNED.contains(parts[1]) ? parts[1] : UNASSIGNED;
             }
             case "data" -> "data";
+            case "ultraft" -> "item";
             case "platform" -> platformSlice(parts);
             default -> UNASSIGNED;
         };
@@ -73,7 +74,7 @@ public final class Slices {
         return switch (first) {
             case "kernel" -> "kernel";
             case "api" -> "api";
-            case "data", "bukkit", "platform" -> "platform";
+            case "data", "bukkit", "platform", "ultraft" -> "platform";
             default -> UNASSIGNED;
         };
     }

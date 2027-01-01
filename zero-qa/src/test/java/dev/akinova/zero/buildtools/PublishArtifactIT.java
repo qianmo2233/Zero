@@ -43,6 +43,24 @@ class PublishArtifactIT {
                     "com/fasterxml/");
 
     @Test
+    void releasePomsPointToTheSharedRepository() {
+        String url = "https://github.com/qianmo2233/Zero";
+        String connection = "scm:git:" + url + ".git";
+        for (Path pom :
+                List.of(
+                        RepoLayout.flattenedPom(),
+                        RepoLayout.moduleDir("zero-database").resolve(".flattened-pom.xml"),
+                        RepoLayout.moduleDir("zero-ultraft").resolve(".flattened-pom.xml"))) {
+            var project = Poms.project(Poms.parse(pom));
+            var scm = Poms.firstChild(project, "scm");
+            assertThat(Poms.text(project, "url")).isEqualTo(url);
+            assertThat(Poms.text(scm, "url")).isEqualTo(url);
+            assertThat(Poms.text(scm, "connection")).isEqualTo(connection);
+            assertThat(Poms.text(scm, "developerConnection")).isEqualTo(connection);
+        }
+    }
+
+    @Test
     void publishedPomIsSelfContained() {
         Path flattened = RepoLayout.flattenedPom();
         assertThat(flattened).as("flatten must generate .flattened-pom.xml").isRegularFile();
@@ -152,6 +170,7 @@ class PublishArtifactIT {
                     .as("the optional database module must not leak into the core artifact")
                     .noneMatch(entry -> entry.startsWith("dev/akinova/zero/data/database/"));
 
+            assertThat(entries).noneMatch(entry -> entry.startsWith("dev/akinova/zero/ultraft/"));
             Manifest manifest = archive.getManifest();
             assertThat(manifest).isNotNull();
             assertThat(manifest.getMainAttributes().getValue("Implementation-Title"))
@@ -175,7 +194,9 @@ class PublishArtifactIT {
 
         long expectedSources = 0;
         for (String module : RepoLayout.SOURCE_MODULES) {
-            if (module.equals(RepoLayout.BENCHMARKS_DIR) || module.equals("zero-database")) {
+            if (module.equals(RepoLayout.BENCHMARKS_DIR)
+                    || module.equals("zero-database")
+                    || module.equals("zero-ultraft")) {
                 continue;
             }
             Path root = RepoLayout.mainJavaDir(module);
@@ -214,6 +235,28 @@ class PublishArtifactIT {
                             "dev/akinova/zero/api/runtime/scope/ZeroScope.html",
                             "dev/akinova/zero/api/item/ItemSpec.Builder.html",
                             "dev/akinova/zero/api/ui/Form.TextField.html");
+        }
+    }
+
+    @Test
+    void ultraftIsSeparateAndRequiresNoBundledPlatform() throws IOException {
+        Path root = RepoLayout.moduleDir("zero-ultraft");
+        String base = "target/zero-ultraft-" + RepoLayout.projectVersion();
+        var project = Poms.project(Poms.parse(root.resolve(".flattened-pom.xml")));
+        assertThat(Poms.text(project, "artifactId")).isEqualTo("zero-ultraft");
+        assertThat(project.getElementsByTagName("dependencies").getLength()).isZero();
+        assertThat(root.resolve(base + "-sources.jar")).isRegularFile();
+        assertThat(root.resolve(base + "-javadoc.jar")).isRegularFile();
+        Path jar = root.resolve(base + ".jar");
+        assertThat(Files.size(jar)).isLessThanOrEqualTo(MAX_JAR_BYTES);
+        try (JarFile archive = new JarFile(jar.toFile())) {
+            assertThat(
+                            archive.stream()
+                                    .map(ZipEntry::getName)
+                                    .filter(name -> name.endsWith(".class"))
+                                    .toList())
+                    .contains("dev/akinova/zero/ultraft/Ultraft.class")
+                    .allMatch(name -> name.startsWith("dev/akinova/zero/ultraft/"));
         }
     }
 
