@@ -352,8 +352,9 @@ final class ItemSnapshotReader {
     }
 
     /**
-     * Reads an integer field. Snapshot numbers are parsed as doubles, so a fractional value or an
-     * out-of-range value is a bad snapshot rather than a truncated integer (AUD-ITEM-01).
+     * Reads an integer field. Integral JSON numbers arrive as longs and fractional/exponent numbers
+     * as doubles; a fractional value or an out-of-range value is a bad snapshot rather than a
+     * truncated integer (AUD-ITEM-01).
      */
     private static int integer(Object raw, String field) {
         double value = finiteNumber(raw, field);
