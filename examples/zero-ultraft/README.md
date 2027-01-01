@@ -19,4 +19,4 @@ separate server plugin.
 
 See [UltraftDemo.java](src/main/java/com/example/ultraft/UltraftDemo.java) for manual registration
 and [Forge.java](src/main/java/com/example/ultraft/Forge.java) for a managed recipe. The
-[recipe guide](../../docs/recipes.md) documents costs, machine behavior and reloads.
+[recipe guide](https://qianmo2233.github.io/Zero-Docs/docs/guides/recipes/) documents costs, machine behavior and reloads.

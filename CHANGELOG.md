@@ -2,7 +2,7 @@
 
 This log follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The [compatibility policy](COMPATIBILITY.md) describes the experimental 0.x API.
-See [release notes](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/development/releases/index.mdx) for upgrade steps.
+See [release notes](https://qianmo2233.github.io/Zero-Docs/docs/migration/changes/) for upgrade steps.
 
 ## [0.11.0] - 2027-01-01
 
@@ -14,7 +14,7 @@ Upgrading from the 0.9.0 GitHub release also includes the 0.10.0 development cha
 - Core recipe factories for eleven native recipe types, `@RegisterRecipe` component methods,
   plugin-owned registration handles, opt-in reloads and cleanup on close.
 - Optional `dev.akinova:zero-ultraft` for per-slot consumption, predicates, dynamic results
-  and explicit automation rules. See the [recipe guide](docs/recipes.md) and
+  and explicit automation rules. See the [recipe guide](https://qianmo2233.github.io/Zero-Docs/docs/guides/recipes/) and
   [runnable example](examples/zero-ultraft/README.md).
 
 ### Changed
@@ -101,7 +101,7 @@ before upgrading.
   recorded per namespace and target, validated against applied history, safely claimed by
   concurrent instances and never inferred from entity classes or run automatically.
 - Public `DataBackend`/`DataBackendContext` SPI and `ZERO-3107`…`ZERO-3112` diagnostics; ADR-0027
-  and the [Zero Database guide](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/database.md).
+  and the [Zero Database guide](https://qianmo2233.github.io/Zero-Docs/docs/guides/data/backends/).
 
 ### Changed
 
@@ -259,7 +259,7 @@ before upgrading.
 - Added a runnable HelloZero tutorial, a [project exporter](scripts/quickstart.py) and a CI
   check that builds the shaded example from the tutorial.
 - Reorganized the English and Chinese entry points, guides, API reference, cookbook, migration
-  steps and [first-run troubleshooting](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/troubleshooting.mdx).
+  steps and [first-run troubleshooting](https://qianmo2233.github.io/Zero-Docs/docs/troubleshooting/first-run/).
 - Clarified thread ownership, lazy initialization, reload failures and JSON persistence in
   the reference and Javadoc. The site checks internal anchors and API catalog coverage.
 

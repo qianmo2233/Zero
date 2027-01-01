@@ -3,7 +3,7 @@
 Zero Plain keeps your own `JavaPlugin` lifecycle while letting Zero construct one annotated command
 and bind one typed configuration model. It uses explicit declarations and performs no package scan,
 so it is the smallest example of
-[progressive adoption](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/progressive-adoption.mdx):
+[progressive adoption](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/progressive-adoption/):
 no `ZeroPlugin`, no discovery, no framework-owned lifecycle.
 
 The plugin copies its English catalog before activating Zero, declares `GreetCommand` and
@@ -22,7 +22,7 @@ manual lifecycle still uses the container for declared classes.
 ## Prerequisites
 
 - JDK 25 on your `PATH`; Maven and `jar` both run on it (see
-  [requirements](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/requirements.mdx)).
+  [requirements](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/requirements/)).
 - Commands run from the repository root, where the Maven wrapper `./mvnw` lives.
 - A Paper `26.3` test server; a console is enough for the first checks, and a game client lets you
   try `/greet Alex`.
@@ -49,7 +49,7 @@ The first command installs the checkout as `dev.akinova:zero-paper:0.11.0` local
 that artifact is already installed. Check the listing for `plugin.yml`, `messages/en.yml`,
 `com/example/zeroplain/PlainPlugin.class` and `dev/akinova/zero/Zero.class`. The bundle keeps Zero's
 original package name, so keep it to your own test server. For distribution, use
-[Maven Shade](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md#package-zero-with-maven-shade); to let Paper resolve Zero
+[Maven Shade](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/installation/#package-zero-with-maven-shade); to let Paper resolve Zero
 instead, see [Zero Demo with Paper libraries](../zero-demo-libraries/README.md).
 
 ## 2. Run it on a Paper test server
@@ -78,7 +78,7 @@ alone.
 `plugin.yml` does not declare `folia-supported: true`, so this sample targets Paper. The command only
 sends messages and the configuration binds during activation, so enabling Folia support is mostly a
 descriptor change: add `folia-supported: true`, read
-[Folia and regions](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/advanced/folia-and-regions.mdx),
+[Folia and regions](https://qianmo2233.github.io/Zero-Docs/docs/guides/folia/),
 and keep any real world, inventory or repository work on the right context. `ZeroPlugin` and
 `PaperPlatform.create(this)` both select the regionized backend automatically when the server is
 Folia.
@@ -113,7 +113,7 @@ If you switch to `ZeroPlugin`, remove `onEnable()`/`onDisable()`, move the `save
 any other builder calls into `configure(ZeroBuilder)` (it runs before activation), and extend
 `ZeroPlugin`. Zero then owns the lifecycle, scans the main class package and closes the instance on
 disable. See
-[progressive adoption](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/progressive-adoption.mdx)
+[progressive adoption](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/progressive-adoption/)
 for the trade-offs.
 
 ## Troubleshooting
@@ -127,13 +127,13 @@ for the trade-offs.
 | A config edit has no effect | The server was not restarted; the sample has no reload command. | Restart, or add a command that calls `zero.reload()`. |
 
 For other startup failures, see
-[Troubleshooting](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/troubleshooting.mdx)
-and the [error guide](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/guides/errors.mdx).
+[Troubleshooting](https://qianmo2233.github.io/Zero-Docs/docs/troubleshooting/first-run/)
+and the [error guide](https://qianmo2233.github.io/Zero-Docs/docs/troubleshooting/errors/).
 
 ## Next steps
 
 - [Zero Demo](../zero-demo/README.md) is the full example with scan discovery, data, menus and items.
 - [Zero Demo with Paper libraries](../zero-demo-libraries/README.md) lets Paper resolve Zero before load.
-- [Progressive adoption](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/progressive-adoption.mdx)
+- [Progressive adoption](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/progressive-adoption/)
   compares the manual and managed tiers.
-- [Quick start](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md#package-zero-with-maven-shade) builds a distributable shaded plugin.
+- [Quick start](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/installation/#package-zero-with-maven-shade) builds a distributable shaded plugin.

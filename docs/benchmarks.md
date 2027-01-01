@@ -8,7 +8,7 @@ measures container construction, resolution of three components and close. It is
 resolve/close measurement: it excludes plugin activation, JAR scanning, server start-up, catalog
 reads and data access. This standalone JMH project compiles against the locally installed
 `zero-paper` JAR. See the
-[capacity guide](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/advanced/performance-and-capacity.mdx)
+[capacity guide](https://qianmo2233.github.io/Zero-Docs/docs/api/capacity/)
 for checks on a live plugin.
 
 The seed design's activation target — 100 components and 20 commands under 100 ms — is measured by

@@ -18,13 +18,13 @@ A local `./mvnw install` satisfies only the first row. Paper's resolver uses its
 configuration and its `libraries/` cache; it does not read your build machine's `~/.m2` repository.
 The exact version must be reachable through Paper's configured repository (or mirror) on the first
 start. If the artifact is not published there or the server cannot reach the network, use
-[Maven Shade](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md#package-zero-with-maven-shade) instead; never mix the two
+[Maven Shade](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/installation/#package-zero-with-maven-shade) instead; never mix the two
 modes in one plugin.
 
 ## Prerequisites
 
 - JDK 25 on your `PATH`; Maven and `jar` both run on it (see
-  [requirements](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/requirements.mdx)).
+  [requirements](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/requirements/)).
 - Commands run from the repository root, where the Maven wrapper `./mvnw` lives.
 - A Paper `26.3` test server that can reach the repository or mirror on first start. A fresh server
   directory or a cleared `libraries/` cache makes the resolution visible again.
@@ -69,7 +69,7 @@ the POM and the JAR for that coordinate.
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| Startup stops while resolving `dev.akinova:zero-paper:0.11.0` | The version is unpublished or unreachable from the server, or the mirror lacks the POM/JAR. | Publish both artifacts to a reachable repository, fix the server mirror, or switch to [Maven Shade](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md#package-zero-with-maven-shade). |
+| Startup stops while resolving `dev.akinova:zero-paper:0.11.0` | The version is unpublished or unreachable from the server, or the mirror lacks the POM/JAR. | Publish both artifacts to a reachable repository, fix the server mirror, or switch to [Maven Shade](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/installation/#package-zero-with-maven-shade). |
 | The plugin is missing or disabled with a dependency error | `libraries:` is absent from the deployed `plugin.yml`, or its coordinate differs from the build. | Copy the descriptor from this sample and keep both versions at `0.11.0`. |
 | `NoClassDefFoundError: dev/akinova/zero/...` after the plugin loads | Zero was not resolved onto the plugin classpath. | Check Paper's log for an earlier resolution error; re-run this sample from a clean server directory. |
 | Zero appears twice or classes clash | The plugin also shades Zero or `zero-paper-0.11.0.jar` is in `plugins/`. | Pick one loading mode and remove the library JAR from `plugins/`. |
@@ -78,14 +78,14 @@ the POM and the JAR for that coordinate.
 ## Folia and other modes
 
 This sample targets Paper. It has no runtime behavior, so there is nothing Folia-specific to verify
-here; see [Folia and regions](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/advanced/folia-and-regions.mdx)
+here; see [Folia and regions](https://qianmo2233.github.io/Zero-Docs/docs/guides/folia/)
 for the threading rules a real Folia plugin must follow. For the resolver's contract and the other
-loading modes, see [Paper libraries](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md#paper-libraries) in the quick start.
+loading modes, see [Paper libraries](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/installation/#paper-libraries) in the quick start.
 
 ## Next steps
 
 - [Zero Plain](../zero-plain/README.md): one command and one configuration on an ordinary `JavaPlugin`.
 - [Zero Demo](../zero-demo/README.md): scan discovery, data, menus, items and scheduling.
-- [Cookbook](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/cookbook.md): copyable recipes for the pieces above.
-- [Troubleshooting](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/troubleshooting.mdx):
+- [Cookbook](https://qianmo2233.github.io/Zero-Docs/docs/examples/): copyable recipes for the pieces above.
+- [Troubleshooting](https://qianmo2233.github.io/Zero-Docs/docs/troubleshooting/first-run/):
   startup failures beyond dependency resolution.

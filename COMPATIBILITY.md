@@ -3,13 +3,13 @@
 Status: pre-1.0. Baseline: `0.11.0` (native recipes and Zero Ultraft). Owner: release owner. Review: every release.
 
 Use this policy to choose a server and artifact, plan upgrades, or decide which operations can
-run on a live server. See the [quick start](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md) for installation and the
+run on a live server. See the [quick start](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/installation/) for installation and the
 [error catalog](docs/error-codes/README.md) for recovery steps.
 
 - **Platform:** Paper `26.3.build.258-stable` and Folia builds exposing the same Paper API; Java 25;
   Adventure `5.2.0` supplied by the server.
 - **Artifacts:** `zero-paper` is the only required artifact and selects the Paper or Folia backend at
-  runtime. `zero-ultraft` adds optional station rules for [custom recipes](docs/recipes.md).
+  runtime. `zero-ultraft` adds optional station rules for [custom recipes](https://qianmo2233.github.io/Zero-Docs/docs/guides/recipes/).
   `zero-database` is an optional companion for SQL and MongoDB stores.
 - **API status:** the `0.11.0` surface is experimental in `0.x`, with 116 top-level and 38 nested
   public types inside the 116/40 budgets.
@@ -30,7 +30,7 @@ run on a live server. See the [quick start](https://github.com/qianmo2233/Zero-D
 | Text | Adventure `5.2.0` (provided by Paper/Folia) | Dependency policy |
 | Minecraft API version | `1.21` | Declared by consumer plugins; example `plugin.yml` |
 | Artifact | `zero-paper` (Paper and Folia, backend selected at runtime) | `PublishArtifactIT`, `RelocationIT` |
-| Optional artifact | `zero-ultraft` (custom crafting rules and station events) | `PublishArtifactIT` and [station checks](docs/recipes.md) |
+| Optional artifact | `zero-ultraft` (custom crafting rules and station events) | `PublishArtifactIT` and [station checks](docs/recipes-verification.md) |
 | Optional artifact | `zero-database` (JDBC and MongoDB stores, explicit migrations; selected explicitly) | `PublishArtifactIT`, SQLite live tests and database adapter tests |
 
 The server promise covers only this Paper API baseline. The `api-version` field in a plugin
@@ -50,7 +50,7 @@ Folia uses the same API with a different runtime backend. `Scheduler.sync` submi
 global region scheduler and `Scheduler.runAsync*` uses the async scheduler. `zero.executors()`
 adds explicit region and entity contexts on top of the same API; entity and region ownership still
 apply, and using an executor does not make cross-region or global state safe. See
-[Folia and region scheduling](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/advanced/folia-and-regions.mdx) before declaring
+[Folia and region scheduling](https://qianmo2233.github.io/Zero-Docs/docs/guides/folia/) before declaring
 `folia-supported: true`.
 
 ## 2. Status of the public API
@@ -66,7 +66,7 @@ optional `data.database` extension package, and ADR-0028 adds the PDC surface. [
 status like top-level types. Packages ending in `.internal` carry no compatibility guarantee.
 
 For a version-by-version account, use the [changelog](CHANGELOG.md) and
-[migration ledger](docs/deprecation.md). The [API reference](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/api-reference/index.mdx)
+[migration ledger](docs/deprecation.md). The [API reference](https://qianmo2233.github.io/Zero-Docs/docs/api/zero-core/)
 covers the current signatures.
 
 ### Recipes and Zero Ultraft
@@ -75,7 +75,7 @@ Native recipes, including brewing and transmutation, use `zero-paper` alone. The
 `dev.akinova:zero-ultraft` artifact must match the Core version. Register and close on the
 global thread. Only annotated methods with `reloadable = true` rebuild after a configuration
 reload. Registration keys are plugin-local. Removing a native recipe may clear player discoveries.
-See [recipe contracts and examples](docs/recipes.md) for callbacks and equipment behavior.
+See [recipe contracts and examples](https://qianmo2233.github.io/Zero-Docs/docs/guides/recipes/) for callbacks and equipment behavior.
 
 ### 2.1 Command declarations and errors
 
@@ -227,7 +227,7 @@ See [recipe contracts and examples](docs/recipes.md) for callbacks and equipment
   `async = true` for worker execution. Folia normalises a zero initial delay on a global repeating
   task to one tick; a zero delay on an async repeating task stays zero.
 - See [reload semantics](#5-reload-semantics) for timing changes and failures. The
-  [threading guide](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/core-concepts/runtime-and-threading.mdx) covers service access
+  [threading guide](https://qianmo2233.github.io/Zero-Docs/docs/concepts/runtime-and-threading/) covers service access
   and asynchronous callbacks.
 
 ### 2.5 Selection
@@ -307,7 +307,7 @@ See [recipe contracts and examples](docs/recipes.md) for callbacks and equipment
   `onZeroEnabled` or `onZeroDisabled` throws.
 - A plain `JavaPlugin` calls `Zero.builder(this, PaperPlatform.create(this))` and owns `close()`,
   or implements `PlatformFactory` to use the one-argument builder. The
-  [lifecycle guide](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/core-concepts/lifecycle.mdx) shows both shutdown paths.
+  [lifecycle guide](https://qianmo2233.github.io/Zero-Docs/docs/concepts/lifecycle/) shows both shutdown paths.
 - `ZeroBuilder.scan(...)` is optional. `enable()` with no scan and no declaration is valid and
   creates an instance whose services start on first use. `ZeroPlugin` still scans its main-class
   package by default.
@@ -558,7 +558,7 @@ JSON repository operations, including reads and transactions, use the global thr
 repository results contain live entities. Copy plain values before passing work to an async task.
 The optional `zero-database` backends perform blocking I/O and reject the global thread with
 `ZERO-3107`; use `zero.executors().async()`. See
-[Zero Database](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-database/index.mdx).
+[Zero Database](https://qianmo2233.github.io/Zero-Docs/docs/guides/data/backends/).
 
 ### Choosing a store
 
@@ -572,7 +572,7 @@ The optional `zero-database` backends perform blocking I/O and reject the global
 
 The two stores share the repository and fluent `Repository.query()` contracts, but differ in
 threads, transactions and schema ownership. Read
-[Zero Database](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-database/index.mdx) and its transaction limits
+[Zero Database](https://qianmo2233.github.io/Zero-Docs/docs/guides/data/backends/) and its transaction limits
 before moving production data or switching backends.
 
 ### Storage and queries
@@ -592,7 +592,7 @@ before moving production data or switching backends.
   Measure your workload before approaching them. Zero ships JSON by default and an optional
   `zero-database` artifact with explicit schema migrations; drivers and pools stay with the
   plugin.
-  See [performance and capacity](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/advanced/performance-and-capacity.mdx).
+  See [performance and capacity](https://qianmo2233.github.io/Zero-Docs/docs/api/capacity/).
 
 ### Writes and recovery
 
@@ -680,6 +680,6 @@ Default UI labels use plain English. For a `Confirm`, supply localized values wi
   region and entity work must use the explicit `zero.executors()` contexts. Cross-version
   CraftBukkit or NMS reflection is also out of scope.
 - Plugin modules, cloud services, control panels, admin commands, agents and AOP transactions.
-- Built-in economy, teleport, mail or notification services. The [cookbook](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/cookbook.md)
+- Built-in economy, teleport, mail or notification services. The [cookbook](https://qianmo2233.github.io/Zero-Docs/docs/examples/)
   shows how to implement these in a consumer plugin.
 - Not planned for 1.0: reactive declarative GUIs, bStats and a separate testkit.
