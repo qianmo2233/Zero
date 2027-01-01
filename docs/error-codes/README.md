@@ -1,11 +1,11 @@
 # Error codes
 
-Status: active. Baseline: `0.10.0`. Owner: diagnostics owner. Review: every new code and
+Status: active. Baseline: `0.11.0`. Owner: diagnostics owner. Review: every new code and
 every release.
 
 Look up the code from the exception, command response or server log. For a failed startup
-without a code, begin with [first-run checks](../../website/content/docs/en/%28documentation%29/getting-started/troubleshooting.md).
-The [error handling guide](../../website/content/docs/en/%28documentation%29/guides/errors.md) covers recovery and test cases.
+without a code, begin with [first-run checks](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/troubleshooting.mdx).
+The [error handling guide](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/guides/errors.mdx) covers recovery and test cases.
 
 ## Read a failure
 
@@ -18,7 +18,7 @@ The [error handling guide](../../website/content/docs/en/%28documentation%29/gui
 - **After a reload**, inspect `ReloadReport.failures()` for config and timing errors. Check the
   server log separately for catalog warnings. See [reload behavior](../../COMPATIBILITY.md#5-reload-semantics).
 - **After a storage error**, pause writes and preserve a copy of the affected files.
-  Check [data recovery](../../website/content/docs/en/%28documentation%29/guides/data.md) before replaying an operation.
+  Check [data recovery](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/guides/data.mdx) before replaying an operation.
 
 ## Format and logging
 
@@ -46,7 +46,7 @@ required fields, test name format and coverage of literal codes in production so
 
 | Code | Status | Summary | Trigger | Fix | Test |
 | --- | --- | --- | --- | --- | --- |
-| `ZERO-1100` | active | Declaration validation failed | Discovery failed or an aggregate lacks a specific diagnostic | Inspect the cause and the plugin JAR location. For aggregates, read every diagnostic | ErrorCodeTest, ExceptionTest |
+| `ZERO-1100` | active | Declaration validation failed | Discovery, recipe definition or registration failed, or an aggregate lacks a specific diagnostic | Inspect the cause and the plugin JAR location. For aggregates, read every diagnostic | ErrorCodeTest, ExceptionTest, RecipeIntegrationTest |
 | `ZERO-1101` | active | Duplicate command route | A route conflicts with another declaration or the command map rejects a root | Check names, aliases and descriptor entries | CommandCompilerTest, BukkitCommandInstallerTest |
 | `ZERO-1102` | active | Non-public subcommand | A command method is not public | Make the method public | CommandCompilerTest |
 | `ZERO-1103` | active | Argument cannot be parsed | Input does not match the declared argument type (including non-finite numbers, overflowed durations and exceptions thrown by a custom parser) | Correct the value or the usage | CommandCompilerTest |

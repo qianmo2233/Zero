@@ -1,12 +1,12 @@
 # UltiTools API and developer-experience gap audit
 
-Status: active. Baseline: `0.10.0`. Owner: architecture owner. Review: every minor release and when
+Status: active. Baseline: `0.11.0`. Owner: architecture owner. Review: every minor release and when
 the UltiTools comparison baseline moves.
 
 This comparison began in `0.3.0` and `0.4.0`. Later changes are listed by version below.
 Behavior promises live in
 [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md), and migration mappings live in
-[`../migration/ultitools.md`](../migration/ultitools.md).
+[`../migration/ultitools.md`](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/migration/ultitools.md).
 
 ## 1. Scope and method
 
@@ -66,7 +66,7 @@ but does not belong in this batch; **non-goal** means Zero deliberately does not
 | Arbitrary item components | `ItemSpec.Builder#data(Valued/NonValued)` | seven controlled components only | closed: `ItemSpec.Builder.data(...)` applies any component; it stays out of the JSON snapshot, which the Javadoc and `COMPATIBILITY.md` state. `0.10.0` adds typed, snapshot-safe fields for the common components and `remove`/`reset` for the rest (ADR-0023) |
 | Item tooltip, glint and value equality | `tooltipHidden`, `hiddenInTooltip`, `glint(Boolean)`, `equals`/`hashCode`, amount 1..99 | only `glow()`, no tooltip field, no equality, amount 1..64 | closed in `0.10.0`: `glint(Boolean)`, `tooltipHidden(boolean)`, `hiddenComponents(...)`, `ItemSpec.equals`/`hashCode` and the 1..99 range are typed and snapshot-safe |
 | Item component removal | `ItemSpec.Builder#remove(DataComponentType)` | raw `data(...)` could only assign | closed: `remove`/`reset` map to `ItemStack#unsetData`/`resetData` and are recorded in the snapshot |
-| Typed persistent-data markers | `marker(NamespacedKey, PersistentDataType, value)` | a single string marker | non-goal: ADR-0023 keeps Data Components as the item contract; typed PDC values stay consumer-side |
+| Typed persistent-data markers | `marker(NamespacedKey, PersistentDataType, value)` | a single string marker | closed in `0.10.0`: plugin-namespaced `Pdc.Key`/`Pdc.View` cover item metadata, entities/players, tile states, chunks and worlds, with `Pdc.Json` for storage-level JSON; Data Components remain the item contract (ADR-0023, ADR-0028) |
 | GUI placement helpers | `SlotUtils`, grid widgets | raw slot index only | partially closed: `Menu.Builder.button(row, column, ...)` and `fillBorder(...)`; the declarative layer stays a non-goal |
 | Transaction result | `DataOperator#transaction(Callable<R>)` | `Consumer` only | closed: `DataStore.transactionReturning(Function)` (a separate method, because an overload would be ambiguous) |
 | Form initial value | `SliderInput`/`ToggleInput` initial values | no text initial | closed: `Form.TextField.initial` and `Form.Builder.text(..., initial)` |
@@ -87,10 +87,10 @@ but does not belong in this batch; **non-goal** means Zero deliberately does not
 | [0.7.0](../releases/0.7.0.md) | Scoped signals, initial configuration hook and closeable cache values | `SignalShopScenarioTest`, `ZeroConfigReloadHookTest`, `PlayerCacheRegistryTest` |
 | [0.8.0](../releases/0.8.0.md) | Explicit declarations, plain JavaPlugin entry and lazy services | `ProgressiveAdoptionTest` |
 | 0.9.0 (released 2026-12-15) | UltiTools temporary listeners with instance-owned cleanup, a deadline and the `ListenerRegistrar` port; explicit Paper/Folia execution contexts and result chains | `TemporaryListenersTest`, `BukkitListenerRegistrarTest`, `ZeroTemporaryListenerTest`, `ExecutionImplTest`, `BukkitExecutionServiceTest` |
-| 0.10.0 (2026-12-16) | Typed data-component fields, component removal/reset, modern custom model data, enchantments, value equality and 1..99 stacks, with two appended controlled platform types (ADR-0023); resource scopes that own listeners, tasks, commands and signals, with runtime command registration (ADR-0024); the audit-remediation fixes recorded in the [0.10.0 release notes](../releases/0.10.0.md) | `ItemDataComponentsTest`, `ItemJsonSnapshotTest`, `ItemIntegrationTest`, `ZeroScopeTest`, `ZeroScopeIntegrationTest`, `BukkitScopedCommandTest` |
+| 0.10.0 (2026-12-16) | Typed data-component fields, component removal/reset, modern custom model data, enchantments, value equality and 1..99 stacks, with two appended controlled platform types (ADR-0023); resource scopes that own listeners, tasks, commands and signals, with runtime command registration (ADR-0024); plugin-scoped typed PDC keys, read-only views, holder commit semantics and a JSON codec for item metadata, entities/players, tile states, chunks and worlds (ADR-0028); the audit-remediation fixes recorded in the [0.10.0 release notes](../releases/0.10.0.md) | `ItemDataComponentsTest`, `ItemJsonSnapshotTest`, `ItemIntegrationTest`, `PdcTest`, `PdcJsonTest`, `JsonStrictnessTest`, `ZeroScopeTest`, `ZeroScopeIntegrationTest`, `BukkitScopedCommandTest` |
 
 The [drift audit](current-tree.md#5-drift-audit-2026-12-09) records structural differences.
-Use the [API reference](../../website/content/docs/en/api-reference/index.mdx) for current signatures.
+Use the [API reference](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/api-reference/index.mdx) for current signatures.
 
 ## 4. What remains deliberately absent
 
@@ -101,6 +101,6 @@ Use the [API reference](../../website/content/docs/en/api-reference/index.mdx) f
 | Test kit | a separate artifact and distribution channel, not a method on the library | [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md) §9 |
 | `saveBeforeRemove` for `@PlayerCache` | persistence belongs to the data slice; a cache is memory-only by contract | [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md) §2.4 |
 | Command validator/AOP chain, `@ExceptionCatch` | an interceptor layer would add an agent or a proxy contract; typed failures remain explicit | this page |
-| `@CmdSuggest` annotation scanning | the named provider covers the same use without scanning consumer methods | [`../migration/ultitools.md`](../migration/ultitools.md) |
+| `@CmdSuggest` annotation scanning | the named provider covers the same use without scanning consumer methods | [`../migration/ultitools.md`](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/migration/ultitools.md) |
 | Brigadier backend | the `CommandMap` backend is the v1 contract; a second backend needs a registration comparison | [`../zero-design.md`](../zero-design.md) §9 `Q-12` |
 | Module loader, cloud, panel, AOP, economy/mail/teleport | outside the library boundary | [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md) §9 |

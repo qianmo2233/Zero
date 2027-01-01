@@ -1,120 +1,194 @@
-# Zero
+# ![Zero](docs/assets/zero.svg)
 
-[![CI](https://github.com/qianmo2233/Zero/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/qianmo2233/Zero/actions/workflows/ci.yml)
-[![Java 25](https://img.shields.io/badge/Java-25-orange)](COMPATIBILITY.md)
-[![Paper 26.3](https://img.shields.io/badge/Paper-26.3-blue)](COMPATIBILITY.md)
-[![Folia](https://img.shields.io/badge/Folia-supported-blueviolet)](COMPATIBILITY.md)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+<div align="center">
 
-[简体中文](README.zh-CN.md) · [Documentation](https://qianmo2233.github.io/Zero/) · [Quick start](docs/quickstart.md) · [API reference](website/content/docs/en/api-reference/index.mdx) · [Changelog](CHANGELOG.md)
+**A Java toolkit for Paper and Folia plugins**
 
-Zero is a Java library for **Paper and Folia plugin authors**. Start with a single
-typed command in a `JavaPlugin`. Add configuration, localized messages, menus or persistent data as
-you need them. Each plugin owns its own instance. Zero requires no companion plugin, global registry
-or additional third-party runtime libraries beyond what the server provides.
+[![CI][ci-badge]][ci]
+[![Java 25][java-badge]][compat]
+[![Paper 26.3][paper-badge]][compat]
+[![Folia supported][folia-badge]][folia]
 
-Paper and Folia differences stay explicit. `zero.executors()` provides global, asynchronous, region
-and entity contexts, and an `Execution` chain returns an asynchronous result to the owning player or
-entity context without pretending that every region shares one thread.
+[**简体中文**](README.zh-CN.md) · [Quick start](#quick-start) · [Existing plugins](#existing-plugins) · [Examples](#examples) · [API reference][api] · [Docs](https://qianmo2233.github.io/Zero-Docs/)
 
-This checkout targets **0.10.0** and **JDK 25**. The API is experimental before 1.0.
-Check [compatibility](COMPATIBILITY.md) for the exact Paper build and
-[Folia thread ownership](website/content/docs/en/%28documentation%29/advanced/folia-and-regions.md) before choosing a server.
+</div>
 
-## Run a first command on Paper
+Give your Minecraft plugin typed commands, validated YAML, localized messages, menus and persistent
+data. Each plugin owns its own `Zero` instance. Server owners only install your plugin JAR.
 
-The [quick start](docs/quickstart.md) builds a plugin that answers `/hello Alex` with
-**Hello, Alex!** It includes the Maven project, both Java files, a message catalog and a
-`plugin.yml` with `api-version: '1.21'`. The plugin shades Zero into its own JAR.
+[Custom recipes](docs/recipes.md) use Core for native recipes and the optional [Zero Ultraft](examples/zero-ultraft) module for conditions, dynamic results and per-slot consumption.
 
-To build the same project straight from the tutorial, run these commands in a fresh checkout
-with JDK 25, Python 3 and unzip. The wrapper supplies Maven.
+> [!IMPORTANT]
+> [0.11.0 downloads and setup](https://github.com/qianmo2233/Zero/releases/tag/0.11.0) are available on GitHub only.
+> This version is unavailable on Maven Central. Install locally and shade Zero into your plugin.
 
-```bash
-./mvnw -B -ntp install
-python3 scripts/quickstart.py
-unzip target/hello-zero.zip -d target
-./mvnw -B -ntp -f target/hello-zero/pom.xml package
-```
+## Quick start
 
-Copy **only** `target/hello-zero/target/hello-zero-1.0.0.jar` to the stopped test server's
-`plugins/` directory. Start Paper and enter `hello Alex` in the console. To customize the
-greeting, edit `plugins/HelloZero/messages/en.yml` and restart. Extract the ZIP outside
-`target/` before working on your own plugin, since a root `clean` removes that directory.
-
-## Add Zero to an existing plugin
-
-Pick one distribution from the Maven group `dev.akinova` and one way to load it.
-
-| Server target | Artifact | Main class |
-| --- | --- | --- |
-| Paper and Folia, backend selected at startup | `zero-paper` | `extends ZeroPlugin` |
-
-- [Shade and relocate](docs/quickstart.md#package-zero-with-maven-shade) for a self-contained
-  plugin. A local `./mvnw install` makes the checkout available to your plugin build.
-- [Paper libraries](docs/quickstart.md#paper-libraries) and a
-  [Paper plugin loader](docs/quickstart.md#paper-plugin-loader) use `provided` scope.
-  Confirm the server's repository can resolve the selected version before deployment.
-  Zero itself never downloads dependencies.
-
-The tutorial uses `ZeroPlugin` to manage startup, scan the main package and close the instance.
-If you already extend `JavaPlugin`, replace just the tutorial's main class with this one.
-Keep its [HelloCommand and resources](docs/quickstart.md#2-create-the-plugin).
+Type `/hello Alex` and get **Hello, Alex!** Put this class in the same package as your
+`ZeroPlugin` main class. Zero discovers the command at startup, binds `<name>` to a Java
+parameter and generates help. Leave `commands` out of `plugin.yml`.
 
 ```java
-package com.example.hellozero;
-
-import dev.akinova.zero.Zero;
-import dev.akinova.zero.platform.paper.PaperPlatform;
-import java.io.File;
-import org.bukkit.plugin.java.JavaPlugin;
-
-public final class HelloZero extends JavaPlugin {
-    private Zero zero;
-
-    @Override
-    public void onEnable() {
-        if (!new File(getDataFolder(), "messages/en.yml").exists()) {
-            saveResource("messages/en.yml", false);
-        }
-        zero = Zero.builder(this, PaperPlatform.create(this))
-                .command(HelloCommand.class)
-                .enable();
-    }
-
-    @Override
-    public void onDisable() {
-        if (zero != null) {
-            zero.close();
-            zero = null;
-        }
+@Command(name = "hello")
+public final class HelloCommand {
+    @Subcommand("<name>")
+    public void hello(CommandSender sender,
+                      @Arg("name") String name) {
+        sender.sendMessage("Hello, " + name + "!");
     }
 }
 ```
 
-The manual builder scans only when you call `scan(...)`. Declare individual classes with
-`command`, `component` and `config` or combine them with a scan. The same class is installed once.
-[Incremental adoption](website/content/docs/en/%28documentation%29/getting-started/progressive-adoption.md) covers first use,
-thread requirements and the two-argument builder for custom platforms.
+### Run it on Paper
 
-## Find a working example
+The [HelloZero tutorial][quickstart] moves the greeting into a YAML file and bundles Zero with
+Maven Shade. With **JDK 25**, Python 3 and `unzip`, [package the example](scripts/quickstart.py)
+from the root of a fresh Zero checkout.
 
-| Task | Guide | Code or reference |
-| --- | --- | --- |
-| Parse commands and inject a YAML model | [Commands](website/content/docs/en/%28documentation%29/guides/commands.md) · [Configuration](website/content/docs/en/%28documentation%29/guides/configuration.md) | [Plain JavaPlugin](examples/zero-plain/README.md) |
-| Translate messages and display items | [Messages](website/content/docs/en/%28documentation%29/guides/messages.md) · [Items](website/content/docs/en/%28documentation%29/guides/items.md) | [Demo plugin](examples/zero-demo/README.md) |
-| Save and query JSON rows | [Data](website/content/docs/en/%28documentation%29/guides/data.md) | [Repository and transactions](website/content/docs/en/api-reference/data.mdx) |
-| Use MySQL, PostgreSQL, SQLite or MongoDB | [Zero Database](docs/database.md) | [Explicit migrations](docs/database.md#explicit-migrations) |
-| Refresh a menu as stock changes | [Menus and dialogs](website/content/docs/en/%28documentation%29/guides/menus-and-dialogs.md) · [Signals](website/content/docs/en/%28documentation%29/guides/signals.md) | [Cookbook](docs/cookbook.md) |
-| Schedule work or select online players | [Scheduling](website/content/docs/en/%28documentation%29/guides/scheduling.md) · [Selection](website/content/docs/en/%28documentation%29/guides/selection.md) | [Threading](website/content/docs/en/%28documentation%29/core-concepts/runtime-and-threading.md) |
-| Wait for a player's next click or block selection | [Scheduling and listeners](website/content/docs/en/%28documentation%29/guides/scheduling.md) | [Cookbook](docs/cookbook.md) |
-| Diagnose a failure | [First-run checks](website/content/docs/en/%28documentation%29/getting-started/troubleshooting.md) · [Error handling](website/content/docs/en/%28documentation%29/guides/errors.md) | [Error codes](docs/error-codes/README.md) |
-| Upgrade a plugin | [UltiTools migration](docs/migration/ultitools.md) · [Zero upgrades](docs/deprecation.md) | [0.10.0 notes](docs/releases/0.10.0.md) |
+```bash
+./mvnw -pl :zero-paper -am install
+python3 scripts/quickstart.py
+unzip target/hello-zero.zip -d target
+./mvnw -f target/hello-zero package
+```
 
-## Work on Zero
+1. Stop your test server. Copy **only** `target/hello-zero/target/hello-zero-1.0.0.jar` into `plugins/`.
+2. Start Paper. Run `hello Alex` in the console or `/hello Alex` in game.
+3. Try `/hello help` to see the usage that Zero generated from the route.
 
-Run `./mvnw -B -ntp clean verify` with JDK 25. The library JAR is built under
-`zero-distribution/zero-paper/target/`, together with the advisory `structure-report.md`. The [repository map](docs/architecture/current-tree.md) explains the
-module boundaries and how they map to the public API.
+<details>
+<summary><strong>Change the greeting without rebuilding</strong></summary>
 
-[Documentation map](docs/README.md) · [Build and checks](PROJECT.md) · [Contributing](CONTRIBUTING.md) · [Docs site](website/README.md) · [MIT license](LICENSE)
+Edit `plugins/HelloZero/messages/en.yml` on the server and restart Paper.
+
+```diff
+ hello:
+-  greeting: "<green>Hello, <name>!</green>"
++  greeting: "<gold>Welcome, <name>!</gold>"
+```
+
+Run `/hello Alex` again. You should see **Welcome, Alex!** in gold. To keep developing the plugin,
+extract `target/hello-zero.zip` outside this checkout first. Maven's `clean` removes `target/`.
+
+</details>
+
+> [!NOTE]
+> [Zero **0.11.0**](CHANGELOG.md) targets Paper `26.3.build.258-stable` and Folia builds with the same Paper API.
+> The sample's `api-version: '1.21'` in `plugin.yml` does not guarantee support for older servers.
+> The public API is experimental before 1.0. Check [compatibility][compat] before upgrading.
+
+## Existing plugins
+
+Keep your `JavaPlugin` main class. [Zero Plain][plain] copies its message catalog, then registers
+one command and one configuration model in `onEnable()`. This skips package scanning.
+
+```java
+var platform = PaperPlatform.create(this);
+zero = Zero.builder(this, platform)
+        .command(GreetCommand.class)
+        .config(PlainConfig.class)
+        .enable();
+```
+
+Store the instance in a field and call `zero.close()` in `onDisable()` if startup succeeded.
+See [PlainPlugin.java][plain-source] for the full lifecycle or [add package scanning][adoption] later.
+
+<details>
+<summary><strong>Maven dependency and packaging options</strong></summary>
+
+Paper and Folia both use `dev.akinova:zero-paper:0.11.0`. Zero selects the backend at startup.
+The first command in the [quick start](#quick-start) installs this version locally.
+
+```xml
+<dependency>
+  <groupId>dev.akinova</groupId>
+  <artifactId>zero-paper</artifactId>
+  <version>0.11.0</version>
+</dependency>
+```
+
+Choose **one** way to put Zero on the plugin classpath.
+
+| Method | How Zero reaches the server |
+| --- | --- |
+| [Maven Shade](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md#package-zero-with-maven-shade) | Keep compile scope and relocate `dev.akinova.zero` inside your plugin JAR. This works with a local build. |
+| [Paper libraries][libraries] | Set scope to `provided` and list the coordinate under `libraries` in `plugin.yml`. |
+| [Paper plugin loader](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md#paper-plugin-loader) | Set scope to `provided` and resolve the coordinate in the loader declared in `paper-plugin.yml`. |
+
+For both server-side options, Paper needs a repository that serves the exact version. It uses
+its own cache. Zero itself never downloads dependencies.
+
+</details>
+
+## Paper and Folia
+
+When a player joins, capture their UUID on the player's thread. Here, your `loadGreeting`
+function reads a string from a database on a worker thread. `thenOn` schedules the reply on
+the thread that owns the player.
+
+```java
+var id = player.getUniqueId();
+zero.executors()
+        .async(() -> loadGreeting(id))
+        .thenOn(player, player::sendMessage);
+```
+
+```mermaid
+flowchart LR
+    read["async()"] --> send["thenOn(player, …)"]
+    send -->|Paper| main["Main thread"]
+    send -->|Folia| region["Player's region"]
+    classDef work fill:#29295d,stroke:#898ad6,color:#fff
+    classDef owner fill:#ffdfbd,stroke:#d78b64,color:#42243d
+    class read,send work
+    class main,region owner
+```
+
+If the player leaves before delivery, Zero skips the callback. For block changes, use
+`region(location)`. On Folia, the global thread cannot access arbitrary players or chunks.
+Review [region ownership][folia] before declaring `folia-supported: true`.
+
+## Examples
+
+Run [Zero Demo][demo] on a Paper test server. Select a command to see its Java source.
+
+| Command | Try it in game |
+| :--- | :--- |
+| [`/home`][home] | Save a location with `/home set base`. Type `/home tp ` and press <kbd>Tab</kbd> to suggest home names. |
+| [`/shop`][shop] | Browse the pages of the shop menu and click an item to take it. |
+| [`/kit`][kit] | Run `/kit save` with an item in your main hand. Restart the server and restore it with `/kit give`. |
+| [`/spawn`][spawn] | Run the command twice within three seconds to see the cooldown message. |
+
+Zero stores data in JSON by default. The optional [Zero Database](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/database.md) library
+adds SQLite, MySQL, PostgreSQL and MongoDB with explicit migrations.
+
+[Guides][guides] · [Core concepts][concepts] · [Cookbook](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/cookbook.md) · [Troubleshooting][trouble] · [Error codes](docs/error-codes/README.md) · [UltiTools migration](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/migration/ultitools.md)
+
+## Contributing
+
+Run `./mvnw -B -ntp clean verify` with JDK 25. The library JAR and `structure-report.md` appear
+in `zero-distribution/zero-paper/target/`.
+
+[Contributing guide](CONTRIBUTING.md) · [Build checks](PROJECT.md) · [Repository map](docs/architecture/current-tree.md) · [Documentation](docs/README.md) · [Site development](https://github.com/qianmo2233/Zero-Docs/blob/main/website/README.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+
+[ci]: https://github.com/qianmo2233/Zero/actions/workflows/ci.yml
+[ci-badge]: https://github.com/qianmo2233/Zero/actions/workflows/ci.yml/badge.svg?branch=main
+[java-badge]: https://img.shields.io/badge/Java-25-ffba75?labelColor=29295d
+[paper-badge]: https://img.shields.io/badge/Paper-26.3-9dcaff?labelColor=29295d
+[folia-badge]: https://img.shields.io/badge/Folia-supported-aca9ff?labelColor=29295d
+[compat]: COMPATIBILITY.md
+[quickstart]: https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md
+[api]: https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/api-reference/index.mdx
+[adoption]: https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/progressive-adoption.mdx
+[folia]: https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/advanced/folia-and-regions.mdx
+[guides]: https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/guides/index.mdx
+[concepts]: https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/core-concepts/index.mdx
+[trouble]: https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/troubleshooting.mdx
+[plain]: examples/zero-plain/README.md
+[plain-source]: examples/zero-plain/src/main/java/com/example/zeroplain/PlainPlugin.java
+[libraries]: examples/zero-demo-libraries/README.md
+[demo]: examples/zero-demo/README.md
+[home]: examples/zero-demo/src/main/java/com/example/zerodemo/HomeCommand.java
+[shop]: examples/zero-demo/src/main/java/com/example/zerodemo/ShopCommand.java
+[kit]: examples/zero-demo/src/main/java/com/example/zerodemo/KitCommand.java
+[spawn]: examples/zero-demo/src/main/java/com/example/zerodemo/SpawnCommand.java

@@ -1,10 +1,20 @@
 # Compatibility policy
 
-Status: pre-1.0. Baseline: `0.10.0` (resource scopes, item data components and audit remediation). Owner: release owner. Review: every release.
+Status: pre-1.0. Baseline: `0.11.0` (native recipes and Zero Ultraft). Owner: release owner. Review: every release.
 
 Use this policy to choose a server and artifact, plan upgrades, or decide which operations can
-run on a live server. See the [quick start](docs/quickstart.md) for installation and the
+run on a live server. See the [quick start](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md) for installation and the
 [error catalog](docs/error-codes/README.md) for recovery steps.
+
+- **Platform:** Paper `26.3.build.258-stable` and Folia builds exposing the same Paper API; Java 25;
+  Adventure `5.2.0` supplied by the server.
+- **Artifacts:** `zero-paper` is the only required artifact and selects the Paper or Folia backend at
+  runtime. `zero-ultraft` adds optional station rules for [custom recipes](docs/recipes.md).
+  `zero-database` is an optional companion for SQL and MongoDB stores.
+- **API status:** the `0.11.0` surface is experimental in `0.x`, with 116 top-level and 38 nested
+  public types inside the 116/40 budgets.
+- **Runtime rule:** global-thread work is the default. Folia region and entity state needs the
+  explicit `zero.executors()` contexts; blocking database I/O runs on a worker thread.
 
 [Platform](#1-platform-baseline) · [API behavior](#2-status-of-the-public-api) ·
 [Deployment](#3-access-modes) · [Reload](#5-reload-semantics) ·
@@ -13,45 +23,59 @@ run on a live server. See the [quick start](docs/quickstart.md) for installation
 
 ## 1. Platform baseline
 
-| Item | Supported | Checked by |
+| Item | Supported | Verified by |
 | --- | --- | --- |
-| Server | Paper `26.3.build.258-stable` and Folia builds exposing the same Paper API, including `io.papermc.paper.threadedregions.scheduler` | Build dependency, MockBukkit activation tests, Folia runtime tests and the real-server smoke scripts (CI runs them when a download URL is configured; otherwise the self-contained bundle check runs and the real server step is marked SKIPPED) |
+| Server | Paper `26.3.build.258-stable` and Folia builds exposing the same Paper API, including `io.papermc.paper.threadedregions.scheduler` | Build dependency, activation tests, Folia runtime tests and the smoke scripts (see below) |
 | Java | 25 | Enforcer `[25,26)` |
-| Text | Adventure `5.2.0` (provided by Paper/Folia) | dependency policy |
-| Minecraft API version | `1.21` (declared by consumer plugins) | sample `plugin.yml` |
+| Text | Adventure `5.2.0` (provided by Paper/Folia) | Dependency policy |
+| Minecraft API version | `1.21` | Declared by consumer plugins; example `plugin.yml` |
 | Artifact | `zero-paper` (Paper and Folia, backend selected at runtime) | `PublishArtifactIT`, `RelocationIT` |
-| Optional artifact | `zero-database` (JDBC and MongoDB stores, explicit migrations; selected explicitly) | `PublishArtifactIT`, SQLite/unit tests |
+| Optional artifact | `zero-ultraft` (custom crafting rules and station events) | `PublishArtifactIT` and [station checks](docs/recipes.md) |
+| Optional artifact | `zero-database` (JDBC and MongoDB stores, explicit migrations; selected explicitly) | `PublishArtifactIT`, SQLite live tests and database adapter tests |
 
 The server promise covers only this Paper API baseline. The `api-version` field in a plugin
 descriptor alone does not establish compatibility with older servers. Extending the baseline
 requires a test matrix and a separate decision.
 
+Verification has two layers. The smoke scripts always build and validate the self-contained demo
+bundle. When a server download URL is configured, they also start that server, wait for the smoke
+command to report `ZERO-SMOKE OK` and require a clean stop; a missing download URL is reported as an
+explicit skipped real-server step instead of a silent pass. A passing build alone therefore does not
+establish that a particular server binary was exercised. The 0.10.0 audit additionally ran the bundle
+on Paper `26.3.build.258` and Folia 26.3 build 31; see [benchmarks](docs/benchmarks.md) for what those
+runs covered. For the optional database artifact, SQLite is exercised by live tests; MySQL,
+PostgreSQL and MongoDB are covered at unit/fixture level only.
+
 Folia uses the same API with a different runtime backend. `Scheduler.sync` submits work to the
 global region scheduler and `Scheduler.runAsync*` uses the async scheduler. `zero.executors()`
 adds explicit region and entity contexts on top of the same API; entity and region ownership still
 apply, and using an executor does not make cross-region or global state safe. See
-[Folia and region scheduling](website/content/docs/en/%28documentation%29/advanced/folia-and-regions.md) before declaring
-`folia-supported: true`. The real-server CI steps depend on configured download URLs. A passing
-build alone does not establish that a particular server binary was exercised; CI runs the
-self-contained-bundle check unconditionally and reports a missing download URL as an explicit
-skipped real-server step.
+[Folia and region scheduling](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/advanced/folia-and-regions.mdx) before declaring
+`folia-supported: true`.
 
 ## 2. Status of the public API
 
 The [API index](compatibility/api-index.json) records the status of every public type, including
 public nested types such as builders, registration handles, failure records and value variants. The
-`0.10.0` surface is **experimental**. The progressive entry methods on `Zero` and `ZeroBuilder`
-reuse the existing types. `ApiIndexTest` enforces two budgets: **112 top-level types**
+`0.11.0` surface is **experimental**. The progressive entry methods on `Zero` and `ZeroBuilder`
+reuse the existing types. The build enforces two budgets: **116 top-level types**
 ([ADR-0010](docs/adr/0010-api-budget-and-v02-surface.md)) and **40 nested public types**
 ([ADR-0025](docs/adr/0025-nested-api-budget.md)); ADR-0027 raises the top-level budget for the
-optional `data.database` extension package. Both counts are reported in the index, and a public
-type in a package without a layer/slice assignment is rejected. The `0.10.0` index reports
-**109 top-level + 26 nested = 135 public types**. Nested public types carry `@since`, Javadoc and
+optional `data.database` extension package, and ADR-0028 adds the PDC surface. [ADR-0029](docs/adr/0029-recipes-and-ultraft.md) adds recipes and the optional Ultraft artifact. The `0.11.0` index reports
+**116 top-level + 38 nested = 154 public types**. Nested public types carry `@since`, Javadoc and
 status like top-level types. Packages ending in `.internal` carry no compatibility guarantee.
 
 For a version-by-version account, use the [changelog](CHANGELOG.md) and
-[migration ledger](docs/deprecation.md). The [API reference](website/content/docs/en/api-reference/index.mdx)
+[migration ledger](docs/deprecation.md). The [API reference](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/api-reference/index.mdx)
 covers the current signatures.
+
+### Recipes and Zero Ultraft
+
+Native recipes, including brewing and transmutation, use `zero-paper` alone. The optional
+`dev.akinova:zero-ultraft` artifact must match the Core version. Register and close on the
+global thread. Only annotated methods with `reloadable = true` rebuild after a configuration
+reload. Registration keys are plugin-local. Removing a native recipe may clear player discoveries.
+See [recipe contracts and examples](docs/recipes.md) for callbacks and equipment behavior.
 
 ### 2.1 Command declarations and errors
 
@@ -103,29 +127,38 @@ covers the current signatures.
   timing is 0.5 s in, 3 s stay and 1 s out. Explicit durations must be nonnegative. Pass
   `Text.plain("")` for a blank subtitle.
 - `Messages.has(MessageKey)`/`has(String)` report whether the loaded catalog defines the path in any
-  locale. Missing keys still render as the key and never throw.
+  locale. That check is catalog-wide: a key present only in another locale reports `true`, while
+  rendering it for a recipient whose locale chain does not define it produces the raw key. The
+  locale-aware `has(key, audience)` and `has(key, locale)` overloads follow the recipient's
+  fallback chain, and `renderOrDefault`/`sendOrDefault` use that per-recipient check. Missing keys
+  still render as the key and never throw.
 - `Messages.send`, `render` and `sendActionBar` accept a catalog path string in addition to a
   `MessageKey`/`Text`. The path is resolved in the plugin namespace.
 
 ### 2.3 Data and UI
 
-- A table opened for the first time inside `zero.dataStore().transaction(...)` joins that
-  transaction's snapshot and commits or rolls back with it.
-- Closing the store (or `Zero.close()`) with an unfinished manual transaction rolls it back before
-  the shutdown flush, so uncommitted rows are never persisted. A commit rewrites only the tables
-  the transaction touched.
+- On the JSON store, a table opened for the first time inside `zero.dataStore().transaction(...)`
+  joins that transaction's snapshot and commits or rolls back with it. Database backends use a real
+  JDBC transaction or MongoDB session instead; see
+  [Persistence and capacity](#6-persistence-and-capacity-json-default-optional-database-backends).
+- Closing the JSON store (or `Zero.close()`) with an unfinished manual transaction rolls it back
+  before the shutdown flush, so uncommitted rows are never persisted; a commit rewrites only the
+  tables the transaction touched. A database store aborts open transactions on close and commits
+  only on `commit()`, with no deferred writer.
 - `Repository.findFirst(query)` takes the first result inside the ordered query window.
   `exists(query)` tests `count(query) > 0` across all matching rows, ignoring the window.
 - `DataStore.transactionReturning(Function)` returns the callback result after commit.
-  `transaction(Consumer)` takes a callback without a result. Both restore the in-memory snapshots
-  if the callback throws. See [writes and recovery](#writes-and-recovery) for commit failures.
+  `transaction(Consumer)` takes a callback without a result. Both roll back when the callback
+  throws: the JSON store restores its in-memory snapshots, while SQL and MongoDB roll back the real
+  transaction. See [writes and recovery](#writes-and-recovery) for commit failures.
 - `Query.limit(int)` and `Query.offset(int)` form a result window after filtering and ordering.
   `query` returns the window, `page` pages inside it, `count` ignores it and `deleteAll(Query)`
-  respects it. `Op.LIKE` compares string columns case-insensitively with `%` and `_`. There is
-  no escape character and non-string values never match. Query values are validated against the
-  column type: fractional values for integral columns and non-scalar values are errors rather than
-  silent matches, equality against a null id returns no rows, and enum columns sort by constant
-  name.
+  respects it. `Op.LIKE` matches string columns case-insensitively with `%` and `_` (no escape
+  character; SQLite folds ASCII only). Query values are validated against the column type: the JSON
+  store returns no matches for fractional values on integral columns, non-scalar shapes and null
+  equality, while SQL and MongoDB reject invalid operands with `IllegalArgumentException` (use
+  `IS_NULL`/`IS_NOT_NULL` for null checks). `NOT_EQUAL` matches stored nulls on every backend, and
+  enum columns sort by constant name.
 - `Menu.Builder.onClose(...)` runs once when the session ends through a player close,
   `UiService.close`, a player quit, `open` replacing the session, or a size-changing `update`.
   A same-size in-place `UiService.update` does not call it. `Zero.close()` closes open menu
@@ -147,10 +180,15 @@ covers the current signatures.
   in place without a close/open cycle.
 - `UiService.isOpen(Player)` and `UiService.current(Player)` expose the session. The returned
   `Menu` is the immutable value last opened or updated.
-- `Confirm` and `Form` disable Escape dismissal, so the cancel button is the only dismissal path
-  and exactly one of the confirm/cancel callbacks runs. A `Notice` can still be dismissed with
-  Escape. `Form.Builder.onCancel(...)` therefore runs when the dialog's cancel button is pressed;
-  a blank required field opens the form again without invoking the cancellation callback.
+- `Confirm` and `Form` disable Escape dismissal, so pressing either dialog button runs exactly one
+  of the confirm/cancel callbacks and no keyboard shortcut bypasses them. This guarantee covers
+  the dialog buttons only: if the dialog is closed another way — the player quits, the plugin
+  opens another menu or dialog, `UiService.close` runs, or `Zero.close()` runs — neither callback
+  runs. Clean up pending state in a session or scope, not only in `onCancel`. A `Notice` can still
+  be dismissed with Escape. `Form.Builder.onCancel(...)` runs when the dialog's cancel button is
+  pressed; a blank required field opens the form again without invoking the cancellation callback.
+- Paper dialog button callbacks are single-use with a 10-minute lifetime. Treat dialogs as
+  short-lived prompts and re-open them instead of relying on a button remaining valid.
 - `Form.TextField.initial` pre-fills the dialog input. A cleared optional field submits its
   blank answer even when an initial value was supplied. The three-argument constructor creates a
   field with an empty initial value. Number answers use the shortest decimal form of the Paper
@@ -189,7 +227,7 @@ covers the current signatures.
   `async = true` for worker execution. Folia normalises a zero initial delay on a global repeating
   task to one tick; a zero delay on an async repeating task stays zero.
 - See [reload semantics](#5-reload-semantics) for timing changes and failures. The
-  [threading guide](website/content/docs/en/%28documentation%29/core-concepts/runtime-and-threading.md) covers service access
+  [threading guide](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/core-concepts/runtime-and-threading.mdx) covers service access
   and asynchronous callbacks.
 
 ### 2.5 Selection
@@ -217,9 +255,10 @@ covers the current signatures.
   target's owning region; observe the server's region and entity ownership requirements as well.
 - `PlayerHandle#execute` and `EntityHandle#execute` resolve the target on the global thread or the
   target's owning region and then queue the action on the owning context. They fail with
-  `ZERO-5005` on any other thread and with `NoSuchElementException` when the target is absent.
-  Folia region handlers that already hold the live `Player` or `Entity` should use
-  `zero.executors().entity(entity)` instead.
+  `ZERO-5005` on any other thread. On the global thread an absent target throws
+  `NoSuchElementException`; on a region thread it also fails with `ZERO-5005`, because ownership of
+  an absent target cannot be verified. Folia region handlers that already hold the live `Player` or
+  `Entity` should use `zero.executors().entity(entity)` instead.
 - After `Zero.close()`, live queries, handle access and the service factories fail with
   `ZERO-5002`. A snapshot or single selection captured before close keeps its frozen membership and
   remains readable, but the captured server objects still follow the server's thread rules.
@@ -268,7 +307,7 @@ covers the current signatures.
   `onZeroEnabled` or `onZeroDisabled` throws.
 - A plain `JavaPlugin` calls `Zero.builder(this, PaperPlatform.create(this))` and owns `close()`,
   or implements `PlatformFactory` to use the one-argument builder. The
-  [lifecycle guide](website/content/docs/en/%28documentation%29/core-concepts/lifecycle.md) shows both shutdown paths.
+  [lifecycle guide](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/core-concepts/lifecycle.mdx) shows both shutdown paths.
 - `ZeroBuilder.scan(...)` is optional. `enable()` with no scan and no declaration is valid and
   creates an instance whose services start on first use. `ZeroPlugin` still scans its main-class
   package by default.
@@ -346,8 +385,8 @@ covers the current signatures.
   `Optional` for absence. Callback failures are logged with `ZERO-5006` (or the original
   `ZeroException` code) and do not fail the completed execution.
 - `thenOn(Entity)` skips a retired entity. `thenOn(Handle)` resolves the handle on the global thread
-  or the target's owning region and skips an absent target; prefer the live entity overload to
-  avoid the extra hand-off. Cancellation cancels the upstream task and suppresses callbacks that
+  at delivery time and skips an absent target; prefer the live entity overload to avoid the extra
+  hand-off. Cancellation cancels the upstream task and suppresses callbacks that
   have not started; it does not interrupt a running supplier. A queued execution cancelled by
   `Zero.close()` or by `handle().cancel()` completes as cancelled: `isDone()` becomes true,
   success callbacks are skipped and `onError` receives a `CancellationException`. Cancelled,
@@ -362,7 +401,7 @@ covers the current signatures.
   action inline during registration, because a repeating action checks its own cancellation state
   on each tick.
 
-### 2.10 Item data components
+### 2.10 Item data components and typed persistent data
 
 - `ItemSpec` renders name, lore, glint, enchantments, tooltip hiding and custom model data through
   Paper data components. The typed fields are written to the JSON snapshot and restored by
@@ -395,6 +434,22 @@ covers the current signatures.
   `ItemMarker.forPlugin(plugin)` like the viewer render.
 - `ItemSpec` now has value equality over every attribute, including text templates and component
   values. A raw component value must have value equality of its own; Paper's component values do.
+- Typed persistent data for item metadata, entities (including players), tile states, chunks and
+  worlds lives in `Pdc` ([ADR-0028](docs/adr/0028-typed-pdc.md)). `Pdc.Key.of(plugin, name,
+  PersistentDataType)` creates a key in the plugin's namespace; `Pdc.View.of(holder)` returns a
+  read-only view and `Pdc.of(holder)` opens a writable handle whose `set`/`remove` commit item
+  metadata or a tile state's `update()` once. Reads return empty for absent, incompatible or
+  unreadable values.
+- `Pdc.Json.encode(plugin, view)` and `Pdc.Json.decode(plugin, json, target)` transfer only that
+  plugin's namespace. The version 1 format records built-in primitive storage types (booleans use
+  the byte storage, custom types use their supported primitive storage), supports nested
+  containers, rejects list storage, and validates the whole document before replacing the target's
+  plugin-scoped top-level keys. It caps documents at 64 nesting levels and 1 MiB, and nested PDC
+  containers at 30 levels.
+- The controlled platform allowlist gains `org.bukkit.persistence.PersistentDataType` and
+  `org.bukkit.block.TileState` (18 to 20 entries); Paper's `PersistentDataKey` and
+  `PersistentDataContainerView` stay internal. `ItemMarker`/`Items` marker keys and JSON snapshots
+  are unchanged.
 
 ### 2.11 Resource scopes
 
@@ -445,6 +500,10 @@ Install the consumer plugin in the server's plugins folder.
 | Artifact | Server | Platform entry |
 | --- | --- | --- |
 | `zero-paper` | Paper and Folia (Folia detected at runtime) | `extends dev.akinova.zero.platform.paper.ZeroPlugin` |
+
+`zero-database` is an optional companion artifact for SQL and MongoDB stores. Add it alongside
+`zero-paper` only when you select a backend with `ZeroBuilder.dataBackend(...)`; it is not a second
+platform entry or an alternative distribution.
 
 | Mode | Consumer change | First-start network | Relocatable |
 | --- | --- | --- | --- |
@@ -498,7 +557,23 @@ different declarations.
 JSON repository operations, including reads and transactions, use the global thread. JSON
 repository results contain live entities. Copy plain values before passing work to an async task.
 The optional `zero-database` backends perform blocking I/O and reject the global thread with
-`ZERO-3107`; use `zero.executors().async()`. See [Zero Database](docs/database.md).
+`ZERO-3107`; use `zero.executors().async()`. See
+[Zero Database](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-database/index.mdx).
+
+### Choosing a store
+
+| Need | Default JSON store | Optional `zero-database` |
+| --- | --- | --- |
+| One plugin on one server, within the capacity guidance below | Supported without setup or drivers | Not needed |
+| One data set shared by several servers, processes or tools | Not supported | SQLite, MySQL, PostgreSQL or MongoDB |
+| A transaction spanning tables with crash atomicity | In-memory rollback; commit writes each JSON file separately | SQL and replica-set MongoDB transactions; standalone MongoDB rejects `DataStore.transaction()` with `ZERO-3112` |
+| Blocking queries off the server thread | All operations use the global thread | Blocking operations must run off the global thread; the global thread is rejected with `ZERO-3107` |
+| Schema managed outside the plugin | Table shape is derived from the entity class | Explicit versioned migrations own tables, columns, indexes and collections |
+
+The two stores share the repository and fluent `Repository.query()` contracts, but differ in
+threads, transactions and schema ownership. Read
+[Zero Database](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-database/index.mdx) and its transaction limits
+before moving production data or switching backends.
 
 ### Storage and queries
 
@@ -513,11 +588,11 @@ The optional `zero-database` backends perform blocking I/O and reject the global
   the next available value above the current maximum for `Entity<Long>`. Integer values keep exact
   64-bit fidelity; `long` columns and `Long` identifiers do not pass through a `double`.
 - Keep tables within the recommended **100,000 rows or 50 MB per table**, whichever comes first.
-  These are planning guidelines from the [design record](docs/zero-design.md).
+  These are planning guidelines from the [seed design record](docs/zero-design.md).
   Measure your workload before approaching them. Zero ships JSON by default and an optional
   `zero-database` artifact with explicit schema migrations; drivers and pools stay with the
   plugin.
-  See [performance and capacity](website/content/docs/en/%28documentation%29/advanced/performance-and-capacity.md).
+  See [performance and capacity](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/advanced/performance-and-capacity.mdx).
 
 ### Writes and recovery
 
@@ -547,17 +622,23 @@ The optional `zero-database` backends perform blocking I/O and reject the global
 
 ### Optional database backends
 
-- Add `dev.akinova:zero-database`, supply the JDBC driver/`DataSource` or MongoDB
-  driver/`MongoClient`, and select it with `ZeroBuilder.dataBackend(...)`. MySQL, PostgreSQL,
-  SQLite and MongoDB are supported. No driver is bundled or loaded by Zero.
+- Add `dev.akinova:zero-database` at the same version as `zero-paper`, supply the JDBC
+  driver/`DataSource` or MongoDB driver/`MongoClient`, and select the store with
+  `ZeroBuilder.dataBackend(...)`. MySQL, PostgreSQL, SQLite and MongoDB are supported. No driver
+  is shaded into either artifact, and Zero never loads a driver, parses a JDBC URL or closes a
+  caller-owned connection source. The published `zero-database` POM declares no dependencies, so
+  it does not pull in `zero-paper` or a driver for you.
 - The fluent `Repository.query()` DSL is provided by core and works across all stores. Conditions
   are AND-only over scalar columns; result windows, ordering, count, exists and delete have the
   same semantics on JSON and database stores. Database queries are pushed down with bound
   parameters.
 - Schema changes require explicitly registered migrations (`database.migrations().scan(...)`
   followed by `run()`), with `down` and `revertLast()` only in a maintenance window. Zero never
-  creates or alters tables/collections from entity classes. Swapping backends does not migrate
-  existing JSON data.
+  creates or alters tables/collections from entity classes, and entity declarations never infer
+  migrations. Migration history lives in the reserved `zero_migrations` table or collection. A
+  failed or interrupted migration leaves a dirty history row that blocks later `run()` calls until
+  an operator repairs the schema and history; `run()` never retries a failed migration on its own.
+  Swapping backends does not migrate existing JSON data: export and import, or start fresh.
 - SQL and MongoDB transactions are real and bound to the opening thread. MongoDB deployments
   that are standalone reject `DataStore.transaction()` with `ZERO-3112`. Switching backends,
   recovery from a dirty migration history and choosing schema constraints are operator actions;
@@ -599,6 +680,6 @@ Default UI labels use plain English. For a `Confirm`, supply localized values wi
   region and entity work must use the explicit `zero.executors()` contexts. Cross-version
   CraftBukkit or NMS reflection is also out of scope.
 - Plugin modules, cloud services, control panels, admin commands, agents and AOP transactions.
-- Built-in economy, teleport, mail or notification services. The [cookbook](docs/cookbook.md)
+- Built-in economy, teleport, mail or notification services. The [cookbook](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/cookbook.md)
   shows how to implement these in a consumer plugin.
-- Reactive declarative GUIs, bStats and a separate testkit in 1.0.
+- Not planned for 1.0: reactive declarative GUIs, bStats and a separate testkit.

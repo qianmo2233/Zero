@@ -2,7 +2,29 @@
 
 This log follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The [compatibility policy](COMPATIBILITY.md) describes the experimental 0.x API.
-See [release notes](website/content/docs/en/development/releases/index.md) for upgrade steps.
+See [release notes](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/development/releases/index.mdx) for upgrade steps.
+
+## [0.11.0] - 2027-01-01
+
+[Release notes and installation](docs/releases/0.11.0.md) · GitHub only, without Maven Central publication.
+Upgrading from the 0.9.0 GitHub release also includes the 0.10.0 development changes below.
+
+### Added
+
+- Core recipe factories for eleven native recipe types, `@RegisterRecipe` component methods,
+  plugin-owned registration handles, opt-in reloads and cleanup on close.
+- Optional `dev.akinova:zero-ultraft` for per-slot consumption, predicates, dynamic results
+  and explicit automation rules. See the [recipe guide](docs/recipes.md) and
+  [runnable example](examples/zero-ultraft/README.md).
+
+### Changed
+
+- `ReloadReport.failures()` also reports errors rebuilding reloadable recipes. Existing recipes
+  survive a failed rebuild. Custom platforms inherit a default method that reports unsupported use.
+- [ADR-0029](docs/adr/0029-recipes-and-ultraft.md) adds the optional module and raises the
+  top-level API budget to 116. The index contains 116 top-level and 38 nested public types.
+- The bilingual site and tutorials now live in [Zero-Docs](https://github.com/qianmo2233/Zero-Docs).
+  The buildable HelloZero example, API index, ADRs and release notes remain here.
 
 ## [0.10.0] - 2026-12-16
 
@@ -30,6 +52,17 @@ before upgrading.
   `org.bukkit.enchantments.Enchantment` and
   `io.papermc.paper.datacomponent.item.CustomModelData`. No top-level public type is added; the
   platform-type list grows from 16 to 18 entries.
+- Typed persistent data API (ADR-0028): `Pdc` with nested `Pdc.Key`, `Pdc.View` and `Pdc.Json`
+  gives the `item` slice plugin-namespaced typed keys (`Pdc.Key.of(plugin, name, PersistentDataType)`),
+  read-only views and writable handles for item stacks, entities/players, tile states, chunks and
+  worlds. Writes commit item metadata or call `TileState#update()` once. `Pdc.Json.encode/decode`
+  transfers only the plugin namespace at the storage level, supports nested containers, rejects
+  list storage, validates before replacing and caps nested containers/documents at the shared JSON
+  limits. The shared item JSON parser is stricter and preserves 64-bit integers. No module, slice,
+  port or error code is added; `ItemMarker`/`Items` remain unchanged.
+- Two controlled platform types enter the signature allowlist (ADR-0028):
+  `org.bukkit.persistence.PersistentDataType` and `org.bukkit.block.TileState`. The platform-type
+  list grows from 18 to 20 entries.
 - `Zero.scope()` and `Zero.scope(String)` open a `ZeroScope`, the resource lifetime owner added in
   the `runtime` slice. `listen`, `scheduler`, `command`, `own`, `onClose`, `signals` and `child`
   register listeners, tasks, commands, closeable values, cleanup actions, signal graphs and nested
@@ -48,8 +81,8 @@ before upgrading.
 - Public nested types (builders, registration handles, failure records and value variants) are now
   first-class API entries: `compatibility/api-index.json` schema 2 records their `enclosing` type,
   status, `@since` and Javadoc, the website catalog lists them, and ADR-0025 splits the budget into
-  **112 top-level types** (raised by ADR-0027) and **40 nested public types**. The `0.10.0` index reports 109 top-level +
-  26 nested = 135 types; both counts are enforced, and public types in packages without a
+  **112 top-level types** (raised by ADR-0027) and **40 nested public types**. The `0.10.0` index reports 110 top-level +
+  29 nested = 139 types (ADR-0028 adds the PDC types); both counts are enforced, and public types in packages without a
   layer/slice assignment are rejected.
 - ADR-0026 records the over-design disposition: keep the architecture, explicit Folia ownership,
   `ZeroScope`, item components and the 0.9.0 compatibility APIs; converge duplicated scheduling,
@@ -68,7 +101,7 @@ before upgrading.
   recorded per namespace and target, validated against applied history, safely claimed by
   concurrent instances and never inferred from entity classes or run automatically.
 - Public `DataBackend`/`DataBackendContext` SPI and `ZERO-3107`…`ZERO-3112` diagnostics; ADR-0027
-  and the [Zero Database guide](docs/database.md).
+  and the [Zero Database guide](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/database.md).
 
 ### Changed
 
@@ -157,12 +190,17 @@ before upgrading.
   quick-start link, the historical module-name notes, and ADR-0024's seed-design link.
 - Synchronized the English and Chinese guides, API reference, Folia/threading pages, migration
   ledger, error catalog and compatibility policy with the fixed behaviour, and expanded the API
-  catalog to public nested types (schema 2: 95 top-level + 26 nested = 121 types, budgets 100/40;
-  ADR-0025). ADR-0026 records the over-design disposition, and the documented API-index refresh
-  command now runs only `ApiIndexTest` on a clean tree.
+  catalog to public nested types (schema 2 at release: 110 top-level + 29 nested = 139 types,
+  budgets 112/40; ADR-0025, ADR-0027, ADR-0028). ADR-0026 records the over-design disposition, and
+  the documented API-index refresh command now runs only `ApiIndexTest` on a clean tree.
 - Coverage moved to a merged JaCoCo `report-aggregate` (aggregate ≥70% plus per-module floors;
   `-Dzero.coverage.skip=true` for standalone runs), the real-server smoke scripts assemble one
   self-contained bundle with `--bundle-only` support, and CI gained a supply-chain SBOM/OSV job.
+- The documentation site was reorganized around the plugin-author journey (Getting Started, Guides,
+  Core Concepts, Examples, Advanced, API Reference, Contributing and project). Authored pages use
+  `.mdx` for Fumadocs components, internal-only records leave the published site, Zero Database
+  gains full backend/migration/limit guides and API reference pages, and a new testing guide covers
+  unit tests, MockBukkit integration and the dialog/Folia boundaries.
 
 ## [0.9.0] - 2026-12-15
 
@@ -221,7 +259,7 @@ before upgrading.
 - Added a runnable HelloZero tutorial, a [project exporter](scripts/quickstart.py) and a CI
   check that builds the shaded example from the tutorial.
 - Reorganized the English and Chinese entry points, guides, API reference, cookbook, migration
-  steps and [first-run troubleshooting](website/content/docs/en/%28documentation%29/getting-started/troubleshooting.md).
+  steps and [first-run troubleshooting](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/troubleshooting.mdx).
 - Clarified thread ownership, lazy initialization, reload failures and JSON persistence in
   the reference and Javadoc. The site checks internal anchors and API catalog coverage.
 

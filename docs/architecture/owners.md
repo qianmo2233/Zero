@@ -1,6 +1,6 @@
 # Slice owners and review routing
 
-Status: active. Baseline: `0.10.0`. Owner: maintainer. Review: quarterly and on any owner change.
+Status: active. Baseline: `0.11.0`. Owner: maintainer. Review: quarterly and on any owner change.
 
 A slice is a unit of **change ownership**, not a module. One slice may have code in several layers,
 and every slice keeps its contract packages separate from its `.internal` packages.
@@ -16,7 +16,7 @@ individual replaces a role by changing this table in a pull request; an owner po
 | `command` | command owner | Annotations, route compilation, argument types, permissions, completion, cooldowns | Argument type table, error codes, register/unregister semantics |
 | `config` | config owner | Typed configuration, constraints, YAML writes, reload | Comment preservation, unknown-key preservation, validation |
 | `text` | text owner | Text values, catalogs, locale chain, placeholder safety | Missing-key semantics, injection defence, catalog format |
-| `item` | item owner | `ItemSpec`, persistent markers, data components, encode/decode | Item identity, marker stability, quantity/meta rules |
+| `item` | item owner | `ItemSpec`, persistent markers, typed PDC keys/views/JSON codec, data components, recipes, Ultraft, encode/decode | Item identity, marker stability, typed-key namespacing, JSON compatibility, quantity/meta rules, station behavior |
 | `data` | data owner | Entities, fluent queries, JSON store, optional Zero Database stores and explicit migrations, transactions, concurrency | Schema semantics, migration history, atomicity, capacity limits, flush |
 | `ui` | ui owner | Menus, dialogs, sessions, click policy | Click cancellation, session close, player-quit cleanup |
 | `entry` | maintainer / architecture owner | Entry points, `Platform` SPI, composition root, module topology, platform entries, published artifacts | Public entry/`Platform` signatures, module graph, flattened POMs, artifact isolation, release gate |
