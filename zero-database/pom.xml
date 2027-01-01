@@ -18,7 +18,7 @@
     <properties>
         <maven.deploy.skip>false</maven.deploy.skip>
         <mysql.driver.version>9.2.0</mysql.driver.version>
-        <sqlite.driver.version>3.49.1.0</sqlite.driver.version>
+        <sqlite.driver.version>3.55.0.0</sqlite.driver.version>
     </properties>
 
     <distributionManagement>
