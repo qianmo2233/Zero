@@ -129,7 +129,11 @@ class CiWorkflowPolicyTest {
     @Test
     void supplyChainLaneAndDependabotCoverTheBuild() throws IOException {
         String ci = workflow("ci.yml");
-        assertThat(ci).contains("supply-chain:", "scripts/supply-chain.py --scan");
+        assertThat(ci)
+                .contains(
+                        "supply-chain:",
+                        "package dependency:list",
+                        "scripts/supply-chain.py --scan");
         assertThat(ci).contains("zero-sbom.cdx.json", "osv-report.json");
         String dependabot = read(".github/dependabot.yml");
         assertThat(dependabot)
@@ -138,6 +142,9 @@ class CiWorkflowPolicyTest {
         Path supplyChain = RepoLayout.root().resolve("scripts/supply-chain.py");
         assertThat(supplyChain).isRegularFile();
         String script = Files.readString(supplyChain, StandardCharsets.UTF_8);
+        for (String module : List.of("zero-database", "zero-ultraft")) {
+            assertThat(script).contains(module + "/target/dependencies.txt");
+        }
         assertThat(script)
                 .as("OSV findings only block compile/runtime dependencies")
                 .contains("api.osv.dev/v1/querybatch", "compile", "runtime", "BLOCKING");

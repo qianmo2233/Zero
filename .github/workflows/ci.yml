@@ -417,7 +417,7 @@ jobs:
 
       - name: Resolve the dependency graph
         run: |
-          ./mvnw -B -ntp -DskipTests -Djacoco.skip=true dependency:list \
+          ./mvnw -B -ntp -DskipTests -Djacoco.skip=true package dependency:list \
             -DincludeScope=test -DoutputFile=target/dependencies.txt
 
       - name: Generate the CycloneDX SBOM and scan with OSV

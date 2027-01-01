@@ -2,7 +2,7 @@
 """Generate a CycloneDX SBOM for the resolved Maven graph and scan it against OSV.
 
 The script reads ``*/target/dependencies.txt`` files produced by
-``./mvnw -B -ntp -DskipTests dependency:list -DincludeScope=test -DoutputFile=target/dependencies.txt``.
+``./mvnw -B -ntp -DskipTests package dependency:list -DincludeScope=test -DoutputFile=target/dependencies.txt``.
 It emits ``target/sbom/zero-sbom.cdx.json`` and, with ``--scan``, queries the public OSV API
 (https://api.osv.dev) for every resolved Maven artifact. No third-party Python packages are used.
 """
@@ -30,6 +30,7 @@ DEPENDENCY_FILES = (
     "zero-kernel/target/dependencies.txt",
     "zero-api/target/dependencies.txt",
     "zero-data/target/dependencies.txt",
+    "zero-database/target/dependencies.txt",
     "zero-ultraft/target/dependencies.txt",
     "zero-bukkit/target/dependencies.txt",
     "zero-bootstrap/target/dependencies.txt",
@@ -150,7 +151,7 @@ def main() -> int:
     if not files:
         print(
             "No dependency list files found. Run:\n"
-            "  ./mvnw -B -ntp -DskipTests dependency:list -DincludeScope=test"
+            "  ./mvnw -B -ntp -DskipTests package dependency:list -DincludeScope=test"
             " -DoutputFile=target/dependencies.txt",
             file=sys.stderr,
         )
@@ -184,7 +185,7 @@ def main() -> int:
         if purl in refs:
             continue
         refs.add(purl)
-        scope = "required" if entry["scope"] in ("compile", "runtime") else "optional"
+        scope = "required" if {"compile", "runtime"} & set(entry["scope"].split(",")) else "optional"
         component: dict[str, object] = {
             "type": "library",
             "bom-ref": purl,
