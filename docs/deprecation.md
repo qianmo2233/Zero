@@ -1,14 +1,14 @@
 # Deprecation and migration ledger
 
-Status: active. Baseline: `0.9.0`.
+Status: active. Baseline: `0.11.0`.
 
 `0.x` releases are experimental, but a public type is still never removed without a changelog entry
 and a replacement. From 1.0, removal requires `@Deprecated(forRemoval = true)`, a replacement API, a
 migration row and at least one minor release.
 
 Start at the first minor version after your current one and review every intervening section.
-The [release checklist](../website/content/docs/en/development/releases/index.md) links to the individual notes.
-For an UltiTools module, use the [module migration guide](migration/ultitools.md).
+The [release checklist](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/development/releases/index.mdx) links to the individual notes.
+For an UltiTools module, use the [module migration guide](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/migration/ultitools.md).
 
 ## 0.2.0 breaking changes
 
@@ -124,7 +124,7 @@ signal API is unaffected.
 When upgrading from `0.7.0`, keep the existing entry signatures and review first use.
 Initialize UI and data on the global thread before any worker tries to obtain them.
 Repository operations and UI calls retain their own thread requirements. A `ZeroPlugin`
-still scans its main package and owns shutdown. See [incremental adoption](../website/content/docs/en/%28documentation%29/getting-started/progressive-adoption.md).
+still scans its main package and owns shutdown. See [incremental adoption](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/progressive-adoption.mdx).
 
 ## 0.9.0 additions
 
@@ -141,7 +141,9 @@ to 92 of the 100 allowed types ([ADR-0020](adr/0020-temporary-listener-api.md)).
 
 The execution-context API adds three more top-level types, `ExecutionService`, `Executor` and
 `Execution`, and one `Handle#execute` method ([ADR-0021](adr/0021-execution-contexts.md)). The
-surface moves from 92 to 95 of the 100 allowed types.
+planned surface moves from 92 to 95 of the 100 allowed types. The platform consolidation in this
+same release removes the `UniversalPlatform` entry interface (see [0.9.0 breaking
+changes](#090-breaking-changes)), so the released API index counts **94** of the 100 allowed types.
 
 | Item | Before | After |
 | --- | --- | --- |
@@ -176,9 +178,64 @@ Plugin code that used an entry interface must be recompiled.
 shipped `ZeroPlugin` base class declares its platform directly. `PaperPlatform.create(plugin,
 runtimeBackend)` replaces the removed two-argument constructor for an explicit backend.
 
+## 0.10.0 additions and source-incompatible port method
+
+The resource-scope, database and typed-PDC APIs are additive for plugin authors. No public type
+is removed and no existing method signature changes. ADR-0024 adds `ZeroScope`; ADR-0027 adds the
+optional `zero-database` coordinate, the `DataBackend` SPI, the staged query DSL and the explicit
+SQL/MongoDB migration APIs, raising the surface from 94 to 109 of the 112 allowed top-level
+types; ADR-0028 adds one top-level and three nested PDC types, bringing the index to 110
+top-level and 29 nested entries (139 total), and adds two controlled platform types
+(`PersistentDataType`, `TileState`). None adds a new layer, slice or platform port
+([ADR-0024](adr/0024-resource-scopes.md), [ADR-0027](adr/0027-zero-database.md),
+[ADR-0028](adr/0028-typed-pdc.md)).
+
+The public-surface accounting also changes in this release: public nested types (builders,
+registration handles, failure records and value variants) become first-class API entries with
+`@since`, Javadoc and status, and the budget is split into 112 top-level and 40 nested public types
+([ADR-0025](adr/0025-nested-api-budget.md), top-level budget raised by
+[ADR-0027](adr/0027-zero-database.md)). `typeCount` in the index is the sum of both counts.
+
+| Item | Before | After |
+| --- | --- | --- |
+| Grouped cleanup | listeners, tasks, commands and closeable values had separate handles and owners | `zero.scope()` returns a `ZeroScope`; `listen`, `scheduler`, `command`, `own`, `onClose`, `signals` and `child` register resources and close them as a tree |
+| Command lifecycle | commands were installed once at activation; `ZERO-1201` described any command added after activation | activation `install(List)` is still one-shot; `CommandInstaller.register(Object)` registers one command at runtime for a scope and returns an individual removal handle |
+| Command port | `CommandInstaller` has `install(List)` and `uninstallAll()` | the required `register(Object)` method and nested `Registration` type are added |
+| Cleanup failure | no scope-level failure list | `closeWithFailures()` returns `ZeroScope.Failure` entries; `close()` logs with `ZERO-5007` |
+| Shutdown ordering | registration ledger, container, root signals, data/platform | outstanding top-level scopes close first, then the existing order |
+
+Custom `CommandInstaller` implementations must add `register`. A platform that cannot support
+runtime commands must fail explicitly instead of leaving the method unimplemented:
+
+```java
+@Override
+public CommandInstaller.Registration register(Object commandInstance) {
+    throw new UnsupportedOperationException(
+            "runtime command registration is not supported by this platform");
+}
+```
+
+The built-in `BukkitCommandInstaller` implements the operation for both Paper and Folia.
+`Platform` itself is unchanged, so plugins that only consume the public API and platforms that
+delegate to the built-in installer require no migration. `ZERO-1201` now covers only a repeated
+activation `install(List)`; scope commands use `register(Object)` and are not a late activation
+command.
+
+## 0.11.0 recipes and Zero Ultraft
+
+[ADR-0029](adr/0029-recipes-and-ultraft.md) adds Core recipes and the optional
+`dev.akinova:zero-ultraft` companion. The combined index now contains 116 top-level and
+38 nested entries (154 total). Third-party `Platform` implementations inherit a default
+`recipes(...)` method that fails explicitly only when a plugin uses recipes. Existing plugins
+need no configuration change. See the [recipe guide](recipes.md) for extension setup.
+
+Registration and cleanup use the global thread. Check `ReloadReport.failures()` for recipe
+diagnostics if you opt into reloading. Replacing or removing a recipe may reset discoveries.
+Keep both artifacts at the same version when using Ultraft. The 0.11.0 binaries are available
+through [GitHub Releases](https://github.com/qianmo2233/Zero/releases/tag/0.11.0) only.
+
 ## Planned for 1.0
 
 - No public type may be removed without a replacement and one minor of overlap.
 - The deprecation ledger is checked against the API index during release review.
-- `docs/migration/ultitools.md` is the canonical migration table; update it in the same change as a
-  public API move.
+- Update the [migration table](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/migration/ultitools.md) in Zero-Docs alongside public API changes.

@@ -27,6 +27,36 @@ class TicksTest {
     }
 
     @Test
+    void rejectsNonFiniteAndOverflowingSeconds() {
+        assertThatThrownBy(() -> Ticks.ofSeconds(Double.NaN))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Ticks.ofSeconds(Double.POSITIVE_INFINITY))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Ticks.ofSeconds(Double.MAX_VALUE))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void hugeTickCountsConvertWithoutOverflow() {
+        Duration duration = Ticks.of(Long.MAX_VALUE).toDuration();
+
+        assertThat(duration).isPositive();
+        assertThat(duration)
+                .isEqualTo(
+                        Duration.ofSeconds(
+                                Long.MAX_VALUE / 20L, (Long.MAX_VALUE % 20L) * 50_000_000L));
+        assertThat(Ticks.of(Duration.ofDays(365L * 1000L)).toDuration()).isPositive();
+    }
+
+    @Test
+    void durationOverflowIsRejectedInsteadOfThrowingArithmetic() {
+        assertThatThrownBy(() -> Ticks.of(Duration.ofSeconds(Long.MAX_VALUE)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(Ticks.of(Duration.ofNanos(49_999_999L)).value()).isEqualTo(1);
+        assertThat(Ticks.of(Duration.ofNanos(999_999_999L)).value()).isEqualTo(20);
+    }
+
+    @Test
     void unboundConfigModelRefusesReload() {
         dev.akinova.zero.kernel.config.ConfigModel model =
                 new dev.akinova.zero.kernel.config.ConfigModel() {};

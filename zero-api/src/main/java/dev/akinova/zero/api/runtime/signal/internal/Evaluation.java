@@ -61,10 +61,15 @@ final class Evaluation implements Ref {
         return owner;
     }
 
-    /** Ends the evaluation and replaces the dependency edges found by this run. */
+    /** Ends a successful evaluation and replaces the dependency edges found by this run. */
     void commit() {
         active = false;
         owner.replaceDependencies(observed);
+    }
+
+    /** Ends a failed evaluation: the owner keeps the dependency edges of its last success. */
+    void abandon() {
+        active = false;
     }
 
     /**

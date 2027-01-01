@@ -50,6 +50,8 @@ public interface ListenerRegistrar {
     /**
      * One removable registration returned by {@link #register(Class, EventPriority, boolean,
      * Consumer)}.
+     *
+     * @since 0.9.0
      */
     @FunctionalInterface
     interface Registration {

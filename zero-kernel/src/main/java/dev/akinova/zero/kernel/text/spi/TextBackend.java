@@ -39,6 +39,21 @@ public interface TextBackend {
     }
 
     /**
+     * Whether a path is present in the catalog for one locale, following the same fallback chain
+     * {@link #render(Text, List, Locale)} uses. The default implementation ignores the locale and
+     * delegates to {@link #hasMessage(String)}, which keeps custom backends source compatible while
+     * locale-aware backends override it.
+     *
+     * @param path the catalog path
+     * @param locale the requested locale; {@code null} means the fallback locale
+     * @return {@code true} when rendering that path in that locale resolves a catalog entry
+     * @since 0.10.0
+     */
+    default boolean hasMessage(String path, Locale locale) {
+        return hasMessage(path);
+    }
+
+    /**
      * Renders a text value for a locale. Missing keys fall back through the locale chain and then
      * render as the key itself; they never throw.
      */

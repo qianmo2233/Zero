@@ -24,7 +24,7 @@ public final class EntityHandleImpl implements EntityHandle {
 
     private final UUID uuid;
     private final Server server;
-    private final Runnable guard;
+    private final BukkitSelectionService selection;
     private final ExecutionService executions;
 
     /**
@@ -32,13 +32,17 @@ public final class EntityHandleImpl implements EntityHandle {
      *
      * @param uuid entity UUID
      * @param server the server to resolve the entity from
-     * @param guard pre-execution check for the server global thread
+     * @param selection the owning selection service; supplies the access and closed-state check
      * @param executions the execution service used by {@link #execute(Runnable)}
      */
-    public EntityHandleImpl(UUID uuid, Server server, Runnable guard, ExecutionService executions) {
+    public EntityHandleImpl(
+            UUID uuid,
+            Server server,
+            BukkitSelectionService selection,
+            ExecutionService executions) {
         this.uuid = Objects.requireNonNull(uuid, "uuid");
         this.server = server;
-        this.guard = Objects.requireNonNull(guard, "guard");
+        this.selection = Objects.requireNonNull(selection, "selection");
         this.executions = Objects.requireNonNull(executions, "executions");
     }
 
@@ -128,8 +132,9 @@ public final class EntityHandleImpl implements EntityHandle {
     }
 
     private Optional<Entity> optionalEntity() {
-        guard.run();
-        return Optional.ofNullable(server.getEntity(uuid));
+        Entity entity = server.getEntity(uuid);
+        selection.requireHandleAccess(entity);
+        return Optional.ofNullable(entity);
     }
 
     private Entity requireEntity() {

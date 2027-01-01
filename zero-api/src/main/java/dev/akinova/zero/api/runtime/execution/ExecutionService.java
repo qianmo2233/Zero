@@ -20,9 +20,11 @@ import org.bukkit.entity.Entity;
  * state is safe there, which it is not.
  *
  * <p>Thread affinity: {@code CALLER} for every factory method and for scheduling. An action runs on
- * the context its executor represents. The service is owned by {@code Zero}; {@code Zero.close()}
- * cancels outstanding tasks and later submissions fail with {@code ZERO-5002}. This interface does
- * not expose a {@code close()} method.
+ * the context its executor represents. The service is owned by {@code Zero}: its platform closes it
+ * during {@code Zero.close()}, which cancels outstanding tasks and makes later submissions fail
+ * with {@code ZERO-5002}. This interface does not expose a {@code close()} method; a custom {@link
+ * dev.akinova.zero.api.entry.Platform} must close the service it returned inside its own {@code
+ * close()}.
  *
  * @since 0.9.0
  */

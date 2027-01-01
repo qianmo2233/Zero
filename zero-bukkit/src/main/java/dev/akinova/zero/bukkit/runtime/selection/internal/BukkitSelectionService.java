@@ -48,7 +48,8 @@ public final class BukkitSelectionService implements SelectionService {
     private final Server server;
     private final RuntimeBackend runtime;
     private final ExecutionService executions;
-    private final Runnable guard = this::requireGlobalThread;
+    private final Runnable guard = this::requireUsable;
+    private volatile boolean closed;
 
     /**
      * Creates the service for one plugin with a private execution service. This overload exists for
@@ -77,11 +78,13 @@ public final class BukkitSelectionService implements SelectionService {
 
     @Override
     public LiveSelection<Player> onlinePlayers() {
+        requireOpen();
         return new LiveSelectionImpl<>(this::queryOnline, guard);
     }
 
     @Override
     public LiveSelection<Player> playersNear(Location anchor, double radius) {
+        requireOpen();
         SelectionSupport.requireRadius(radius);
         SelectionSupport.SpatialAnchor captured = SelectionSupport.SpatialAnchor.of(anchor);
         return new LiveSelectionImpl<>(() -> queryPlayersNear(captured, radius), guard);
@@ -89,12 +92,14 @@ public final class BukkitSelectionService implements SelectionService {
 
     @Override
     public LiveSelection<Player> playersWithPermission(String permission) {
+        requireOpen();
         String node = SelectionSupport.requirePermission(permission);
         return new LiveSelectionImpl<>(() -> queryPermission(node), guard);
     }
 
     @Override
     public LiveSelection<Entity> entitiesNear(Location anchor, double radius) {
+        requireOpen();
         SelectionSupport.requireRadius(radius);
         SelectionSupport.SpatialAnchor captured = SelectionSupport.SpatialAnchor.of(anchor);
         return new LiveSelectionImpl<>(() -> queryEntitiesNear(captured, radius), guard);
@@ -102,18 +107,21 @@ public final class BukkitSelectionService implements SelectionService {
 
     @Override
     public LiveSelection<Entity> entitiesOfType(EntityType type) {
+        requireOpen();
         Objects.requireNonNull(type, "type");
         return new LiveSelectionImpl<>(() -> queryType(type), guard);
     }
 
     @Override
     public LiveSelection<Entity> entitiesInWorld(World world) {
+        requireOpen();
         Objects.requireNonNull(world, "world");
         return new LiveSelectionImpl<>(() -> queryWorld(world), guard);
     }
 
     @Override
     public LiveSelection<Chunk> loadedChunksNear(Location anchor, int radius) {
+        requireOpen();
         if (radius < 0) {
             throw new IllegalArgumentException("radius must not be negative: " + radius);
         }
@@ -124,20 +132,62 @@ public final class BukkitSelectionService implements SelectionService {
     @Override
     public PlayerHandle player(UUID uuid) {
         Objects.requireNonNull(uuid, "uuid");
-        return new PlayerHandleImpl(uuid, server, guard, executions);
+        requireOpen();
+        return new PlayerHandleImpl(uuid, server, this, executions);
     }
 
     @Override
     public EntityHandle entity(UUID uuid) {
         Objects.requireNonNull(uuid, "uuid");
-        return new EntityHandleImpl(uuid, server, guard, executions);
+        requireOpen();
+        return new EntityHandleImpl(uuid, server, this, executions);
     }
 
-    private void requireGlobalThread() {
+    /** Releases the service: later live queries, handles and factories fail with ZERO-5002. */
+    public void close() {
+        closed = true;
+    }
+
+    /** Terminal live operations and handle access require an open service on the global thread. */
+    private void requireUsable() {
+        requireOpen();
         if (server == null || !runtime.isGlobalThread()) {
             throw new ZeroException(
                     ErrorCode.SELECTION_OFF_THREAD,
                     "Selections must be evaluated on the server global thread");
+        }
+    }
+
+    /**
+     * Checks handle access: the global thread, or the region that owns the resolved target. On
+     * Folia every player and entity property read or write runs in the owning region, so the
+     * owning-region context is the sanctioned way to use a handle there.
+     */
+    void requireHandleAccess(Entity target) {
+        requireOpen();
+        if (runtime.isGlobalThread()) {
+            return;
+        }
+        if (target != null && ownsCurrentRegion(target)) {
+            return;
+        }
+        throw new ZeroException(
+                ErrorCode.SELECTION_OFF_THREAD,
+                "Player and entity handles require the server global thread or the target's owning"
+                        + " region");
+    }
+
+    private boolean ownsCurrentRegion(Entity target) {
+        try {
+            return server.isOwnedByCurrentRegion(target);
+        } catch (RuntimeException unsupported) {
+            return false;
+        }
+    }
+
+    private void requireOpen() {
+        if (closed) {
+            throw new ZeroException(ErrorCode.LIFECYCLE_CLOSED, "the selection service is closed");
         }
     }
 

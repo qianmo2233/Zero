@@ -11,18 +11,18 @@ import dev.akinova.zero.kernel.config.spi.ConfigConverter;
 import dev.akinova.zero.kernel.runtime.Diagnostic;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.ZeroException;
-import java.io.IOException;
-import java.io.Reader;
+import java.io.StringReader;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -39,12 +39,22 @@ import org.yaml.snakeyaml.error.YAMLException;
  * Binds a {@link ConfigModel} to a YAML file. Values are validated before any field changes;
  * missing keys are appended with their comments while existing comments and unknown keys stay
  * untouched. {@link ConfigModel#save()} writes the current field values through the same
- * line-preserving document writer.
+ * comment-preserving document writer.
+ *
+ * <p>Documented constructs other than plain nested mappings are supported by the writer: block
+ * sequences, block scalars, quoted keys, flat dotted keys, flow sequences and any indentation step.
+ * A model path that is both a scalar and the parent of another path is rejected with {@code
+ * ZERO-2101} before the file is written; a save that fails validation or writing restores the last
+ * successfully bound field values.
  */
 public final class YamlConfigBinder implements ConfigBinder {
 
+    private static final String PREFIX = "[Zero] ";
+    private static final String ENTRY_PATH_PATTERN = "[A-Za-z0-9_-]+";
+
     private final JavaPlugin plugin;
     private final Map<Class<?>, ConfigConverter<?>> converters;
+    private final Map<ConfigModel, Map<Field, Object>> lastValid = new IdentityHashMap<>();
 
     public YamlConfigBinder(JavaPlugin plugin) {
         this(plugin, Map.of());
@@ -68,15 +78,35 @@ public final class YamlConfigBinder implements ConfigBinder {
         List<FieldBinding> bindings = bindings(type, file, errors);
 
         Map<Field, Object> staged = new LinkedHashMap<>();
-        List<YamlConfigWriter.MissingEntry> missing = new ArrayList<>();
+        List<YamlConfigWriter.EntryValue> missing = new ArrayList<>();
         for (FieldBinding binding : bindings) {
             Object raw = valueAt(root, binding.path());
             Object value;
             if (raw == null) {
                 value = readField(binding.field(), model);
-                missing.add(
-                        new YamlConfigWriter.MissingEntry(
-                                binding.path(), value, binding.comment()));
+                if (hasScalarAncestor(root, binding.path())) {
+                    // A child key cannot be generated under an existing scalar without corrupting
+                    // the document (AUD-CONF-04); keep the field default and warn instead.
+                    plugin.getLogger()
+                            .warning(
+                                    PREFIX
+                                            + file
+                                            + ":"
+                                            + binding.path()
+                                            + " cannot be generated because a parent path is a"
+                                            + " scalar; using the current value");
+                } else {
+                    try {
+                        missing.add(
+                                new YamlConfigWriter.EntryValue(
+                                        binding.path(),
+                                        ConfigValues.yamlValue(value, binding.type(), converters),
+                                        binding.comment()));
+                    } catch (IllegalArgumentException failure) {
+                        errors.add(configDiagnostic(file, binding.path(), failure.getMessage()));
+                        continue;
+                    }
+                }
             } else {
                 try {
                     value = ConfigValues.convert(raw, binding.type(), converters);
@@ -97,13 +127,14 @@ public final class YamlConfigBinder implements ConfigBinder {
             throw new ZeroException(errors);
         }
         if (!missing.isEmpty()) {
-            YamlConfigWriter.writeMissing(file, missing, converters);
+            YamlConfigWriter.write(file, missing);
         }
         for (Map.Entry<Field, Object> entry : staged.entrySet()) {
             writeField(entry.getKey(), model, entry.getValue());
         }
         attachActions(model, type);
         model.completeBinding();
+        lastValid.put(model, snapshot(model, bindings));
     }
 
     private List<FieldBinding> bindings(Class<?> type, Path file, List<Diagnostic> errors) {
@@ -146,16 +177,49 @@ public final class YamlConfigBinder implements ConfigBinder {
                 }
             }
         }
-        return List.copyOf(byPath.values());
+        List<FieldBinding> bindings = List.copyOf(byPath.values());
+        // A scalar and its own child cannot both be declared: the writer could never emit a valid
+        // YAML document for them (AUD-CONF-04).
+        for (int left = 0; left < bindings.size(); left++) {
+            for (int right = 0; right < bindings.size(); right++) {
+                if (left == right) {
+                    continue;
+                }
+                String parent = bindings.get(left).path();
+                String child = bindings.get(right).path();
+                if (child.startsWith(parent + ".")) {
+                    errors.add(
+                            new Diagnostic(
+                                    ErrorCode.CONFIG_DUPLICATE_KEY,
+                                    file + ":" + parent,
+                                    "entry path is both a value and the parent of '"
+                                            + child
+                                            + "'"));
+                }
+            }
+        }
+        return bindings;
     }
 
     private static boolean validPath(String path) {
         for (String part : path.split("\\.", -1)) {
-            if (part.isEmpty() || !part.matches("[A-Za-z0-9_-]+")) {
+            if (!part.matches(ENTRY_PATH_PATTERN)) {
                 return false;
             }
         }
         return true;
+    }
+
+    /** Whether any ancestor of {@code path} is an existing scalar value in the document. */
+    private static boolean hasScalarAncestor(Map<String, Object> root, String path) {
+        int index = path.indexOf('.');
+        while (index > 0) {
+            if (root.containsKey(path.substring(0, index))) {
+                return true;
+            }
+            index = path.indexOf('.', index + 1);
+        }
+        return false;
     }
 
     private Path resolveFile(String value) {
@@ -183,11 +247,20 @@ public final class YamlConfigBinder implements ConfigBinder {
         if (!Files.exists(file)) {
             return new LinkedHashMap<>();
         }
+        String text;
+        try {
+            text = YamlDocument.readText(file);
+        } catch (ZeroException failure) {
+            throw fail(
+                    ErrorCode.CONFIG_VALIDATION_FAILED,
+                    "cannot read " + file + ": " + failure.getMessage(),
+                    failure);
+        }
         LoaderOptions options = new LoaderOptions();
         options.setAllowDuplicateKeys(false);
         Yaml yaml = new Yaml(new SafeConstructor(options));
-        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            Object loaded = yaml.load(reader);
+        try {
+            Object loaded = yaml.load(new StringReader(text));
             if (loaded == null) {
                 return new LinkedHashMap<>();
             }
@@ -199,7 +272,7 @@ public final class YamlConfigBinder implements ConfigBinder {
             Map<String, Object> flat = new LinkedHashMap<>();
             flatten("", map, flat);
             return flat;
-        } catch (IOException | YAMLException failure) {
+        } catch (YAMLException failure) {
             throw fail(
                     ErrorCode.CONFIG_VALIDATION_FAILED,
                     "cannot read " + file + ": " + failure.getMessage(),
@@ -340,8 +413,7 @@ public final class YamlConfigBinder implements ConfigBinder {
         Path file = resolveFile(configFile.value());
         List<Diagnostic> errors = new ArrayList<>();
         List<FieldBinding> bindings = bindings(type, file, errors);
-        Map<String, Object> values = new LinkedHashMap<>();
-        Map<String, String> comments = new LinkedHashMap<>();
+        List<YamlConfigWriter.EntryValue> entries = new ArrayList<>();
         for (FieldBinding binding : bindings) {
             Object value = readField(binding.field(), model);
             String violation = validate(binding, value);
@@ -349,13 +421,59 @@ public final class YamlConfigBinder implements ConfigBinder {
                 errors.add(configDiagnostic(file, binding.path(), violation));
                 continue;
             }
-            values.put(binding.path(), value);
-            comments.put(binding.path(), binding.comment());
+            try {
+                entries.add(
+                        new YamlConfigWriter.EntryValue(
+                                binding.path(),
+                                ConfigValues.yamlValue(value, binding.type(), converters),
+                                binding.comment()));
+            } catch (IllegalArgumentException failure) {
+                errors.add(configDiagnostic(file, binding.path(), failure.getMessage()));
+            }
         }
         if (!errors.isEmpty()) {
+            restoreLastValid(model);
             throw new ZeroException(errors);
         }
-        YamlConfigWriter.writeValues(file, values, comments, converters);
+        try {
+            YamlConfigWriter.write(file, entries);
+        } catch (RuntimeException failure) {
+            restoreLastValid(model);
+            throw failure;
+        }
+        lastValid.put(model, snapshot(model, bindings));
+    }
+
+    /** Restores the last successfully bound values after a failed save (AUD-E2E-08). */
+    private void restoreLastValid(ConfigModel model) {
+        Map<Field, Object> snapshot = lastValid.get(model);
+        if (snapshot == null) {
+            return;
+        }
+        for (Map.Entry<Field, Object> entry : snapshot.entrySet()) {
+            writeField(entry.getKey(), model, copyValue(entry.getValue()));
+        }
+    }
+
+    private static Map<Field, Object> snapshot(ConfigModel model, List<FieldBinding> bindings) {
+        Map<Field, Object> values = new LinkedHashMap<>();
+        for (FieldBinding binding : bindings) {
+            values.put(binding.field(), copyValue(readField(binding.field(), model)));
+        }
+        return values;
+    }
+
+    private static Object copyValue(Object value) {
+        if (value instanceof List<?> list) {
+            return new ArrayList<>(list);
+        }
+        if (value instanceof java.util.Set<?> set) {
+            return new LinkedHashSet<>(set);
+        }
+        if (value instanceof Map<?, ?> map) {
+            return new LinkedHashMap<>(map);
+        }
+        return value;
     }
 
     private static ZeroException fail(ErrorCode code, String message) {

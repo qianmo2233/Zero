@@ -22,7 +22,9 @@ import org.bukkit.entity.Entity;
  *
  * <p>Thread affinity: {@code CALLER} for registration. Callbacks run on the context selected by the
  * method. A target that is retired, offline or absent is skipped; the execution itself still counts
- * as done.
+ * as done. Closing {@code Zero} cancels queued executions, completes their futures as cancelled and
+ * delivers the {@code onError} callback; if the origin context closed first, that callback runs on
+ * the closing thread.
  *
  * @param <T> the value type
  * @since 0.9.0
@@ -91,7 +93,11 @@ public interface Execution<T> {
     /**
      * Registers a failure callback on the context that produces the value. The callback receives
      * the original cause rather than a {@link java.util.concurrent.CompletionException} wrapper. A
-     * cancelled execution reports a {@link java.util.concurrent.CancellationException}.
+     * cancelled execution reports a {@link java.util.concurrent.CancellationException}; {@code
+     * Zero.close()} cancels queued executions and completes their futures, so this callback runs
+     * once. If the origin context is already closed the callback runs on the closing thread; an
+     * origin whose entity retired before delivery has no context left, so the callback is skipped
+     * like any other callback on a retired target.
      *
      * @param action the failure callback
      * @return this execution, for registering further callbacks

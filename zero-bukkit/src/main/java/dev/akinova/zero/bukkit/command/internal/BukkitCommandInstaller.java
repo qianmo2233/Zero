@@ -6,9 +6,7 @@ import dev.akinova.zero.api.runtime.Scheduler;
 import dev.akinova.zero.api.text.Messages;
 import dev.akinova.zero.kernel.command.ArgumentType;
 import dev.akinova.zero.kernel.command.annotation.UsageLimit;
-import dev.akinova.zero.kernel.runtime.Diagnostics;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
-import dev.akinova.zero.kernel.runtime.ZeroException;
 import dev.akinova.zero.kernel.runtime.spi.TaskHandle;
 import dev.akinova.zero.kernel.text.Arg;
 import dev.akinova.zero.kernel.text.Text;
@@ -19,21 +17,21 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntSupplier;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
-import org.bukkit.command.CommandMap;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
- * Compiles command classes, validates the whole declaration, registers the roots with the server
- * command map and removes them again on close. It is created once per {@code Zero} instance.
+ * Compiles command declarations, validates every route, registers roots with the server command map
+ * and removes them again. Activation installs its declarations as one group; scoped commands are
+ * registered and removed individually while the owning runtime is active.
  */
 public final class BukkitCommandInstaller implements CommandInstaller {
 
@@ -43,14 +41,10 @@ public final class BukkitCommandInstaller implements CommandInstaller {
     private final JavaPlugin plugin;
     private final Scheduler scheduler;
     private final Messages messages;
-    private final CommandCompiler compiler;
     private final Map<String, SuggestionProvider> suggestions;
     private final Map<String, IntSupplier> cooldownProviders;
-    private final List<ZeroCommand> installed = new ArrayList<>();
-    private final Map<String, Long> cooldownStamps = new ConcurrentHashMap<>();
-    private final Set<String> activeRoutes = ConcurrentHashMap.newKeySet();
-    private final Set<TaskHandle> asyncTasks = ConcurrentHashMap.newKeySet();
-    private boolean installedOnce;
+    private final CommandRegistry registry;
+    private volatile List<String> itemMaterialSuggestions;
 
     public BukkitCommandInstaller(
             JavaPlugin plugin,
@@ -62,89 +56,38 @@ public final class BukkitCommandInstaller implements CommandInstaller {
         this.plugin = plugin;
         this.scheduler = scheduler;
         this.messages = messages;
-        this.compiler = new CommandCompiler(customTypes, suggestions, cooldownProviders.keySet());
+        this.registry =
+                new CommandRegistry(
+                        plugin,
+                        this,
+                        new CommandCompiler(customTypes, suggestions, cooldownProviders.keySet()));
         this.suggestions = Map.copyOf(suggestions);
         this.cooldownProviders = Map.copyOf(cooldownProviders);
     }
 
-    /** Compiles and registers every command; returns the number of routes. */
+    /** Compiles and registers every activation command; returns the number of routes. */
     @Override
     public int install(List<Object> commandInstances) {
-        if (installedOnce) {
-            throw new ZeroException(
-                    ErrorCode.LATE_COMMAND_REGISTRATION,
-                    "commands must be installed exactly once during activation");
-        }
-        installedOnce = true;
+        return registry.install(commandInstances);
+    }
 
-        Diagnostics diagnostics = new Diagnostics();
-        Set<String> rootNames = new LinkedHashSet<>();
-        List<CompiledCommand> compiled = new ArrayList<>();
-        for (Object instance : commandInstances) {
-            compiled.add(compiler.compile(instance, instance.getClass(), diagnostics, rootNames));
-        }
-
-        CommandMap commandMap = plugin.getServer().getCommandMap();
-        Map<String, org.bukkit.command.Command> known = commandMap.getKnownCommands();
-        String fallback = plugin.getName().toLowerCase(Locale.ROOT);
-        for (CompiledCommand command : compiled) {
-            for (String root : command.rootNames()) {
-                if (root.isEmpty()) {
-                    continue;
-                }
-                if (known.containsKey(root) || known.containsKey(fallback + ":" + root)) {
-                    diagnostics.add(
-                            ErrorCode.DUPLICATE_ROUTE,
-                            command.name(),
-                            "a command or alias is already registered: " + root);
-                }
-            }
-        }
-        diagnostics.throwIfAny();
-
-        int routes = 0;
-        try {
-            for (CompiledCommand command : compiled) {
-                ZeroCommand zeroCommand = new ZeroCommand(command, this);
-                zeroCommand.setDescription(command.description());
-                zeroCommand.setAliases(command.aliases());
-                if (!commandMap.register(fallback, zeroCommand)) {
-                    throw new ZeroException(
-                            ErrorCode.DUPLICATE_ROUTE,
-                            "the command map rejected the root '" + command.name() + "'");
-                }
-                installed.add(zeroCommand);
-                routes += command.routeCount();
-            }
-        } catch (RuntimeException failure) {
-            for (ZeroCommand command : installed) {
-                command.disable();
-                command.unregister(commandMap);
-            }
-            installed.clear();
-            throw failure;
-        }
-        return routes;
+    /** Compiles and registers one additional command; returns its individual removal handle. */
+    @Override
+    public CommandInstaller.Registration register(Object commandInstance) {
+        return registry.register(commandInstance);
     }
 
     /** Removes every command and cancels command-owned asynchronous tasks. Idempotent. */
     @Override
     public void uninstallAll() {
-        CommandMap commandMap = plugin.getServer().getCommandMap();
-        for (ZeroCommand command : installed) {
-            command.disable();
-            command.unregister(commandMap);
-        }
-        installed.clear();
-        cooldownStamps.clear();
-        activeRoutes.clear();
-        for (TaskHandle task : asyncTasks) {
-            task.cancel();
-        }
-        asyncTasks.clear();
+        registry.uninstallAll();
     }
 
-    boolean execute(CompiledCommand command, CommandSender sender, String label, String[] args) {
+    boolean execute(InstalledCommand entry, CommandSender sender, String label, String[] args) {
+        if (entry.isRemoved()) {
+            return false;
+        }
+        CompiledCommand command = entry.compiled();
         List<String> raw = List.of(args);
         boolean hasRootRoute = command.routes().stream().anyMatch(route -> route.path().isEmpty());
         boolean hasExplicitHelp =
@@ -187,7 +130,7 @@ public final class BukkitCommandInstaller implements CommandInstaller {
             feedback(sender, failure);
             return true;
         }
-        String usageKey = acquireUsage(command, route, sender);
+        String usageKey = acquireUsage(entry, route, sender);
         if (usageKey == null) {
             busy(command, route, sender);
             return true;
@@ -196,8 +139,8 @@ public final class BukkitCommandInstaller implements CommandInstaller {
             // The cooldown is stamped only after the arguments bind, so a malformed invocation
             // never locks the sender out of the route. A busy rejection happens before this point
             // and therefore never consumes the cooldown.
-            if (!checkCooldown(command, route, sender)) {
-                releaseUsage(usageKey);
+            if (!checkCooldown(entry, route, sender)) {
+                releaseUsage(entry, usageKey);
                 return true;
             }
 
@@ -221,54 +164,75 @@ public final class BukkitCommandInstaller implements CommandInstaller {
                                 feedback(sender, reported);
                             }
                         } finally {
-                            releaseUsage(usageKey);
+                            releaseUsage(entry, usageKey);
                         }
                     };
 
             if (route.async()) {
                 messages.sendOrDefault(
                         sender, messages.key("command.processing"), Text.plain("Processing..."));
-                AtomicReference<TaskHandle> reference = new AtomicReference<>();
-                TaskHandle handle =
-                        scheduler.runAsync(
-                                () -> {
-                                    try {
-                                        action.run();
-                                    } finally {
-                                        TaskHandle current = reference.get();
-                                        if (current != null) {
-                                            asyncTasks.remove(current);
-                                        }
-                                    }
-                                });
-                reference.set(handle);
-                asyncTasks.add(handle);
+                submitAsync(entry, action);
             } else {
                 action.run();
             }
             return true;
         } catch (RuntimeException schedulingFailure) {
-            releaseUsage(usageKey);
+            releaseUsage(entry, usageKey);
             throw schedulingFailure;
         }
     }
 
-    private String acquireUsage(
-            CompiledCommand command, CompiledRoute route, CommandSender sender) {
+    private void submitAsync(InstalledCommand entry, Runnable action) {
+        AtomicBoolean done = new AtomicBoolean();
+        AtomicReference<TaskHandle> reference = new AtomicReference<>();
+        TaskHandle handle =
+                scheduler.runAsync(
+                        () -> {
+                            try {
+                                action.run();
+                            } finally {
+                                done.set(true);
+                                TaskHandle current = reference.get();
+                                if (current != null) {
+                                    entry.asyncTasks().remove(current);
+                                }
+                            }
+                        });
+        reference.set(handle);
+        if (done.get()) {
+            entry.asyncTasks().remove(handle);
+            return;
+        }
+        boolean tracked;
+        synchronized (entry) {
+            tracked = !entry.isRemoved();
+            if (tracked) {
+                entry.asyncTasks().add(handle);
+            }
+        }
+        if (!tracked) {
+            handle.cancel();
+        } else if (done.get()) {
+            entry.asyncTasks().remove(handle);
+        }
+    }
+
+    private String acquireUsage(InstalledCommand entry, CompiledRoute route, CommandSender sender) {
         UsageLimit.Scope scope = route.usageLimit();
         if (scope == null) {
             return "";
         }
+        String commandName = entry.compiled().name();
         String key =
                 scope == UsageLimit.Scope.ALL
-                        ? command.name() + "|" + route.path()
-                        : senderKey(sender) + "|" + command.name() + "|" + route.path();
-        return activeRoutes.add(key) ? key : null;
+                        ? commandName + "|" + route.path()
+                        : senderKey(sender) + "|" + commandName + "|" + route.path();
+        return entry.activeRoutes().add(key) ? key : null;
     }
 
-    private void releaseUsage(String key) {
+    private void releaseUsage(InstalledCommand entry, String key) {
         if (!key.isEmpty()) {
-            activeRoutes.remove(key);
+            entry.activeRoutes().remove(key);
         }
     }
 
@@ -305,18 +269,16 @@ public final class BukkitCommandInstaller implements CommandInstaller {
                     break;
                 }
                 CompiledRoute.Segment segment = segments.get(segmentIndex);
-                if (segment.literal() != null) {
-                    if (!segment.literal().equalsIgnoreCase(args[index])) {
-                        matched = false;
-                        break;
-                    }
-                    segmentIndex++;
-                } else if (route.specs().get(segment.specIndex()).greedy()) {
+                if (segment.literal() == null && route.specs().get(segment.specIndex()).greedy()) {
+                    // A greedy argument consumes this token and every later one; it stays the
+                    // completion target so suggestions keep working after the first word.
+                    break;
+                }
+                if (segment.literal() != null && !segment.literal().equalsIgnoreCase(args[index])) {
                     matched = false;
                     break;
-                } else {
-                    segmentIndex++;
                 }
+                segmentIndex++;
             }
             if (!matched || segmentIndex >= segments.size()) {
                 continue;
@@ -347,11 +309,7 @@ public final class BukkitCommandInstaller implements CommandInstaller {
             return switch (spec.suggest()) {
                 case "players" -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
                 case "worlds" -> Bukkit.getWorlds().stream().map(World::getName).toList();
-                case "materials" ->
-                        Arrays.stream(Material.values())
-                                .filter(Material::isItem)
-                                .map(material -> material.name().toLowerCase(Locale.ROOT))
-                                .toList();
+                case "materials" -> itemMaterialSuggestions();
                 case "booleans" -> List.of("true", "false");
                 default -> {
                     SuggestionProvider provider = suggestions.get(spec.suggest());
@@ -361,10 +319,25 @@ public final class BukkitCommandInstaller implements CommandInstaller {
         }
         if (spec.type().isEnum()) {
             return Arrays.stream(spec.type().getEnumConstants())
-                    .map(constant -> constant.toString().toLowerCase(Locale.ROOT))
+                    .map(constant -> ((Enum<?>) constant).name().toLowerCase(Locale.ROOT))
                     .toList();
         }
         return List.of();
+    }
+
+    /** The item-material list is computed once per installer instead of once per keystroke. */
+    private List<String> itemMaterialSuggestions() {
+        List<String> cached = itemMaterialSuggestions;
+        if (cached != null) {
+            return cached;
+        }
+        List<String> computed =
+                Arrays.stream(Material.values())
+                        .filter(Material::isItem)
+                        .map(material -> material.name().toLowerCase(Locale.ROOT))
+                        .toList();
+        itemMaterialSuggestions = computed;
+        return computed;
     }
 
     private static void addCandidate(Set<String> candidates, String value, String prefix) {
@@ -394,7 +367,7 @@ public final class BukkitCommandInstaller implements CommandInstaller {
     }
 
     private boolean checkCooldown(
-            CompiledCommand command, CompiledRoute route, CommandSender sender) {
+            InstalledCommand entry, CompiledRoute route, CommandSender sender) {
         int seconds = route.cooldownSeconds();
         if (!route.cooldownKey().isEmpty()) {
             IntSupplier provider = cooldownProviders.get(route.cooldownKey());
@@ -414,9 +387,9 @@ public final class BukkitCommandInstaller implements CommandInstaller {
         if (seconds <= 0) {
             return true;
         }
-        String key = senderKey(sender) + "|" + command.name() + "|" + route.path();
+        String key = senderKey(sender) + "|" + entry.compiled().name() + "|" + route.path();
         long now = System.currentTimeMillis();
-        Long last = cooldownStamps.get(key);
+        Long last = entry.cooldownStamps().get(key);
         if (last != null) {
             long remaining = seconds * 1000L - (now - last);
             if (remaining > 0) {
@@ -429,7 +402,7 @@ public final class BukkitCommandInstaller implements CommandInstaller {
                 return false;
             }
         }
-        cooldownStamps.put(key, now);
+        entry.cooldownStamps().put(key, now);
         return true;
     }
 

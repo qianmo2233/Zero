@@ -1,5 +1,5 @@
 name: ZeroPlain
-version: 0.9.0
+version: 0.11.0
 main: com.example.zeroplain.PlainPlugin
 api-version: '1.21'
 author: Zero

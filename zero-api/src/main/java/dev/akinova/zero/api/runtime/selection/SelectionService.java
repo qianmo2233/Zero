@@ -20,6 +20,11 @@ import org.bukkit.entity.Player;
  * <p>Queries never include offline players and never load a chunk as a side effect. The ordering of
  * each query is documented on its method so that {@link Selection#limit(int)} is deterministic.
  *
+ * <p>Lifetime: the service is owned by one {@code Zero} instance. Terminal operations on live
+ * selections and all handle access require an open service and fail with {@code ZERO-5002} after
+ * {@code Zero.close()}; snapshots and single selections captured before close remain usable because
+ * they only read captured data. On Folia a handle may also be used on the owning region thread.
+ *
  * <p>This interface is implemented by the platform; it is not intended to be implemented by plugin
  * code.
  *

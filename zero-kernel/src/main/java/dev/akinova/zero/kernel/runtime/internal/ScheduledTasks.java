@@ -7,6 +7,7 @@ import dev.akinova.zero.kernel.runtime.ZeroException;
 import dev.akinova.zero.kernel.runtime.spi.RuntimeBackend;
 import dev.akinova.zero.kernel.runtime.spi.TaskHandle;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,30 +52,54 @@ public final class ScheduledTasks {
         Objects.requireNonNull(providers, "providers");
         List<Registration> registrations = new ArrayList<>();
         for (Object instance : instances) {
-            for (Class<?> current = instance.getClass();
-                    current != null && current != Object.class;
-                    current = current.getSuperclass()) {
-                for (Method method : current.getDeclaredMethods()) {
-                    Scheduled scheduled = method.getAnnotation(Scheduled.class);
-                    if (scheduled == null) {
-                        continue;
-                    }
-                    String location = Reflection.describe(method);
-                    validate(scheduled, location);
-                    Reflection.makeAccessible(method);
-                    Registration registration =
-                            new Registration(method, instance, location, scheduled, providers);
-                    registrations.add(registration);
-                }
+            for (Method method :
+                    Reflection.annotatedMethods(instance.getClass(), Scheduled.class, false)) {
+                String location = Reflection.describe(method);
+                validate(method, location);
+                validateTiming(method.getAnnotation(Scheduled.class), location);
+                Reflection.makeAccessible(method);
+                Registration registration =
+                        new Registration(
+                                method,
+                                instance,
+                                location,
+                                method.getAnnotation(Scheduled.class),
+                                providers);
+                registrations.add(registration);
             }
         }
         Schedules schedules = new Schedules(backend, logger, registrations);
-        schedules.start();
+        // The inverse must exist before the first task starts: a failure in a later registration
+        // then cancels every task that already started when the activation rolls back.
         ledger.add("scheduled tasks", schedules::cancelAll);
+        try {
+            schedules.start();
+        } catch (RuntimeException | Error failure) {
+            schedules.cancelAll();
+            throw failure;
+        }
         return schedules;
     }
 
-    private static void validate(Scheduled scheduled, String location) {
+    private static void validate(Method method, String location) {
+        if (method.getParameterCount() != 0) {
+            throw new ZeroException(
+                    ErrorCode.CONTAINER_INVALID_COMPONENT,
+                    "@Scheduled must be a no-argument method: " + location);
+        }
+        if (Modifier.isStatic(method.getModifiers())) {
+            throw new ZeroException(
+                    ErrorCode.CONTAINER_INVALID_COMPONENT,
+                    "@Scheduled must be an instance method: " + location);
+        }
+        if (method.getReturnType() != void.class) {
+            throw new ZeroException(
+                    ErrorCode.CONTAINER_INVALID_COMPONENT,
+                    "@Scheduled must return void: " + location);
+        }
+    }
+
+    private static void validateTiming(Scheduled scheduled, String location) {
         boolean literalPeriod = scheduled.period() > 0;
         boolean boundPeriod = !scheduled.periodKey().isEmpty();
         if (literalPeriod == boundPeriod) {
@@ -120,8 +145,13 @@ public final class ScheduledTasks {
         }
 
         private void start() {
-            for (Registration registration : registrations) {
-                registration.start(backend, logger);
+            try {
+                for (Registration registration : registrations) {
+                    registration.start(backend, logger);
+                }
+            } catch (RuntimeException | Error failure) {
+                cancelAll();
+                throw failure;
             }
         }
 
@@ -201,15 +231,21 @@ public final class ScheduledTasks {
         }
 
         private void start(RuntimeBackend backend, Logger logger) {
+            // Resolve and schedule the replacement before cancelling the previous task: a provider
+            // or scheduler failure keeps the old schedule active instead of silently dropping it.
             long period = resolvePeriod();
             long delay = resolveDelay();
-            cancel();
-            handle =
+            TaskHandle next =
                     backend.schedule(
                             delay,
                             period,
                             scheduled.async(),
                             () -> invoke(method, instance, logger));
+            TaskHandle previous = handle;
+            handle = next;
+            if (previous != null) {
+                previous.cancel();
+            }
         }
 
         private void cancel() {

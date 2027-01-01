@@ -5,6 +5,7 @@ import dev.akinova.zero.api.command.spi.CommandInstaller;
 import dev.akinova.zero.api.config.spi.ConfigBinder;
 import dev.akinova.zero.api.entry.Platform;
 import dev.akinova.zero.api.item.ItemMarker;
+import dev.akinova.zero.api.item.Recipes;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.runtime.Scheduler;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
@@ -85,6 +86,11 @@ final class FoliaPlatformImplementation implements Platform {
     @Override
     public ItemRenderer items(Messages messages, ItemMarker marker) {
         return delegate.items(messages, marker);
+    }
+
+    @Override
+    public Recipes.Registry recipes(ItemRenderer items, Recipes.Extension extension) {
+        return delegate.recipes(items, extension);
     }
 
     @Override

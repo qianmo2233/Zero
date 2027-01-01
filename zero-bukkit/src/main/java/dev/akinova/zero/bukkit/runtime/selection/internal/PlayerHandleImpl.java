@@ -25,7 +25,7 @@ public final class PlayerHandleImpl implements PlayerHandle {
 
     private final UUID uuid;
     private final Server server;
-    private final Runnable guard;
+    private final BukkitSelectionService selection;
     private final ExecutionService executions;
 
     /**
@@ -33,13 +33,17 @@ public final class PlayerHandleImpl implements PlayerHandle {
      *
      * @param uuid player UUID
      * @param server the server to resolve the player from
-     * @param guard pre-execution check for the server global thread
+     * @param selection the owning selection service; supplies the access and closed-state check
      * @param executions the execution service used by {@link #execute(Runnable)}
      */
-    public PlayerHandleImpl(UUID uuid, Server server, Runnable guard, ExecutionService executions) {
+    public PlayerHandleImpl(
+            UUID uuid,
+            Server server,
+            BukkitSelectionService selection,
+            ExecutionService executions) {
         this.uuid = Objects.requireNonNull(uuid, "uuid");
         this.server = server;
-        this.guard = Objects.requireNonNull(guard, "guard");
+        this.selection = Objects.requireNonNull(selection, "selection");
         this.executions = Objects.requireNonNull(executions, "executions");
     }
 
@@ -149,8 +153,9 @@ public final class PlayerHandleImpl implements PlayerHandle {
     }
 
     private Optional<Player> optionalPlayer() {
-        guard.run();
-        return Optional.ofNullable(server.getPlayer(uuid));
+        Player player = server.getPlayer(uuid);
+        selection.requireHandleAccess(player);
+        return Optional.ofNullable(player);
     }
 
     private Player requirePlayer() {

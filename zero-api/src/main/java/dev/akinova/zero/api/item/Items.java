@@ -4,6 +4,9 @@ import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.text.Messages;
 import dev.akinova.zero.kernel.text.Text;
 import io.papermc.paper.datacomponent.DataComponentType;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.ItemEnchantments;
+import io.papermc.paper.datacomponent.item.TooltipDisplay;
 import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
@@ -15,8 +18,6 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Material;
-import org.bukkit.enchantments.Enchantment;
-import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
@@ -75,14 +76,16 @@ public final class Items {
         Objects.requireNonNull(spec, "spec");
         ItemStack stack = new ItemStack(spec.material(), spec.amount());
         ItemMeta meta = stack.getItemMeta();
+        if (meta == null) {
+            // The builder rejects AIR-like materials; guard anyway so whatever reaches this point
+            // fails with a clear diagnostic instead of a NullPointerException (AUD-ITEM-04).
+            throw new IllegalArgumentException(
+                    "cannot render a non-item material: " + spec.material().name());
+        }
         spec.name().ifPresent(name -> meta.displayName(resolver.apply(name)));
         if (!spec.lore().isEmpty()) {
             List<Component> lore = spec.lore().stream().map(resolver).toList();
             meta.lore(lore);
-        }
-        if (spec.glow()) {
-            meta.addEnchant(Enchantment.UNBREAKING, 1, true);
-            meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         }
         spec.customModelData().ifPresent(data -> meta.setCustomModelData(data));
         stack.setItemMeta(meta);
@@ -95,6 +98,7 @@ public final class Items {
         enriched.getPersistentDataContainer()
                 .set(marker.specKey(), PersistentDataType.STRING, ItemJson.write(spec));
         stack.setItemMeta(enriched);
+        applyTypedComponents(stack, spec);
         for (DataComponentType flag : spec.flags()) {
             stack.setData((DataComponentType.NonValued) flag);
         }
@@ -116,7 +120,40 @@ public final class Items {
                     (DataComponentType.Valued<Object>) entry.getKey();
             stack.setData(type, entry.getValue());
         }
+        for (DataComponentType type : spec.removedComponents()) {
+            stack.unsetData(type);
+        }
+        for (DataComponentType type : spec.resetComponents()) {
+            stack.resetData(type);
+        }
         return stack;
+    }
+
+    /**
+     * Applies the typed component fields before the controlled and raw tables, so a lower-level
+     * component entry wins on a conflict. {@code remove}/{@code reset} run last in {@code render}.
+     */
+    private static void applyTypedComponents(ItemStack stack, ItemSpec spec) {
+        if (!spec.enchantments().isEmpty()) {
+            stack.setData(
+                    DataComponentTypes.ENCHANTMENTS,
+                    ItemEnchantments.itemEnchantments(spec.enchantments()));
+        }
+        spec.typedGlint()
+                .ifPresent(
+                        value ->
+                                stack.setData(
+                                        DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, value));
+        if (spec.tooltipHidden() || !spec.hiddenComponents().isEmpty()) {
+            stack.setData(
+                    DataComponentTypes.TOOLTIP_DISPLAY,
+                    TooltipDisplay.tooltipDisplay()
+                            .hideTooltip(spec.tooltipHidden())
+                            .hiddenComponents(spec.hiddenComponents())
+                            .build());
+        }
+        spec.customModelDataComponent()
+                .ifPresent(value -> stack.setData(DataComponentTypes.CUSTOM_MODEL_DATA, value));
     }
 
     /** Reads a rendered stack, or an empty optional for a stack without a valid snapshot. */
@@ -128,16 +165,23 @@ public final class Items {
     public static Optional<ItemSpec> read(ItemStack stack, ItemMarker marker) {
         Objects.requireNonNull(stack, "stack");
         Objects.requireNonNull(marker, "marker");
+        ItemMeta meta = stack.getItemMeta();
+        if (meta == null) {
+            // AIR and other non-item stacks have no ItemMeta; they never carry a snapshot.
+            return Optional.empty();
+        }
         String json =
-                stack.getItemMeta()
-                        .getPersistentDataContainer()
-                        .get(marker.specKey(), PersistentDataType.STRING);
+                meta.getPersistentDataContainer().get(marker.specKey(), PersistentDataType.STRING);
         if (json == null) {
             return Optional.empty();
         }
         try {
-            return Optional.of(ItemJson.read(json));
-        } catch (IllegalArgumentException failure) {
+            return Optional.of(ItemSnapshotReader.read(json));
+        } catch (RuntimeException | StackOverflowError failure) {
+            // A corrupt or foreign snapshot is simply not readable. Catch every runtime failure
+            // (the key reader can throw InvalidKeyException) and the stack overflow a hostile
+            // nesting depth could cause, so callers scanning inventories never crash
+            // (AUD-ITEM-03, AUD-LEAD-03).
             return Optional.empty();
         }
     }
@@ -234,16 +278,22 @@ public final class Items {
         if (!text.isParsed()) {
             return Component.text(text.value());
         }
-        TagResolver[] resolvers =
-                text.arguments().stream()
-                        .map(
-                                argument ->
-                                        argument.parsed()
-                                                ? Placeholder.parsed(
-                                                        argument.name(), argument.value())
-                                                : Placeholder.unparsed(
-                                                        argument.name(), argument.value()))
-                        .toArray(TagResolver[]::new);
-        return MINI_MESSAGE.deserialize(text.value(), resolvers);
+        try {
+            TagResolver[] resolvers =
+                    text.arguments().stream()
+                            .map(
+                                    argument ->
+                                            argument.parsed()
+                                                    ? Placeholder.parsed(
+                                                            argument.name(), argument.value())
+                                                    : Placeholder.unparsed(
+                                                            argument.name(), argument.value()))
+                            .toArray(TagResolver[]::new);
+            return MINI_MESSAGE.deserialize(text.value(), resolvers);
+        } catch (RuntimeException failure) {
+            // Rendering an item never throws for a malformed template or placeholder name; the
+            // literal template is shown instead (AUD-TEXT-01).
+            return Component.text(text.value());
+        }
     }
 }

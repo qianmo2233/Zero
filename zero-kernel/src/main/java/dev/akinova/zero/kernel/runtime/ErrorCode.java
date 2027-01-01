@@ -48,6 +48,18 @@ public final class ErrorCode {
             new ErrorCode("ZERO-3104", "Data write timed out");
     public static final ErrorCode DATA_LOCKED =
             new ErrorCode("ZERO-3106", "Data store is already in use");
+    public static final ErrorCode DATA_OFF_THREAD =
+            new ErrorCode("ZERO-3107", "Blocking data operation on the server thread");
+    public static final ErrorCode DATABASE_FAILED =
+            new ErrorCode("ZERO-3108", "Database operation failed");
+    public static final ErrorCode DATABASE_MIGRATION_FAILED =
+            new ErrorCode("ZERO-3109", "Database migration failed");
+    public static final ErrorCode DATABASE_SCHEMA_MISMATCH =
+            new ErrorCode("ZERO-3110", "Database schema does not match the entity");
+    public static final ErrorCode DATA_CONSTRAINT_VIOLATION =
+            new ErrorCode("ZERO-3111", "Data constraint violated");
+    public static final ErrorCode DATABASE_TRANSACTION_UNSUPPORTED =
+            new ErrorCode("ZERO-3112", "Database deployment does not support transactions");
 
     public static final ErrorCode CONTAINER_CIRCULAR_DEPENDENCY =
             new ErrorCode("ZERO-4101", "Circular dependency");
@@ -64,8 +76,6 @@ public final class ErrorCode {
             new ErrorCode("ZERO-5001", "Lifecycle operation called off the main thread");
     public static final ErrorCode LIFECYCLE_CLOSED =
             new ErrorCode("ZERO-5002", "Service used after close");
-    public static final ErrorCode UNSUPPORTED_SERVER =
-            new ErrorCode("ZERO-5003", "Unsupported Paper version");
     public static final ErrorCode MISSING_CATALOG =
             new ErrorCode("ZERO-5004", "Message catalog missing");
     public static final ErrorCode SELECTION_OFF_THREAD =
@@ -78,6 +88,24 @@ public final class ErrorCode {
      */
     public static final ErrorCode EXECUTION_FAILED =
             new ErrorCode("ZERO-5006", "Execution scheduling or callback failed");
+
+    /**
+     * A resource owned by a scope failed while it was being released.
+     *
+     * @since 0.10.0
+     */
+    public static final ErrorCode SCOPE_CLEANUP_FAILED =
+            new ErrorCode("ZERO-5007", "Scope cleanup failed");
+
+    /**
+     * A UI backend or the server dialog API is unavailable, so the requested menu or dialog cannot
+     * be shown. The typical cause is a test or custom server that does not register the platform's
+     * dialog instances provider.
+     *
+     * @since 0.10.0
+     */
+    public static final ErrorCode UI_UNAVAILABLE =
+            new ErrorCode("ZERO-5008", "UI backend or dialog API unavailable");
 
     public static final ErrorCode SIGNAL_INVALID_DEPENDENCY =
             new ErrorCode("ZERO-4201", "Invalid signal dependency");

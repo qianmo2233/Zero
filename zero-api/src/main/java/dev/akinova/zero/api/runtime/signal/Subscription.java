@@ -19,8 +19,8 @@ public interface Subscription {
      * <p>Thread affinity: the server global thread.
      *
      * @throws dev.akinova.zero.kernel.runtime.ZeroException with {@code ZERO-4202} off the global
-     *     thread, {@code ZERO-4203} after the owning scope was closed, or {@code ZERO-4204} when
-     *     called during an evaluation
+     *     thread or {@code ZERO-4204} when called during an evaluation; disposing an already
+     *     disposed subscription is a no-op even after the owning scope closed
      */
     void dispose();
 

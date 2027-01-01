@@ -7,7 +7,7 @@
     <parent>
         <groupId>dev.akinova</groupId>
         <artifactId>zero-parent</artifactId>
-        <version>0.9.0</version>
+        <version>0.11.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
@@ -24,37 +24,55 @@
             <groupId>dev.akinova</groupId>
             <artifactId>zero-kernel</artifactId>
             <version>${project.version}</version>
-            <scope>test</scope>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>dev.akinova</groupId>
             <artifactId>zero-api</artifactId>
             <version>${project.version}</version>
-            <scope>test</scope>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>dev.akinova</groupId>
             <artifactId>zero-data</artifactId>
             <version>${project.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>dev.akinova</groupId>
+            <artifactId>zero-database</artifactId>
+            <version>${project.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mongodb</groupId>
+            <artifactId>mongodb-driver-sync</artifactId>
+            <version>${mongo.driver.version}</version>
             <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>dev.akinova</groupId>
+            <artifactId>zero-ultraft</artifactId>
+            <version>${project.version}</version>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>dev.akinova</groupId>
             <artifactId>zero-bukkit</artifactId>
             <version>${project.version}</version>
-            <scope>test</scope>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>dev.akinova</groupId>
             <artifactId>zero-bootstrap</artifactId>
             <version>${project.version}</version>
-            <scope>test</scope>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>dev.akinova</groupId>
             <artifactId>zero-paper-platform</artifactId>
             <version>${project.version}</version>
-            <scope>test</scope>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>io.papermc.paper</groupId>
@@ -88,6 +106,7 @@
                         <zero.repo.root>${maven.multiModuleProjectDirectory}</zero.repo.root>
                         <zero.project.version>${project.version}</zero.project.version>
                         <zero.api-index.write>${zero.api-index.write}</zero.api-index.write>
+                        <zero.coverage.skip>${zero.coverage.skip}</zero.coverage.skip>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
@@ -115,10 +134,25 @@
                     </execution>
                 </executions>
             </plugin>
-            <!-- The gate module has no production classes: coverage is measured where they live. -->
+            <!-- The gate module has no production classes: coverage is measured where they live.
+                 report-aggregate merges the exec files of every library module (including the
+                 bootstrap classes exercised by the integration tests in zero-paper-platform) into
+                 one report before CoverageGateTest runs. -->
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>aggregate-report</id>
+                        <phase>process-test-classes</phase>
+                        <goals>
+                            <goal>report-aggregate</goal>
+                        </goals>
+                        <configuration>
+                            <skip>false</skip>
+                        </configuration>
+                    </execution>
+                </executions>
                 <configuration>
                     <skip>true</skip>
                 </configuration>

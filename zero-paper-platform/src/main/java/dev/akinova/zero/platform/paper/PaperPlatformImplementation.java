@@ -5,6 +5,7 @@ import dev.akinova.zero.api.command.spi.CommandInstaller;
 import dev.akinova.zero.api.config.spi.ConfigBinder;
 import dev.akinova.zero.api.entry.Platform;
 import dev.akinova.zero.api.item.ItemMarker;
+import dev.akinova.zero.api.item.Recipes;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.runtime.Scheduler;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
@@ -51,6 +52,7 @@ final class PaperPlatformImplementation implements Platform {
     private final RuntimeBackend runtime;
     private final TaskScheduler scheduler;
     private final BukkitExecutionService execution;
+    private BukkitSelectionService selection;
 
     PaperPlatformImplementation(JavaPlugin plugin) {
         this(plugin, new BukkitRuntimeBackend(plugin));
@@ -109,14 +111,23 @@ final class PaperPlatformImplementation implements Platform {
     }
 
     @Override
+    public Recipes.Registry recipes(ItemRenderer items, Recipes.Extension extension) {
+        return new dev.akinova.zero.bukkit.item.internal.BukkitRecipes(
+                plugin, runtime, items, extension);
+    }
+
+    @Override
     public UiBackend ui(Messages messages, ItemRenderer itemRenderer) {
         return new BukkitUiBackend(
                 plugin, runtime, scheduler, messages, itemRenderer, new PaperDialogPresenter());
     }
 
     @Override
-    public SelectionService selection() {
-        return new BukkitSelectionService(plugin, runtime, execution);
+    public synchronized SelectionService selection() {
+        if (selection == null) {
+            selection = new BukkitSelectionService(plugin, runtime, execution);
+        }
+        return selection;
     }
 
     @Override
@@ -131,10 +142,21 @@ final class PaperPlatformImplementation implements Platform {
 
     @Override
     public void close() {
+        BukkitSelectionService selectionToClose;
+        synchronized (this) {
+            selectionToClose = selection;
+            selection = null;
+        }
         try {
-            execution.close();
+            if (selectionToClose != null) {
+                selectionToClose.close();
+            }
         } finally {
-            scheduler.close();
+            try {
+                execution.close();
+            } finally {
+                scheduler.close();
+            }
         }
     }
 }

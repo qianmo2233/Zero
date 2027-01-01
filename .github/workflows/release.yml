@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to release (without the v prefix)'
+        description: 'Version to release (without the v prefix); a matching signed tag must already exist'
         required: true
 
 permissions:
@@ -17,11 +17,12 @@ jobs:
   release:
     name: Verify, publish and attach the release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up JDK 25
@@ -40,7 +41,7 @@ jobs:
           restore-keys: |
             maven-${{ runner.os }}-${{ runner.arch }}-release-
 
-      - name: Resolve the release version
+      - name: Resolve the release version and tag
         id: version
         run: |
           VERSION="${{ github.event.inputs.version }}"
@@ -57,9 +58,42 @@ jobs:
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Verify the signed release tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          MAVEN_GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+        run: |
+          git fetch --force --tags origin
+          if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "::error::Tag ${TAG} does not exist. Push a signed annotated tag for this version before releasing." >&2
+            exit 1
+          fi
+          if ! git cat-file -p "${TAG}" | grep -q '^-----BEGIN PGP SIGNATURE-----'; then
+            echo "::error::Release tag ${TAG} is not a signed annotated tag; create it with: git tag -s ${TAG} -m 'Zero ${VERSION}'" >&2
+            exit 1
+          fi
+          if [ -z "$MAVEN_GPG_PRIVATE_KEY" ]; then
+            echo "::error::MAVEN_GPG_PRIVATE_KEY is required to verify the signed release tag." >&2
+            exit 1
+          fi
+          export GNUPGHOME="$(mktemp -d)"
+          chmod 700 "$GNUPGHOME"
+          cleanup() { rm -rf "$GNUPGHOME"; }
+          trap cleanup EXIT
+          printf '%s' "$MAVEN_GPG_PRIVATE_KEY" | base64 -d | gpg --batch --import
+          git verify-tag "${TAG}"
 
       - name: Verify the tagged tree
-        run: ./mvnw -B -ntp clean verify
+        run: |
+          ./mvnw -B -ntp clean verify -P relocation
+          RELOCATED="$(ls -t zero-distribution/zero-paper/target/zero-paper-*-relocated.jar 2>/dev/null | head -n 1 || true)"
+          if [ -z "$RELOCATED" ]; then
+            echo "The -P relocation profile did not produce a relocated JAR; RelocationIT would have been skipped." >&2
+            exit 1
+          fi
 
       - name: Publish to Maven Central
         env:
@@ -68,13 +102,37 @@ jobs:
           MAVEN_GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
         run: |
-          if [ -z "$MAVEN_CENTRAL_USERNAME" ] || [ -z "$MAVEN_CENTRAL_PASSWORD" ] \
-             || [ -z "$MAVEN_GPG_PRIVATE_KEY" ]; then
-            echo "Central credentials are not configured; skipping deployment." >&2
-            exit 0
+          missing=""
+          for name in MAVEN_CENTRAL_USERNAME MAVEN_CENTRAL_PASSWORD MAVEN_GPG_PRIVATE_KEY; do
+            if [ -z "${!name:-}" ]; then
+              missing="${missing} ${name}"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=Release prerequisites missing::Missing Central/GPG secrets:${missing}. The release must publish to Maven Central before a GitHub release is created." >&2
+            exit 1
           fi
-          mkdir -p ~/.m2
-          cat > ~/.m2/settings.xml <<XML
+
+          export GNUPGHOME="$(mktemp -d)"
+          chmod 700 "$GNUPGHOME"
+          WORK_DIR="$(mktemp -d)"
+          SETTINGS_BACKUP=""
+          if [ -f "$HOME/.m2/settings.xml" ]; then
+            SETTINGS_BACKUP="$WORK_DIR/settings.xml.backup"
+            cp "$HOME/.m2/settings.xml" "$SETTINGS_BACKUP"
+          fi
+          cleanup() {
+            rm -rf "$GNUPGHOME" "$WORK_DIR" /tmp/release-key.asc
+            if [ -n "$SETTINGS_BACKUP" ]; then
+              cp "$SETTINGS_BACKUP" "$HOME/.m2/settings.xml"
+            else
+              rm -f "$HOME/.m2/settings.xml"
+            fi
+          }
+          trap cleanup EXIT
+
+          mkdir -p "$HOME/.m2"
+          cat > "$HOME/.m2/settings.xml" <<XML
           <settings>
             <servers>
               <server>
@@ -89,31 +147,63 @@ jobs:
           gpg --batch --import /tmp/release-key.asc
           ./mvnw -B -ntp -P release -Dgpg.passphrase="$MAVEN_GPG_PASSPHRASE" deploy
 
-      - name: Assemble release assets
+      - name: Verify that the release is visible on Maven Central
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
+          for URL in \
+            "https://repo1.maven.org/maven2/dev/akinova/zero-paper/${VERSION}/zero-paper-${VERSION}.pom" \
+            "https://repo1.maven.org/maven2/dev/akinova/zero-ultraft/${VERSION}/zero-ultraft-${VERSION}.pom" \
+            "https://repo1.maven.org/maven2/dev/akinova/zero-database/${VERSION}/zero-database-${VERSION}.pom"; do
+            FOUND=0
+            for attempt in $(seq 1 40); do
+              if curl --fail --silent --show-error --head "$URL" >/dev/null 2>&1; then
+                echo "Found the published POM at $URL"
+                FOUND=1
+                break
+              fi
+              echo "Waiting for Maven Central ($attempt/40): $URL"
+              sleep 15
+            done
+            if [ "$FOUND" != "1" ]; then
+              echo "::error::The Maven Central artifact $URL was not visible within 10 minutes; refusing to create a GitHub release." >&2
+              exit 1
+            fi
+          done
+
+      - name: Assemble release assets
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
           mkdir -p dist
-          cp zero-distribution/zero-paper/target/zero-paper-*.jar dist/
+          cp zero-distribution/zero-paper/target/zero-paper-"${VERSION}".jar dist/
+          cp zero-distribution/zero-paper/target/zero-paper-"${VERSION}"-sources.jar dist/
+          cp zero-distribution/zero-paper/target/zero-paper-"${VERSION}"-javadoc.jar dist/
           cp zero-distribution/zero-paper/.flattened-pom.xml "dist/zero-paper-${VERSION}.pom"
+          cp zero-database/target/zero-database-"${VERSION}".jar dist/
+          cp zero-database/target/zero-database-"${VERSION}"-sources.jar dist/
+          cp zero-database/target/zero-database-"${VERSION}"-javadoc.jar dist/
+          cp zero-database/.flattened-pom.xml "dist/zero-database-${VERSION}.pom"
+          cp zero-ultraft/target/zero-ultraft-"${VERSION}".jar dist/
+          cp zero-ultraft/target/zero-ultraft-"${VERSION}"-sources.jar dist/
+          cp zero-ultraft/target/zero-ultraft-"${VERSION}"-javadoc.jar dist/
+          cp zero-ultraft/.flattened-pom.xml "dist/zero-ultraft-${VERSION}.pom"
           (cd dist && sha256sum ./*.jar ./*.pom > SHA256SUMS)
 
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          TAG="$GITHUB_REF_NAME"
-          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
-            TAG="v${VERSION}"
-          fi
           NOTES="docs/releases/${VERSION}.md"
           if [ ! -f "$NOTES" ]; then
             echo "Missing release notes: $NOTES" >&2
             exit 1
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            # Re-running the workflow after configuring Central credentials must not fail on the
-            # already-published GitHub release: refresh the notes and replace the assets instead.
+            # Re-running the workflow for an existing release must refresh notes and assets only
+            # after the Central publication and verification above succeeded.
             gh release upload "$TAG" dist/* --clobber
             gh release edit "$TAG" --title "Zero $TAG" --notes-file "$NOTES"
           else
@@ -122,6 +212,14 @@ jobs:
               dist/zero-paper-"${VERSION}"-sources.jar \
               dist/zero-paper-"${VERSION}"-javadoc.jar \
               dist/zero-paper-"${VERSION}".pom \
+              dist/zero-database-"${VERSION}".jar \
+              dist/zero-database-"${VERSION}"-sources.jar \
+              dist/zero-database-"${VERSION}"-javadoc.jar \
+              dist/zero-database-"${VERSION}".pom \
+              dist/zero-ultraft-"${VERSION}".jar \
+              dist/zero-ultraft-"${VERSION}"-sources.jar \
+              dist/zero-ultraft-"${VERSION}"-javadoc.jar \
+              dist/zero-ultraft-"${VERSION}".pom \
               dist/SHA256SUMS \
               --title "Zero $TAG" \
               --notes-file "$NOTES"

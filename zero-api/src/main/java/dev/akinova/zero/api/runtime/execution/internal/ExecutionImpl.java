@@ -4,6 +4,8 @@ import dev.akinova.zero.api.runtime.execution.Execution;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
 import dev.akinova.zero.api.runtime.execution.Executor;
 import dev.akinova.zero.api.runtime.selection.Handle;
+import dev.akinova.zero.kernel.runtime.ErrorCode;
+import dev.akinova.zero.kernel.runtime.ZeroException;
 import dev.akinova.zero.kernel.runtime.spi.TaskHandle;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -154,23 +156,40 @@ public final class ExecutionImpl<T> implements Execution<T> {
                 (value, failure) -> {
                     if (failure != null) {
                         Throwable cause = unwrap(failure);
-                        dispatch(origin, () -> action.accept(cause));
+                        dispatch(origin, () -> action.accept(cause), true);
                     }
                 });
         return this;
     }
 
     private void dispatch(Executor target, Runnable action) {
+        dispatch(target, action, false);
+    }
+
+    private void dispatch(Executor target, Runnable action, boolean runWhenUnavailable) {
+        Runnable guarded =
+                () -> {
+                    try {
+                        action.run();
+                    } catch (RuntimeException callbackFailure) {
+                        report(callbackFailure);
+                    }
+                };
         try {
-            target.execute(
-                    () -> {
-                        try {
-                            action.run();
-                        } catch (RuntimeException callbackFailure) {
-                            report(callbackFailure);
-                        }
-                    });
+            TaskHandle delivered = target.execute(guarded);
+            if (runWhenUnavailable && delivered != null && delivered.isCancelled()) {
+                // The target was retired or the service closed before the callback was queued.
+                // Error callbacks still run so cancellation cleanup is not lost at shutdown.
+                guarded.run();
+            }
         } catch (RuntimeException schedulingFailure) {
+            if (runWhenUnavailable
+                    && schedulingFailure instanceof ZeroException zero
+                    && zero.code() == ErrorCode.LIFECYCLE_CLOSED) {
+                // The zero instance closed while the result was being delivered.
+                guarded.run();
+                return;
+            }
             report(schedulingFailure);
         }
     }

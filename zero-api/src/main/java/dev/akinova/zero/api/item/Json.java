@@ -1,22 +1,42 @@
 package dev.akinova.zero.api.item;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
-/** Minimal JSON codec for the item snapshot; avoids a runtime Gson dependency. */
+/**
+ * Minimal strict JSON codec shared by the item snapshot and persistent-data codecs; avoids a
+ * runtime Gson dependency. Integers without a fraction or exponent are parsed as {@link Long} when
+ * they fit and as {@link BigInteger} otherwise, so 64-bit persistent values keep their exact value.
+ * The parser rejects duplicate object keys, malformed numbers and raw control characters, and caps
+ * nesting depth and document size so adversarial input fails as an ordinary data error instead of
+ * exhausting the stack.
+ */
 final class Json {
+
+    /** Maximum nesting depth accepted by the parser; deeper input is a corrupt snapshot. */
+    static final int MAX_DEPTH = 64;
+
+    /** Maximum accepted snapshot length in characters; larger input is a corrupt snapshot. */
+    static final int MAX_INPUT_LENGTH = 1024 * 1024;
 
     private Json() {}
 
     static String write(Object value) {
         StringBuilder output = new StringBuilder();
-        writeValue(output, value);
+        writeValue(output, value, 0);
         return output.toString();
     }
 
     static Object parse(String input) {
+        Objects.requireNonNull(input, "input");
+        if (input.length() > MAX_INPUT_LENGTH) {
+            throw new IllegalArgumentException(
+                    "item snapshot exceeds the " + MAX_INPUT_LENGTH + " character limit");
+        }
         Parser parser = new Parser(input);
         Object value = parser.value();
         parser.skipWhitespace();
@@ -26,12 +46,23 @@ final class Json {
         return value;
     }
 
-    private static void writeValue(StringBuilder output, Object value) {
+    private static void writeValue(StringBuilder output, Object value, int depth) {
+        if (depth > MAX_DEPTH) {
+            throw new IllegalArgumentException("JSON nesting is too deep");
+        }
         if (value == null) {
             output.append("null");
         } else if (value instanceof String text) {
             writeString(output, text);
-        } else if (value instanceof Number || value instanceof Boolean) {
+        } else if (value instanceof Number number) {
+            if (!isFinite(number)) {
+                // NaN/Infinity are not JSON and would make the whole snapshot unreadable, so
+                // reject the write instead of storing a broken value (AUD-ITEM-02).
+                throw new IllegalArgumentException(
+                        "non-finite numbers cannot be written: " + number);
+            }
+            output.append(number);
+        } else if (value instanceof Boolean) {
             output.append(value);
         } else if (value instanceof Map<?, ?> map) {
             output.append('{');
@@ -43,7 +74,7 @@ final class Json {
                 first = false;
                 writeString(output, String.valueOf(entry.getKey()));
                 output.append(':');
-                writeValue(output, entry.getValue());
+                writeValue(output, entry.getValue(), depth + 1);
             }
             output.append('}');
         } else if (value instanceof Iterable<?> values) {
@@ -54,12 +85,20 @@ final class Json {
                     output.append(',');
                 }
                 first = false;
-                writeValue(output, element);
+                writeValue(output, element, depth + 1);
             }
             output.append(']');
         } else {
             throw new IllegalArgumentException("Unsupported JSON value: " + value.getClass());
         }
+    }
+
+    private static boolean isFinite(Number number) {
+        return switch (number) {
+            case Float floating -> Float.isFinite(floating);
+            case Double floating -> Double.isFinite(floating);
+            default -> true;
+        };
     }
 
     private static void writeString(StringBuilder output, String value) {
@@ -72,6 +111,8 @@ final class Json {
                 case '\n' -> output.append("\\n");
                 case '\r' -> output.append("\\r");
                 case '\t' -> output.append("\\t");
+                case '\b' -> output.append("\\b");
+                case '\f' -> output.append("\\f");
                 default -> {
                     if (current < 0x20) {
                         output.append(String.format("\\u%04x", (int) current));
@@ -88,6 +129,7 @@ final class Json {
 
         private final String input;
         private int index;
+        private int depth;
 
         Parser(String input) {
             this.input = input;
@@ -112,44 +154,67 @@ final class Json {
 
         private Map<String, Object> object() {
             expect('{');
-            Map<String, Object> result = new LinkedHashMap<>();
-            skipWhitespace();
-            if (peek('}')) {
-                index++;
-                return result;
-            }
-            while (true) {
-                skipWhitespace();
-                String key = string();
-                skipWhitespace();
-                expect(':');
-                Object value = value();
-                result.put(key, value);
+            enter();
+            try {
+                Map<String, Object> result = new LinkedHashMap<>();
                 skipWhitespace();
                 if (peek('}')) {
                     index++;
                     return result;
                 }
-                expect(',');
+                while (true) {
+                    skipWhitespace();
+                    String key = string();
+                    skipWhitespace();
+                    expect(':');
+                    Object value = value();
+                    if (result.containsKey(key)) {
+                        throw error("duplicate object key: " + key);
+                    }
+                    result.put(key, value);
+                    skipWhitespace();
+                    if (peek('}')) {
+                        index++;
+                        return result;
+                    }
+                    expect(',');
+                }
+            } finally {
+                depth--;
             }
         }
 
         private List<Object> array() {
             expect('[');
-            List<Object> result = new ArrayList<>();
-            skipWhitespace();
-            if (peek(']')) {
-                index++;
-                return result;
-            }
-            while (true) {
-                result.add(value());
+            enter();
+            try {
+                List<Object> result = new ArrayList<>();
                 skipWhitespace();
                 if (peek(']')) {
                     index++;
                     return result;
                 }
-                expect(',');
+                while (true) {
+                    result.add(value());
+                    skipWhitespace();
+                    if (peek(']')) {
+                        index++;
+                        return result;
+                    }
+                    expect(',');
+                }
+            } finally {
+                depth--;
+            }
+        }
+
+        /**
+         * Bounds the recursive descent so hostile/forward-incompatible snapshots fail fast as an
+         * {@link IllegalArgumentException} instead of a {@link StackOverflowError}.
+         */
+        private void enter() {
+            if (++depth > MAX_DEPTH) {
+                throw error("nesting deeper than " + MAX_DEPTH);
             }
         }
 
@@ -160,6 +225,9 @@ final class Json {
                 char current = input.charAt(index++);
                 if (current == '"') {
                     return result.toString();
+                }
+                if (current < 0x20) {
+                    throw error("raw control character in a string");
                 }
                 if (current != '\\') {
                     result.append(current);
@@ -182,8 +250,15 @@ final class Json {
                         if (index + 4 > input.length()) {
                             throw error("invalid unicode escape");
                         }
-                        result.append(
-                                (char) Integer.parseInt(input.substring(index, index + 4), 16));
+                        int code = 0;
+                        for (int offset = 0; offset < 4; offset++) {
+                            int digit = Character.digit(input.charAt(index + offset), 16);
+                            if (digit < 0) {
+                                throw error("invalid unicode escape");
+                            }
+                            code = code * 16 + digit;
+                        }
+                        result.append((char) code);
                         index += 4;
                     }
                     default -> throw error("invalid escape");
@@ -194,27 +269,67 @@ final class Json {
 
         private Object number() {
             int start = index;
-            while (!atEnd()) {
-                char current = input.charAt(index);
-                if ((current >= '0' && current <= '9')
-                        || current == '-'
-                        || current == '+'
-                        || current == '.'
-                        || current == 'e'
-                        || current == 'E') {
-                    index++;
-                } else {
-                    break;
-                }
+            if (peek('-')) {
+                index++;
             }
-            if (start == index) {
+            if (atEnd()) {
                 throw error("expected a value");
             }
+            if (peek('0')) {
+                index++;
+                if (!atEnd() && isDigit(input.charAt(index))) {
+                    throw error("numbers must not have leading zeros");
+                }
+            } else if (isDigit(input.charAt(index))) {
+                while (!atEnd() && isDigit(input.charAt(index))) {
+                    index++;
+                }
+            } else {
+                throw error("invalid number");
+            }
+            boolean integral = true;
+            if (!atEnd() && input.charAt(index) == '.') {
+                integral = false;
+                index++;
+                if (atEnd() || !isDigit(input.charAt(index))) {
+                    throw error("invalid number");
+                }
+                while (!atEnd() && isDigit(input.charAt(index))) {
+                    index++;
+                }
+            }
+            if (!atEnd() && (input.charAt(index) == 'e' || input.charAt(index) == 'E')) {
+                integral = false;
+                index++;
+                if (!atEnd() && (input.charAt(index) == '+' || input.charAt(index) == '-')) {
+                    index++;
+                }
+                if (atEnd() || !isDigit(input.charAt(index))) {
+                    throw error("invalid number");
+                }
+                while (!atEnd() && isDigit(input.charAt(index))) {
+                    index++;
+                }
+            }
+            String text = input.substring(start, index);
+            if (integral) {
+                BigInteger integer = new BigInteger(text);
+                return integer.bitLength() < 64 ? Long.valueOf(integer.longValue()) : integer;
+            }
+            double value;
             try {
-                return Double.valueOf(input.substring(start, index));
+                value = Double.parseDouble(text);
             } catch (NumberFormatException failure) {
                 throw error("invalid number");
             }
+            if (!Double.isFinite(value)) {
+                throw error("number is out of range");
+            }
+            return Double.valueOf(value);
+        }
+
+        private static boolean isDigit(char value) {
+            return value >= '0' && value <= '9';
         }
 
         private Object literal(String text, Object value) {

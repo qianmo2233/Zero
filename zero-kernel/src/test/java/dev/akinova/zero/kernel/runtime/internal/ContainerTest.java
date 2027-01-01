@@ -385,6 +385,115 @@ class ContainerTest {
         @Autowired private Dependency dependency;
     }
 
+    @Test
+    void anOverriddenLifecycleCallbackRunsOnce() {
+        EventLog log = new EventLog();
+        Container container = container(OverridingLifecycle.class);
+        container.registerSingleton(EventLog.class, log);
+        container.instantiateComponents();
+        container.close();
+
+        assertThat(log.events).containsExactly("child-init", "child-destroy");
+    }
+
+    @Test
+    void anOverrideWithoutAnnotationStillRunsTheInheritedCallbackOnce() {
+        EventLog log = new EventLog();
+        Container container = container(UnannotatedOverride.class);
+        container.registerSingleton(EventLog.class, log);
+        container.instantiateComponents();
+        container.close();
+
+        assertThat(log.events).containsExactly("override-init");
+    }
+
+    @Test
+    void aNamedBeanOfTheWrongTypeIsAValidationFailure() {
+        Container container = container(NamedInteger.class, NamedMismatchComponent.class);
+
+        assertThatThrownBy(container::instantiateComponents)
+                .isInstanceOf(ZeroException.class)
+                .satisfies(
+                        exception ->
+                                assertThat(((ZeroException) exception).code())
+                                        .isEqualTo(ErrorCode.CONTAINER_INVALID_COMPONENT));
+    }
+
+    static class OverridingLifecycleBase {
+        final EventLog log;
+
+        OverridingLifecycleBase(EventLog log) {
+            this.log = log;
+        }
+
+        @PostConstruct
+        void init() {
+            log.events.add("base-init");
+        }
+
+        @PreDestroy
+        void destroy() {
+            log.events.add("base-destroy");
+        }
+    }
+
+    @Component
+    static final class OverridingLifecycle extends OverridingLifecycleBase {
+        OverridingLifecycle(EventLog log) {
+            super(log);
+        }
+
+        @Override
+        @PostConstruct
+        void init() {
+            log.events.add("child-init");
+        }
+
+        @Override
+        @PreDestroy
+        void destroy() {
+            log.events.add("child-destroy");
+        }
+    }
+
+    static class AnnotatedBase {
+        final EventLog log;
+
+        AnnotatedBase(EventLog log) {
+            this.log = log;
+        }
+
+        @PostConstruct
+        void init() {
+            log.events.add("base-init");
+        }
+    }
+
+    @Component
+    static final class UnannotatedOverride extends AnnotatedBase {
+        UnannotatedOverride(EventLog log) {
+            super(log);
+        }
+
+        @Override
+        void init() {
+            log.events.add("override-init");
+        }
+    }
+
+    @Component
+    @Name("value")
+    static final class NamedInteger {
+        int value = 1;
+    }
+
+    @Component
+    static final class NamedMismatchComponent {
+        @Autowired
+        @Name("value")
+        String text;
+    }
+
     @Component
     static final class SupplierConsumer {
         private final EventLog log;

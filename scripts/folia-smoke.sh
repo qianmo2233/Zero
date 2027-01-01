@@ -1,35 +1,54 @@
 #!/usr/bin/env bash
+# Real Folia smoke: loads a self-contained zero-demo bundle (folia-supported: true), runs
+# zero-smoke and stops cleanly.
+#
+# Usage:
+#   scripts/folia-smoke.sh                 build the bundle, then start Folia
+#   scripts/folia-smoke.sh --bundle-only   build and validate the bundle only (no server/secret)
+#
+# Environment:
+#   FOLIA_JAR            cached Folia server JAR (default: target/folia-smoke/folia.jar)
+#   FOLIA_DOWNLOAD_URL   download Folia when FOLIA_JAR is missing
+#   FOLIA_SMOKE_DIR      work directory (default: target/folia-smoke)
+#   SMOKE_REBUILD=1      rebuild the library and demo before assembling the bundle
+#   SMOKE_READY_TIMEOUT  seconds to wait for the Done ( marker (default: 240)
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WORK="${FOLIA_SMOKE_DIR:-$ROOT/target/folia-smoke}"
-FOLIA_JAR="${FOLIA_JAR:-$WORK/folia.jar}"
-VERSION="$(sed -n 's:.*<version>\([^<]*\)</version>.*:\1:p' "$ROOT/pom.xml" | head -n 1)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/smoke-common.sh
+source "$SCRIPT_DIR/smoke-common.sh"
+ROOT="$(smoke_root)"
 
-mkdir -p "$WORK/server/plugins"
-if [ ! -f "$FOLIA_JAR" ]; then
-  if [ -z "${FOLIA_DOWNLOAD_URL:-}" ]; then
-    echo "Set FOLIA_DOWNLOAD_URL or place a Folia server JAR at $FOLIA_JAR." >&2
-    echo "Folia's download endpoint changes between release trains; the URL is deliberately not hardcoded." >&2
-    exit 1
-  fi
-  curl --fail --location --retry 3 "$FOLIA_DOWNLOAD_URL" --output "$FOLIA_JAR"
+MODE="server"
+case "${1:-}" in
+    --bundle-only) MODE="bundle" ;;
+    "") ;;
+    *)
+        echo "Usage: $0 [--bundle-only]" >&2
+        exit 2
+        ;;
+esac
+
+if [ "$MODE" = "bundle" ]; then
+    smoke_bundle_only
+    exit 0
 fi
-cp "$ROOT/zero-distribution/zero-paper/target/zero-paper-${VERSION}.jar" "$WORK/server/plugins/"
-cp "$ROOT/examples/zero-demo/target/zero-demo-${VERSION}.jar" "$WORK/server/plugins/"
-printf 'eula=true\n' > "$WORK/server/eula.txt"
-cat > "$WORK/server/server.properties" <<'PROPS'
-online-mode=false
-level-type=flat
-spawn-protection=0
-max-players=1
-view-distance=4
-PROPS
 
-(
-  cd "$WORK/server"
-  printf 'zero-smoke\nstop\n' | timeout 300 java -Xms512M -Xmx1G -jar "$FOLIA_JAR" --nogui
-) 2>&1 | tee "$WORK/folia.log"
+WORK="${FOLIA_SMOKE_DIR:-$ROOT/target/folia-smoke}"
+SERVER_JAR="${FOLIA_JAR:-$WORK/folia.jar}"
+LOG="$WORK/folia.log"
+mkdir -p "$WORK"
 
-grep -q 'ZERO-SMOKE OK' "$WORK/folia.log"
-echo "Folia smoke test passed"
+if [ ! -f "$SERVER_JAR" ]; then
+    if [ -z "${FOLIA_DOWNLOAD_URL:-}" ]; then
+        echo "No Folia server JAR at $SERVER_JAR and FOLIA_DOWNLOAD_URL is not set." >&2
+        echo "Place a Folia 26.3 JAR at FOLIA_JAR or set FOLIA_DOWNLOAD_URL." >&2
+        echo "Run '$0 --bundle-only' to validate the smoke bundle without a server." >&2
+        exit 1
+    fi
+    echo "[smoke] downloading Folia from FOLIA_DOWNLOAD_URL" >&2
+    curl --fail --location --retry 3 "$FOLIA_DOWNLOAD_URL" --output "$SERVER_JAR"
+fi
+[ -s "$SERVER_JAR" ] || { echo "[smoke] Folia server JAR is empty: $SERVER_JAR" >&2; exit 1; }
+
+smoke_run_server "Folia" "$SERVER_JAR" "$WORK" "$LOG"

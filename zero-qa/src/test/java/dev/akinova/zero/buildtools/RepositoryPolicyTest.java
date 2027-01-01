@@ -6,13 +6,18 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -30,11 +35,13 @@ class RepositoryPolicyTest {
                     "kernel.text",
                     "kernel.text.spi",
                     "kernel.data",
+                    "kernel.data.spi",
                     "api.runtime",
                     "api.runtime.execution",
                     "api.runtime.selection",
                     "api.runtime.signal",
                     "api.runtime.listener",
+                    "api.runtime.scope",
                     "api.runtime.spi",
                     "api.entry",
                     "api.command",
@@ -48,30 +55,6 @@ class RepositoryPolicyTest {
 
     private static final List<String> PLATFORM_ENTRY_PACKAGES =
             List.of("platform.paper", "platform.folia");
-
-    private static final List<String> ADR_FILES =
-            List.of(
-                    "0001-four-layers-and-eight-slices.md",
-                    "0002-adventure-as-text-vocabulary.md",
-                    "0003-controlled-platform-types.md",
-                    "0004-one-artifact-four-modules.md",
-                    "0005-zero-baseline-and-rules-as-code.md",
-                    "0006-bootstrap-internal-access.md",
-                    "0007-data-slice-and-async-json.md",
-                    "0008-ui-dialog-and-item-mechanism.md",
-                    "0009-release-and-publishing.md",
-                    "0010-api-budget-and-v02-surface.md",
-                    "0011-0.4.0-entry-surface-and-policy-additions.md",
-                    "0012-rule-inventory-and-package-map.md",
-                    "0013-ten-modules-three-artifacts.md",
-                    "0014-platform-spi-and-explicit-injection.md",
-                    "0015-platform-entry-interfaces.md",
-                    "0016-zeroplugin-default-scan.md",
-                    "0017-selection-api.md",
-                    "0018-signal-api.md",
-                    "0019-progressive-adoption.md",
-                    "0020-temporary-listener-api.md",
-                    "0021-execution-contexts.md");
 
     private static final List<String> REQUIRED_DOCUMENTS =
             List.of(
@@ -90,12 +73,20 @@ class RepositoryPolicyTest {
                     "docs/architecture/rules.md",
                     "docs/architecture/debt.md",
                     "docs/error-codes/README.md",
-                    "docs/migration/ultitools.md",
-                    "docs/cookbook.md",
                     "docs/deprecation.md",
-                    "docs/quickstart.md");
+                    "examples/hello-zero/pom.xml");
 
     private static final Pattern VERSION = Pattern.compile("^(\\d+)\\.(\\d+)\\.(\\d+).*$");
+    private static final Pattern ADR_FILE = Pattern.compile("^(\\d{4})-[a-z0-9-]+\\.md$");
+    private static final Pattern ADR_LINK = Pattern.compile("\\[(\\d{4})\\]\\(([^)]+\\.md)\\)");
+    private static final Pattern TEST_NAME = Pattern.compile("[A-Za-z0-9_]+(?:Test|IT)");
+    private static final Pattern ERROR_CODE_LITERAL = Pattern.compile("ZERO-(\\d{4})");
+
+    private static final List<String> OPEN_DEBT_HEADER =
+            List.of("ID", "规则", "对象", "原因", "owner", "创建", "到期", "退出条件");
+    private static final List<String> CLOSED_DEBT_HEADER = List.of("ID", "Closed", "Outcome");
+    private static final List<String> CATALOG_HEADER =
+            List.of("Code", "Status", "Summary", "Trigger", "Fix", "Test");
 
     @Test
     void contractPackagesCarryDocumentation() throws IOException {
@@ -178,22 +169,93 @@ class RepositoryPolicyTest {
     }
 
     @Test
-    void adrRecordsHaveRequiredSections() throws IOException {
+    void adrRecordsAreEnumeratedAndValidated() throws IOException {
         Path adrDirectory = RepoLayout.docsDir().resolve("adr");
-        for (String adrFile : ADR_FILES) {
-            Path record = adrDirectory.resolve(adrFile);
-            assertThat(record).as("ADR %s", adrFile).isRegularFile();
+        List<Path> records = adrRecords(adrDirectory);
+        assertThat(records).as("ADR records discovered from the filesystem").isNotEmpty();
+        Set<String> names =
+                records.stream()
+                        .map(path -> path.getFileName().toString())
+                        .collect(Collectors.toSet());
+        assertThat(names)
+                .as("the auto-enumerated ADR set covers the previously skipped records")
+                .contains("0022-single-paper-family-artifact.md", "0024-resource-scopes.md");
+
+        LocalDate today = LocalDate.now();
+        Set<String> numbers = new LinkedHashSet<>();
+        for (Path record : records) {
+            String fileName = record.getFileName().toString();
+            Matcher fileMatcher = ADR_FILE.matcher(fileName);
+            assertThat(fileMatcher.matches()).as("ADR file name %s", fileName).isTrue();
+            String number = fileMatcher.group(1);
+            assertThat(numbers.add(number)).as("duplicate ADR number %s", number).isTrue();
+
             String content = Files.readString(record, StandardCharsets.UTF_8);
             assertThat(content)
-                    .as("%s must use the repository ADR template", adrFile)
-                    .contains("## 背景", "## 决策", "## 后果", "## 替代方案", "## 复核日期", "- 状态：", "- 日期：");
+                    .as("%s must start with an ADR heading", fileName)
+                    .startsWith("# ADR-" + number + ":");
             assertThat(content)
-                    .as("%s must link the seed design", adrFile)
+                    .as("%s must carry an English summary", fileName)
+                    .contains("> English summary:");
+            assertThat(content)
+                    .as("%s must use the repository ADR template", fileName)
+                    .contains(
+                            "## 背景", "## 决策", "## 后果", "## 替代方案", "## 复核日期", "- 状态：", "- 日期：",
+                            "- 决策者：", "- 关联：");
+            assertThat(content)
+                    .as("%s must link the governing section of the seed design", fileName)
                     .contains("zero-design.md");
+
+            String status = metadata(content, "状态");
+            assertThat(status).as("%s status", fileName).isNotBlank();
+            boolean validStatus =
+                    status.startsWith("accepted")
+                            || status.startsWith("proposed")
+                            || status.startsWith("rejected")
+                            || status.startsWith("superseded by");
+            assertThat(validStatus).as("%s has an unknown status: %s", fileName, status).isTrue();
+            Matcher statusReferences = Pattern.compile("(?:ADR-)?(\\d{4})").matcher(status);
+            while (statusReferences.find()) {
+                String target = statusReferences.group(1);
+                assertThat(names)
+                        .as("%s status references a missing ADR-%s", fileName, target)
+                        .anyMatch(name -> name.startsWith(target + "-"));
+            }
+
+            LocalDate decided = parseDate(metadata(content, "日期"), fileName + " 日期");
+            assertThat(metadata(content, "决策者")).as("%s owner", fileName).isNotBlank();
+            assertThat(metadata(content, "关联")).as("%s links", fileName).isNotBlank();
+
+            String reviewSection = sectionOf(content, "## 复核日期");
+            Matcher reviewMatcher =
+                    Pattern.compile("(\\d{4}-\\d{2}-\\d{2})").matcher(reviewSection);
+            assertThat(reviewMatcher.find())
+                    .as("%s must carry a review date (YYYY-MM-DD) under 复核日期", fileName)
+                    .isTrue();
+            LocalDate review = parseDate(reviewMatcher.group(1), fileName + " 复核日期");
+            assertThat(review)
+                    .as("%s review date %s must not be in the past", fileName, review)
+                    .isAfterOrEqualTo(today);
+            assertThat(review)
+                    .as(
+                            "%s review date %s must follow the decision date %s",
+                            fileName, review, decided)
+                    .isAfter(decided);
         }
+
         String index = Files.readString(adrDirectory.resolve("README.md"), StandardCharsets.UTF_8);
-        for (String adrFile : ADR_FILES) {
-            assertThat(index).as("ADR index must link %s", adrFile).contains(adrFile);
+        Matcher links = ADR_LINK.matcher(index);
+        Set<String> linkedFiles = new LinkedHashSet<>();
+        while (links.find()) {
+            linkedFiles.add(links.group(2));
+            assertThat(adrDirectory.resolve(links.group(2)))
+                    .as("ADR index links missing record %s", links.group(2))
+                    .isRegularFile();
+        }
+        for (String fileName : names) {
+            assertThat(linkedFiles)
+                    .as("docs/adr/README.md must link the auto-enumerated ADR %s", fileName)
+                    .contains(fileName);
         }
     }
 
@@ -201,10 +263,11 @@ class RepositoryPolicyTest {
     void errorCodeCatalogIsConsistent() throws IOException {
         Path catalog = RepoLayout.docsDir().resolve("error-codes/README.md");
         assertThat(catalog).isRegularFile();
-        List<CatalogRow> rows = catalogRows(catalog);
+        List<CatalogRow> rows = catalogRows(Files.readString(catalog, StandardCharsets.UTF_8));
         assertThat(rows).as("catalog must contain the reserved codes").isNotEmpty();
 
         Set<String> codes = new LinkedHashSet<>();
+        Set<String> testFiles = testClassFiles();
         for (CatalogRow row : rows) {
             assertThat(row.code()).as("code format").matches("ZERO-\\d{4}");
             assertThat(codes.add(row.code())).as("duplicate code %s", row.code()).isTrue();
@@ -215,23 +278,74 @@ class RepositoryPolicyTest {
             assertThat(row.trigger()).as("trigger of %s", row.code()).isNotBlank();
             assertThat(row.fix()).as("fix of %s", row.code()).isNotBlank();
             if (row.status().equals("active")) {
-                assertThat(row.test())
-                        .as("active code %s must reference a test", row.code())
-                        .containsPattern("\\w+(Test|IT)");
+                List<String> tests =
+                        TEST_NAME
+                                .matcher(row.test())
+                                .results()
+                                .map(match -> match.group())
+                                .toList();
+                assertThat(tests)
+                        .as("active code %s must reference at least one test", row.code())
+                        .isNotEmpty();
+                for (String test : tests) {
+                    assertThat(testFiles)
+                            .as("active code %s references missing test %s", row.code(), test)
+                            .contains(test + ".java");
+                }
             }
         }
 
-        Pattern literal = Pattern.compile("ZERO-(\\d{4})");
-        for (SourceFile file : SourceRules.repository().scan().files()) {
-            Matcher matcher = literal.matcher(file.strippedText());
-            while (matcher.find()) {
-                String emitted = "ZERO-" + matcher.group(1);
-                assertThat(codes)
-                        .as(
-                                "%s emits %s but the catalog does not list it",
-                                file.relativePath(), emitted)
-                        .contains(emitted);
+        SourceRules.Scan scan = SourceRules.repository().scan();
+        Map<String, String> enumCodes = errorCodeConstants(scan.files());
+        for (Map.Entry<String, String> constant : enumCodes.entrySet()) {
+            assertThat(codes)
+                    .as(
+                            "ErrorCode.%s (%s) is missing from the error catalog",
+                            constant.getKey(), constant.getValue())
+                    .contains(constant.getValue());
+        }
+        for (CatalogRow row : rows) {
+            if (row.status().equals("active")) {
+                assertThat(enumCodes)
+                        .as("active catalog code %s has no ErrorCode constant", row.code())
+                        .containsValue(row.code());
             }
+        }
+    }
+
+    @Test
+    void errorCodesAreEmittedThroughTheEnum() throws IOException {
+        SourceRules.Scan scan = SourceRules.repository().scan();
+        Map<String, String> enumCodes = errorCodeConstants(scan.files());
+        StringBuilder production = new StringBuilder();
+        List<String> literalEmissions = new ArrayList<>();
+        for (SourceFile file : scan.files()) {
+            if (file.relativePath().endsWith("kernel/runtime/ErrorCode.java")) {
+                continue;
+            }
+            production.append(file.strippedText()).append('\n');
+            Matcher literal = ERROR_CODE_LITERAL.matcher(file.strippedText());
+            while (literal.find()) {
+                literalEmissions.add(
+                        file.relativePath() + " emits hardcoded code " + literal.group());
+            }
+        }
+        assertThat(literalEmissions)
+                .as(
+                        "production code must emit codes through ErrorCode constants, not string"
+                                + " literals (use ErrorCode.<NAME>.code())")
+                .isEmpty();
+        String code = production.toString();
+        for (Map.Entry<String, String> constant : enumCodes.entrySet()) {
+            String reference = "ErrorCode." + constant.getKey();
+            assertThat(
+                            Pattern.compile("\\b" + Pattern.quote(reference) + "\\b")
+                                    .matcher(code)
+                                    .find())
+                    .as(
+                            "ErrorCode.%s (%s) is declared but never referenced in production",
+                            constant.getKey(), constant.getValue())
+                    .isTrue();
         }
     }
 
@@ -239,22 +353,100 @@ class RepositoryPolicyTest {
     void debtLedgerIsValidAndNotExpired() throws IOException {
         Path ledger = RepoLayout.docsDir().resolve("architecture/debt.md");
         assertThat(ledger).isRegularFile();
-        List<DebtRow> rows = debtRows(ledger);
-        assertThat(rows).isNotNull();
+        String content = Files.readString(ledger, StandardCharsets.UTF_8);
         String currentVersion = RepoLayout.projectVersion().replace("-SNAPSHOT", "");
+
+        List<DebtRow> open = openDebtRows(content);
+        List<ClosedDebtRow> closed = closedDebtRows(content);
+        assertThat(open.size())
+                .as("open debt rows must stay below the 10-row cap")
+                .isLessThanOrEqualTo(10);
+
         Set<String> ids = new LinkedHashSet<>();
-        for (DebtRow row : rows) {
+        for (ClosedDebtRow row : closed) {
+            assertThat(ids.add(row.id())).as("duplicate debt id %s", row.id()).isTrue();
+            assertThat(row.id()).matches("DEBT-Z\\d{3}");
+            versionParts(row.closed());
+            assertThat(row.outcome()).isNotBlank();
+        }
+
+        Set<String> adrNumbers = adrNumbersWithAcceptedStatus();
+        Map<String, String> adrContents = acceptedAdrContents();
+        for (DebtRow row : open) {
             assertThat(ids.add(row.id())).as("duplicate debt id %s", row.id()).isTrue();
             assertThat(row.id()).matches("DEBT-Z\\d{3}");
             assertThat(row.rule()).matches("(ARCH|GOV)-Z\\d{2}");
             assertThat(row.object()).isNotBlank();
             assertThat(row.reason()).isNotBlank();
             assertThat(row.owner()).isNotBlank();
-            assertThat(row.created()).isNotBlank();
             assertThat(row.exitCondition()).isNotBlank();
             assertThat(compareVersions(row.expires(), currentVersion))
                     .as("%s expired at %s (current %s)", row.id(), row.expires(), currentVersion)
                     .isGreaterThan(0);
+            assertThat(compareVersions(row.created(), row.expires()))
+                    .as(
+                            "%s created %s must precede expiry %s",
+                            row.id(), row.created(), row.expires())
+                    .isLessThan(0);
+            assertThat(versionParts(row.created())[0])
+                    .as("%s must not cross a major version", row.id())
+                    .isEqualTo(versionParts(row.expires())[0]);
+            boolean hasAdr = adrContents.values().stream().anyMatch(adr -> adr.contains(row.id()));
+            assertThat(hasAdr)
+                    .as(
+                            "open debt %s needs an accepted ADR that names the debt row; accepted"
+                                    + " ADR numbers: %s",
+                            row.id(), adrNumbers)
+                    .isTrue();
+        }
+    }
+
+    private static List<Path> adrRecords(Path adrDirectory) throws IOException {
+        try (Stream<Path> entries = Files.list(adrDirectory)) {
+            return entries.filter(Files::isRegularFile)
+                    .filter(path -> ADR_FILE.matcher(path.getFileName().toString()).matches())
+                    .sorted()
+                    .toList();
+        }
+    }
+
+    private static Map<String, String> acceptedAdrContents() throws IOException {
+        Map<String, String> contents = new LinkedHashMap<>();
+        for (Path record : adrRecords(RepoLayout.docsDir().resolve("adr"))) {
+            String content = Files.readString(record, StandardCharsets.UTF_8);
+            if (metadata(content, "状态").equals("accepted")) {
+                contents.put(record.getFileName().toString(), content);
+            }
+        }
+        return contents;
+    }
+
+    private static Set<String> adrNumbersWithAcceptedStatus() throws IOException {
+        return acceptedAdrContents().keySet().stream()
+                .map(name -> name.substring(0, 4))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    private static String metadata(String content, String key) {
+        for (String line : content.split("\\R")) {
+            String stripped = line.strip();
+            if (stripped.startsWith("- " + key + "：")) {
+                return stripped.substring(("- " + key + "：").length()).strip();
+            }
+        }
+        return "";
+    }
+
+    private static String sectionOf(String content, String heading) {
+        List<String> section = sectionLines(content, heading);
+        return String.join("\n", section);
+    }
+
+    private static LocalDate parseDate(String value, String label) {
+        try {
+            return LocalDate.parse(value.strip());
+        } catch (DateTimeParseException exception) {
+            throw new AssertionError(label + " is not a YYYY-MM-DD date: " + value, exception);
         }
     }
 
@@ -284,60 +476,199 @@ class RepositoryPolicyTest {
         }
     }
 
-    private static List<CatalogRow> catalogRows(Path catalog) throws IOException {
+    private static Set<String> testClassFiles() throws IOException {
+        Set<String> files = new LinkedHashSet<>();
+        for (Path root : RepoLayout.testJavaDirs()) {
+            try (Stream<Path> walk = Files.walk(root)) {
+                walk.filter(path -> path.toString().endsWith(".java"))
+                        .forEach(path -> files.add(path.getFileName().toString()));
+            }
+        }
+        return files;
+    }
+
+    private static Map<String, String> errorCodeConstants(List<SourceFile> files) {
+        Pattern constant =
+                Pattern.compile(
+                        "public\\s+static\\s+final\\s+ErrorCode\\s+(\\w+)\\s*=\\s*new\\s+ErrorCode\\(\\s*\"(ZERO-\\d{4})\"");
+        SourceFile source =
+                files.stream()
+                        .filter(
+                                file ->
+                                        file.relativePath()
+                                                .endsWith("kernel/runtime/ErrorCode.java"))
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("ErrorCode.java was not scanned"));
+        Matcher matcher = constant.matcher(source.strippedText());
+        Map<String, String> constants = new LinkedHashMap<>();
+        while (matcher.find()) {
+            assertThat(constants.put(matcher.group(1), matcher.group(2)))
+                    .as("duplicate ErrorCode constant code %s", matcher.group(2))
+                    .isNull();
+        }
+        assertThat(constants).as("ErrorCode constants discovered").hasSizeGreaterThanOrEqualTo(20);
+        return constants;
+    }
+
+    /** Parses the catalog table strictly; any malformed row fails instead of being skipped. */
+    static List<CatalogRow> catalogRows(String catalog) {
+        List<String> section = sectionLines(catalog, "## Catalog");
+        List<List<String>> table = tableLines(section);
+        assertThat(table).as("error catalog table").isNotEmpty();
+        assertThat(table.get(0)).as("error catalog header").isEqualTo(CATALOG_HEADER);
         List<CatalogRow> rows = new ArrayList<>();
-        for (String[] cells : tableRows(catalog, "ZERO-")) {
-            if (cells.length < 6) {
-                continue;
+        for (int index = 1; index < table.size(); index++) {
+            List<String> cells = table.get(index);
+            if (cells.size() != 6) {
+                throw new IllegalArgumentException(
+                        "malformed error catalog row (expected 6 cells, got "
+                                + cells.size()
+                                + "): "
+                                + String.join(" | ", cells));
             }
             rows.add(
                     new CatalogRow(
-                            stripCode(cells[0]),
-                            cells[1].toLowerCase(Locale.ROOT),
-                            cells[2],
-                            cells[3],
-                            cells[4],
-                            cells[5]));
+                            stripCode(cells.get(0)),
+                            cells.get(1).toLowerCase(Locale.ROOT),
+                            cells.get(2),
+                            cells.get(3),
+                            cells.get(4),
+                            cells.get(5)));
         }
         return rows;
     }
 
-    private static List<DebtRow> debtRows(Path ledger) throws IOException {
+    /** Parses open debt rows from markdown; the table header and every row are validated. */
+    static List<DebtRow> openDebtRows(String markdown) {
+        List<String> section = sectionLines(markdown, "## Open rows");
+        List<List<String>> table = tableLines(section);
+        if (table.isEmpty()) {
+            boolean none =
+                    section.stream()
+                            .map(String::strip)
+                            .anyMatch(line -> line.equals("None.") || line.equals("None"));
+            if (!none) {
+                throw new IllegalArgumentException(
+                        "## Open rows must state None. or contain a debt table with the required"
+                                + " header");
+            }
+            return List.of();
+        }
+        if (!table.get(0).equals(OPEN_DEBT_HEADER)) {
+            throw new IllegalArgumentException(
+                    "## Open rows header must be " + OPEN_DEBT_HEADER + " but was " + table.get(0));
+        }
         List<DebtRow> rows = new ArrayList<>();
-        for (String[] cells : tableRows(ledger, "DEBT-Z")) {
-            if (cells.length < 8) {
-                continue;
+        for (int index = 1; index < table.size(); index++) {
+            List<String> cells = table.get(index);
+            if (cells.size() != 8) {
+                throw new IllegalArgumentException(
+                        "malformed open debt row (expected 8 cells, got "
+                                + cells.size()
+                                + "): "
+                                + String.join(" | ", cells));
             }
             rows.add(
                     new DebtRow(
-                            stripCode(cells[0]),
-                            cells[1],
-                            cells[2],
-                            cells[3],
-                            cells[4],
-                            cells[5],
-                            cells[6],
-                            cells[7]));
+                            stripCode(cells.get(0)),
+                            cells.get(1),
+                            cells.get(2),
+                            cells.get(3),
+                            cells.get(4),
+                            cells.get(5),
+                            cells.get(6),
+                            cells.get(7)));
         }
         return rows;
     }
 
-    private static List<String[]> tableRows(Path file, String firstCellPrefix) throws IOException {
-        List<String[]> rows = new ArrayList<>();
-        for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+    /** Parses closed debt rows from markdown; malformed rows fail instead of being skipped. */
+    static List<ClosedDebtRow> closedDebtRows(String markdown) {
+        List<String> section = sectionLines(markdown, "## Closed rows");
+        List<List<String>> table = tableLines(section);
+        if (table.isEmpty()) {
+            boolean none =
+                    section.stream()
+                            .map(String::strip)
+                            .anyMatch(line -> line.equals("None.") || line.equals("None"));
+            if (!none) {
+                throw new IllegalArgumentException(
+                        "## Closed rows must state None. or contain a closed-debt table");
+            }
+            return List.of();
+        }
+        if (!table.get(0).equals(CLOSED_DEBT_HEADER)) {
+            throw new IllegalArgumentException(
+                    "## Closed rows header must be "
+                            + CLOSED_DEBT_HEADER
+                            + " but was "
+                            + table.get(0));
+        }
+        List<ClosedDebtRow> rows = new ArrayList<>();
+        for (int index = 1; index < table.size(); index++) {
+            List<String> cells = table.get(index);
+            if (cells.size() != 3) {
+                throw new IllegalArgumentException(
+                        "malformed closed debt row (expected 3 cells, got "
+                                + cells.size()
+                                + "): "
+                                + String.join(" | ", cells));
+            }
+            rows.add(new ClosedDebtRow(stripCode(cells.get(0)), cells.get(1), cells.get(2)));
+        }
+        return rows;
+    }
+
+    private static List<String> sectionLines(String markdown, String heading) {
+        List<String> lines = markdown.lines().toList();
+        int start = -1;
+        for (int index = 0; index < lines.size(); index++) {
+            if (lines.get(index).strip().equals(heading)) {
+                start = index + 1;
+                break;
+            }
+        }
+        if (start < 0) {
+            throw new IllegalArgumentException("missing markdown section: " + heading);
+        }
+        List<String> section = new ArrayList<>();
+        for (int index = start; index < lines.size(); index++) {
+            String line = lines.get(index);
+            if (line.startsWith("## ")) {
+                break;
+            }
+            section.add(line);
+        }
+        return section;
+    }
+
+    private static List<List<String>> tableLines(List<String> lines) {
+        List<List<String>> table = new ArrayList<>();
+        for (String line : lines) {
             String trimmed = line.strip();
             if (!trimmed.startsWith("|") || !trimmed.endsWith("|")) {
                 continue;
             }
-            String[] cells = trimmed.substring(1, trimmed.length() - 1).split("\\|", -1);
-            for (int index = 0; index < cells.length; index++) {
-                cells[index] = cells[index].strip();
+            List<String> cells = splitRow(trimmed);
+            if (isSeparator(cells)) {
+                continue;
             }
-            if (cells.length > 0 && stripCode(cells[0]).startsWith(firstCellPrefix)) {
-                rows.add(cells);
-            }
+            table.add(cells);
         }
-        return rows;
+        return table;
+    }
+
+    private static List<String> splitRow(String row) {
+        String[] raw = row.substring(1, row.length() - 1).split("\\|", -1);
+        List<String> cells = new ArrayList<>(raw.length);
+        for (String cell : raw) {
+            cells.add(cell.strip());
+        }
+        return cells;
+    }
+
+    private static boolean isSeparator(List<String> cells) {
+        return cells.stream().allMatch(cell -> cell.matches(":?-{3,}:?"));
     }
 
     private static String stripCode(String cell) {
@@ -368,10 +699,10 @@ class RepositoryPolicyTest {
         };
     }
 
-    private record CatalogRow(
+    record CatalogRow(
             String code, String status, String summary, String trigger, String fix, String test) {}
 
-    private record DebtRow(
+    record DebtRow(
             String id,
             String rule,
             String object,
@@ -380,4 +711,6 @@ class RepositoryPolicyTest {
             String created,
             String expires,
             String exitCondition) {}
+
+    record ClosedDebtRow(String id, String closed, String outcome) {}
 }

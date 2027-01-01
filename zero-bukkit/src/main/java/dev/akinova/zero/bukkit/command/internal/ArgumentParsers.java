@@ -24,6 +24,8 @@ final class ArgumentParsers {
     private static final Pattern DURATION =
             Pattern.compile("^(\\d+)(ms|s|m|h|d)?$", Pattern.CASE_INSENSITIVE);
     private static final Pattern TICKS = Pattern.compile("^(\\d+)t?$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DECIMAL =
+            Pattern.compile("[-+]?(?:(?:\\d+(?:\\.\\d*)?)|(?:\\.\\d+))(?:[eE][-+]?\\d+)?");
 
     private ArgumentParsers() {}
 
@@ -69,10 +71,18 @@ final class ArgumentParsers {
             return Long.parseLong(raw);
         }
         if (type == double.class || type == Double.class) {
-            return Double.parseDouble(raw);
+            double value = parseDouble(raw);
+            if (!Double.isFinite(value)) {
+                throw new IllegalArgumentException("Expected a finite number, got '" + raw + "'");
+            }
+            return value;
         }
         if (type == float.class || type == Float.class) {
-            return Float.parseFloat(raw);
+            float value = (float) parseDouble(raw);
+            if (!Float.isFinite(value)) {
+                throw new IllegalArgumentException("Expected a finite number, got '" + raw + "'");
+            }
+            return value;
         }
         if (type == boolean.class || type == Boolean.class) {
             String value = raw.toLowerCase(Locale.ROOT);
@@ -130,16 +140,20 @@ final class ArgumentParsers {
                 throw new IllegalArgumentException(
                         "Expected a duration such as 10s or 5m, got '" + raw + "'");
             }
-            long amount = Long.parseLong(matcher.group(1));
-            String unit =
-                    matcher.group(2) == null ? "s" : matcher.group(2).toLowerCase(Locale.ROOT);
-            return switch (unit) {
-                case "ms" -> Duration.ofMillis(amount);
-                case "s" -> Duration.ofSeconds(amount);
-                case "m" -> Duration.ofMinutes(amount);
-                case "h" -> Duration.ofHours(amount);
-                default -> Duration.ofDays(amount);
-            };
+            try {
+                long amount = Long.parseLong(matcher.group(1));
+                String unit =
+                        matcher.group(2) == null ? "s" : matcher.group(2).toLowerCase(Locale.ROOT);
+                return switch (unit) {
+                    case "ms" -> Duration.ofMillis(amount);
+                    case "s" -> Duration.ofSeconds(amount);
+                    case "m" -> Duration.ofMinutes(amount);
+                    case "h" -> Duration.ofHours(amount);
+                    default -> Duration.ofDays(amount);
+                };
+            } catch (NumberFormatException | ArithmeticException overflow) {
+                throw new IllegalArgumentException("Duration is out of range, got '" + raw + "'");
+            }
         }
         if (type == Ticks.class) {
             Matcher matcher = TICKS.matcher(raw);
@@ -169,5 +183,17 @@ final class ArgumentParsers {
                                                 + Arrays.toString(
                                                         ((Class<? extends Enum>) type)
                                                                 .getEnumConstants())));
+    }
+
+    /** Parses a decimal number and rejects Java-only hex/suffix forms that chat input can carry. */
+    private static double parseDouble(String raw) {
+        if (!DECIMAL.matcher(raw).matches()) {
+            throw new IllegalArgumentException("Expected a number, got '" + raw + "'");
+        }
+        try {
+            return Double.parseDouble(raw);
+        } catch (NumberFormatException failure) {
+            throw new IllegalArgumentException("Expected a number, got '" + raw + "'");
+        }
     }
 }

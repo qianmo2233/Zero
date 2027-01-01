@@ -3,6 +3,7 @@ package dev.akinova.zero.bukkit.config.internal;
 import dev.akinova.zero.kernel.config.spi.ConfigConverter;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -25,11 +26,23 @@ import org.bukkit.World;
  * Converts YAML values to configuration field types and back. Built-in scalars are handled here;
  * application types go through a registered {@link ConfigConverter}, which also applies to the
  * elements of a collection.
+ *
+ * <p>Numeric conversion is strict: an integral field rejects fractional and out-of-range literals
+ * instead of truncating or wrapping, and floating-point fields reject non-finite values. The writer
+ * always double-quotes strings (and converter output) so values such as {@code yes}, {@code 100.00}
+ * or a multi-line message round-trip unchanged.
  */
 final class ConfigValues {
 
     private static final Pattern COMPACT_DURATION =
             Pattern.compile("^(\\d+)(ms|s|m|h|d)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PLAIN_SCALAR = Pattern.compile("[A-Za-z0-9_./:@+-]+");
+    private static final Pattern NUMBER_LIKE =
+            Pattern.compile("[-+]?(?:(?:\\d+(?:\\.\\d*)?)|(?:\\.\\d+))(?:[eE][-+]?\\d+)?");
+    private static final Pattern DATE_LIKE =
+            Pattern.compile("\\d{4}-\\d{1,2}-\\d{1,2}(?:[Tt ].*)?");
+    private static final Set<String> YAML_KEYWORDS =
+            Set.of("true", "false", "yes", "no", "on", "off", "null", "y", "n", "~");
 
     private ConfigValues() {}
 
@@ -114,16 +127,16 @@ final class ConfigValues {
             throw new IllegalArgumentException("expected a boolean");
         }
         if (type == int.class || type == Integer.class) {
-            return number(raw, Integer.MIN_VALUE, Integer.MAX_VALUE).intValue();
+            return (int) integral(raw, Integer.MIN_VALUE, Integer.MAX_VALUE);
         }
         if (type == long.class || type == Long.class) {
-            return number(raw, Long.MIN_VALUE, Long.MAX_VALUE).longValue();
+            return integral(raw, Long.MIN_VALUE, Long.MAX_VALUE);
         }
         if (type == double.class || type == Double.class) {
-            return number(raw, -Double.MAX_VALUE, Double.MAX_VALUE).doubleValue();
+            return decimal(raw);
         }
         if (type == float.class || type == Float.class) {
-            return number(raw, -Double.MAX_VALUE, Double.MAX_VALUE).floatValue();
+            return floatValue(raw);
         }
         if (type == UUID.class) {
             try {
@@ -174,65 +187,195 @@ final class ConfigValues {
         return value;
     }
 
-    static String yamlValue(Object value) {
-        return yamlValue(value, Map.of());
-    }
-
-    static String yamlValue(Object value, Map<Class<?>, ConfigConverter<?>> converters) {
+    /**
+     * Renders one value as a single-line YAML scalar or flow sequence. Strings (including converter
+     * output) are always double-quoted so YAML keywords, numbers, dates and newlines round-trip.
+     */
+    static String yamlValue(
+            Object value, Type declaredType, Map<Class<?>, ConfigConverter<?>> converters) {
         if (value == null) {
             return "null";
         }
-        ConfigConverter<?> custom = converters.get(value.getClass());
-        if (custom != null) {
-            @SuppressWarnings("unchecked")
-            Object written = ((ConfigConverter<Object>) custom).write(value);
-            if (written == null) {
-                return "null";
-            }
-            if (!(written instanceof String
-                    || written instanceof Boolean
-                    || written instanceof Number
-                    || written instanceof Collection<?>)) {
-                throw new IllegalArgumentException(
-                        "converter for "
-                                + value.getClass().getSimpleName()
-                                + " returned an unsupported value: "
-                                + written.getClass().getSimpleName());
-            }
-            return yamlValue(written, converters);
+        Class<?> declared = rawClass(declaredType);
+        if (value instanceof Collection<?> collection) {
+            return flowSequence(collection, elementType(declaredType), converters);
         }
-        if (value instanceof Boolean || value instanceof Number) {
+        ConfigConverter<?> custom = declared == null ? null : converters.get(declared);
+        if (custom == null) {
+            custom = converters.get(value.getClass());
+        }
+        if (custom != null) {
+            return converterValue(writeWith(custom, value));
+        }
+        return scalar(value);
+    }
+
+    private static String scalar(Object value) {
+        if (value == null) {
+            return "null";
+        }
+        if (value instanceof String text) {
+            return quote(text);
+        }
+        if (value instanceof Boolean) {
             return value.toString();
         }
+        if (value instanceof Number number) {
+            checkFinite(number);
+            return number.toString();
+        }
         if (value instanceof Enum<?> constant) {
-            return constant.name();
+            return plainOrQuote(constant.name());
         }
         if (value instanceof Duration duration) {
-            return durationText(duration);
+            return plainOrQuote(durationText(duration));
         }
         if (value instanceof Material material) {
-            return material.name();
+            return plainOrQuote(material.name());
         }
         if (value instanceof NamespacedKey key) {
-            return key.toString();
+            return plainOrQuote(key.toString());
         }
         if (value instanceof World world) {
-            return world.getName();
+            return plainOrQuote(world.getName());
         }
-        if (value instanceof Collection<?> collection) {
+        if (value instanceof UUID uuid) {
+            return uuid.toString();
+        }
+        return quote(String.valueOf(value));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object writeWith(ConfigConverter<?> converter, Object value) {
+        return ((ConfigConverter<Object>) converter).write(value);
+    }
+
+    private static String converterValue(Object written) {
+        if (written == null) {
+            return "null";
+        }
+        if (written instanceof String text) {
+            return quote(text);
+        }
+        if (written instanceof Boolean) {
+            return written.toString();
+        }
+        if (written instanceof Number number) {
+            checkFinite(number);
+            return number.toString();
+        }
+        if (written instanceof Collection<?> collection) {
             List<String> values = new ArrayList<>(collection.size());
             for (Object element : collection) {
-                values.add(yamlValue(element, converters));
+                values.add(converterValue(element));
             }
             return "[" + String.join(", ", values) + "]";
         }
-        String text = String.valueOf(value);
-        if (text.isEmpty()
-                || !text.equals(text.trim())
-                || text.matches(".*[:#\\[\\]{}\"'&*!|>%@`].*")) {
-            return '"' + text.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
+        throw new IllegalArgumentException(
+                "converter returned an unsupported value: " + written.getClass().getSimpleName());
+    }
+
+    private static String flowSequence(
+            Collection<?> collection,
+            Type elementType,
+            Map<Class<?>, ConfigConverter<?>> converters) {
+        if (collection.isEmpty()) {
+            return "[]";
+        }
+        List<String> values = new ArrayList<>(collection.size());
+        Class<?> declared = rawClass(elementType);
+        for (Object element : collection) {
+            if (element == null) {
+                values.add("null");
+                continue;
+            }
+            ConfigConverter<?> custom = declared == null ? null : converters.get(declared);
+            if (custom == null) {
+                custom = converters.get(element.getClass());
+            }
+            values.add(
+                    custom == null ? scalar(element) : converterValue(writeWith(custom, element)));
+        }
+        return "[" + String.join(", ", values) + "]";
+    }
+
+    private static String quote(String text) {
+        StringBuilder output = new StringBuilder(text.length() + 2);
+        output.append('"');
+        for (int index = 0; index < text.length(); index++) {
+            char current = text.charAt(index);
+            switch (current) {
+                case '"' -> output.append("\\\"");
+                case '\\' -> output.append("\\\\");
+                case '\n' -> output.append("\\n");
+                case '\r' -> output.append("\\r");
+                case '\t' -> output.append("\\t");
+                case '\b' -> output.append("\\b");
+                case '\f' -> output.append("\\f");
+                default -> {
+                    if (current < 0x20) {
+                        output.append(String.format("\\u%04x", (int) current));
+                    } else {
+                        output.append(current);
+                    }
+                }
+            }
+        }
+        output.append('"');
+        return output.toString();
+    }
+
+    /**
+     * Renders one generated YAML mapping key. Keys that YAML would retag (boolean/date/number-like
+     * words) are double-quoted so a path such as {@code flags.no} stays a string key.
+     */
+    static String yamlKey(String text) {
+        return plainOrQuote(text);
+    }
+
+    /** Keeps plain platform identifiers (materials, keys, enum names) unquoted when safe. */
+    private static String plainOrQuote(String text) {
+        if (text.isEmpty() || !PLAIN_SCALAR.matcher(text).matches()) {
+            return quote(text);
+        }
+        String lower = text.toLowerCase(Locale.ROOT);
+        if (YAML_KEYWORDS.contains(lower)
+                || NUMBER_LIKE.matcher(text).matches()
+                || DATE_LIKE.matcher(text).matches()) {
+            return quote(text);
         }
         return text;
+    }
+
+    private static void checkFinite(Number number) {
+        if (number instanceof Double value && !Double.isFinite(value)) {
+            throw new IllegalArgumentException("non-finite numbers cannot be written");
+        }
+        if (number instanceof Float value && !Float.isFinite(value)) {
+            throw new IllegalArgumentException("non-finite numbers cannot be written");
+        }
+        double value = number.doubleValue();
+        if (!Double.isFinite(value)) {
+            throw new IllegalArgumentException("non-finite numbers cannot be written");
+        }
+    }
+
+    private static Class<?> rawClass(Type type) {
+        if (type instanceof Class<?> clazz) {
+            return clazz;
+        }
+        if (type instanceof ParameterizedType parameterized
+                && parameterized.getRawType() instanceof Class<?> clazz) {
+            return clazz;
+        }
+        return null;
+    }
+
+    private static Type elementType(Type type) {
+        if (type instanceof ParameterizedType parameterized) {
+            return parameterized.getActualTypeArguments()[0];
+        }
+        return String.class;
     }
 
     static String durationText(Duration duration) {
@@ -269,9 +412,8 @@ final class ConfigValues {
         }
         Matcher matcher = COMPACT_DURATION.matcher(text);
         if (matcher.matches()) {
-            long amount;
             try {
-                amount = Long.parseLong(matcher.group(1));
+                long amount = Long.parseLong(matcher.group(1));
                 return switch (matcher.group(2).toLowerCase(Locale.ROOT)) {
                     case "ms" -> Duration.ofMillis(amount);
                     case "s" -> Duration.ofSeconds(amount);
@@ -291,22 +433,81 @@ final class ConfigValues {
         }
     }
 
-    private static Number number(Object raw, double min, double max) {
-        Number value;
-        if (raw instanceof Number number) {
-            value = number;
+    private static long integral(Object raw, long minimum, long maximum) {
+        BigDecimal decimal;
+        if (raw instanceof BigDecimal value) {
+            decimal = value;
+        } else if (raw instanceof java.math.BigInteger value) {
+            decimal = new BigDecimal(value);
+        } else if (raw instanceof Byte
+                || raw instanceof Short
+                || raw instanceof Integer
+                || raw instanceof Long) {
+            long value = ((Number) raw).longValue();
+            if (value < minimum || value > maximum) {
+                throw new IllegalArgumentException("number is out of range");
+            }
+            return value;
+        } else if (raw instanceof Double || raw instanceof Float) {
+            double value = ((Number) raw).doubleValue();
+            if (!Double.isFinite(value) || value != Math.rint(value)) {
+                throw new IllegalArgumentException("expected an integer");
+            }
+            if (value < minimum || value > maximum) {
+                throw new IllegalArgumentException("number is out of range");
+            }
+            return (long) value;
+        } else if (raw instanceof Number number) {
+            return integral(BigDecimal.valueOf(number.doubleValue()), minimum, maximum);
         } else {
             try {
-                value = Double.parseDouble(String.valueOf(raw));
+                decimal = new BigDecimal(String.valueOf(raw).trim());
             } catch (NumberFormatException failure) {
                 throw new IllegalArgumentException("expected a number");
             }
         }
-        double asDouble = value.doubleValue();
-        if (asDouble < min || asDouble > max) {
+        BigDecimal normalized = decimal.stripTrailingZeros();
+        if (normalized.scale() > 0) {
+            throw new IllegalArgumentException("expected an integer");
+        }
+        try {
+            return integral(normalized.toBigIntegerExact(), minimum, maximum);
+        } catch (ArithmeticException failure) {
+            throw new IllegalArgumentException("expected an integer");
+        }
+    }
+
+    private static long integral(java.math.BigInteger value, long minimum, long maximum) {
+        if (value.compareTo(java.math.BigInteger.valueOf(minimum)) < 0
+                || value.compareTo(java.math.BigInteger.valueOf(maximum)) > 0) {
             throw new IllegalArgumentException("number is out of range");
         }
+        return value.longValueExact();
+    }
+
+    private static double decimal(Object raw) {
+        double value;
+        if (raw instanceof Number number) {
+            value = number.doubleValue();
+        } else {
+            try {
+                value = new BigDecimal(String.valueOf(raw).trim()).doubleValue();
+            } catch (NumberFormatException failure) {
+                throw new IllegalArgumentException("expected a number");
+            }
+        }
+        if (!Double.isFinite(value)) {
+            throw new IllegalArgumentException("expected a finite number");
+        }
         return value;
+    }
+
+    private static float floatValue(Object raw) {
+        double value = decimal(raw);
+        if (Math.abs(value) > Float.MAX_VALUE) {
+            throw new IllegalArgumentException("number is out of float range");
+        }
+        return (float) value;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

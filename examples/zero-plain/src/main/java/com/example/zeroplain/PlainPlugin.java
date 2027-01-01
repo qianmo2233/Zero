@@ -9,7 +9,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * its platform to the builder; the declarations grow one line at a time and the manual lifecycle
  * owns the instance.
  */
-public final class PlainPlugin extends JavaPlugin {
+public class PlainPlugin extends JavaPlugin {
 
     private Zero zero;
 

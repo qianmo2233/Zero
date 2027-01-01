@@ -190,6 +190,78 @@ class ScheduledTasksTest {
                                         .isEqualTo(ErrorCode.LIFECYCLE_CLOSED));
     }
 
+    @Test
+    void aFailureAfterAStartedTaskCancelsTheStartedTask() {
+        FakeBackend backend = new FakeBackend();
+        RegistrationLedger ledger = new RegistrationLedger();
+
+        assertThatThrownBy(
+                        () ->
+                                ScheduledTasks.register(
+                                        List.of(new LiteralTask(), new BrokenKeyTask()),
+                                        backend,
+                                        ledger,
+                                        LOGGER,
+                                        Map.of()))
+                .isInstanceOf(ZeroException.class);
+
+        assertThat(backend.records).hasSize(1);
+        assertThat(backend.records.get(0).isCancelled()).isTrue();
+        assertThat(ledger.closeAll()).isEmpty();
+    }
+
+    @Test
+    void invalidScheduledSignaturesFailActivation() {
+        assertThatThrownBy(() -> register(new ParameterizedTask()))
+                .isInstanceOfSatisfying(
+                        ZeroException.class,
+                        failure ->
+                                assertThat(failure.code())
+                                        .isEqualTo(ErrorCode.CONTAINER_INVALID_COMPONENT));
+        assertThatThrownBy(() -> register(new StaticTask()))
+                .isInstanceOfSatisfying(
+                        ZeroException.class,
+                        failure ->
+                                assertThat(failure.code())
+                                        .isEqualTo(ErrorCode.CONTAINER_INVALID_COMPONENT));
+        assertThatThrownBy(() -> register(new NonVoidTask()))
+                .isInstanceOfSatisfying(
+                        ZeroException.class,
+                        failure ->
+                                assertThat(failure.code())
+                                        .isEqualTo(ErrorCode.CONTAINER_INVALID_COMPONENT));
+    }
+
+    @Test
+    void anOverriddenScheduledMethodIsRegisteredOnce() {
+        FakeBackend backend = new FakeBackend();
+
+        ScheduledTasks.Schedules schedules = register(new OverridingTask(), backend);
+
+        assertThat(schedules.size()).isEqualTo(1);
+        assertThat(backend.records).hasSize(1);
+    }
+
+    @Test
+    void aSchedulerFailureDuringRescheduleKeepsThePreviousTask() {
+        FakeBackend backend = new FakeBackend();
+        AtomicInteger period = new AtomicInteger(20);
+        ScheduledTasks.Schedules schedules =
+                ScheduledTasks.register(
+                        List.of(new BoundTask()),
+                        backend,
+                        new RegistrationLedger(),
+                        LOGGER,
+                        Map.of("demo.period", period::get, "demo.delay", () -> 0));
+        backend.failScheduling = true;
+
+        List<Diagnostic> failures = schedules.reschedule();
+
+        assertThat(failures).hasSize(1);
+        assertThat(backend.records).hasSize(1);
+        assertThat(backend.records.get(0).isCancelled()).isFalse();
+    }
+
     private static ScheduledTasks.Schedules register(Object instance) {
         return register(instance, new FakeBackend());
     }
@@ -233,9 +305,53 @@ class ScheduledTasksTest {
         void run() {}
     }
 
+    /** A declaration whose provider key is not registered. */
+    static final class BrokenKeyTask {
+
+        @Scheduled(periodKey = "broken")
+        void run() {}
+    }
+
+    /** An invalid declaration with a parameter. */
+    static final class ParameterizedTask {
+
+        @Scheduled(period = 1)
+        void run(int argument) {}
+    }
+
+    /** An invalid static declaration. */
+    static final class StaticTask {
+
+        @Scheduled(period = 1)
+        static void run() {}
+    }
+
+    /** An invalid non-void declaration. */
+    static final class NonVoidTask {
+
+        @Scheduled(period = 1)
+        int run() {
+            return 0;
+        }
+    }
+
+    static class BaseScheduledTask {
+
+        @Scheduled(period = 1)
+        void tick() {}
+    }
+
+    static final class OverridingTask extends BaseScheduledTask {
+
+        @Override
+        @Scheduled(period = 1)
+        void tick() {}
+    }
+
     private static final class FakeBackend implements RuntimeBackend {
 
         private final List<Record> records = new ArrayList<>();
+        private boolean failScheduling;
 
         @Override
         public Logger logger() {
@@ -250,6 +366,9 @@ class ScheduledTasksTest {
         @Override
         public TaskHandle schedule(
                 long delayTicks, long periodTicks, boolean async, Runnable action) {
+            if (failScheduling) {
+                throw new IllegalStateException("scheduler unavailable");
+            }
             Record record = new Record(delayTicks, periodTicks, async);
             records.add(record);
             return record;

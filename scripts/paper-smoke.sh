@@ -1,35 +1,53 @@
 #!/usr/bin/env bash
+# Real Paper smoke: loads a self-contained zero-demo bundle, runs zero-smoke and stops cleanly.
+#
+# Usage:
+#   scripts/paper-smoke.sh                 build the bundle, then start Paper
+#   scripts/paper-smoke.sh --bundle-only   build and validate the bundle only (no server/secret)
+#
+# Environment:
+#   PAPER_JAR            cached Paper server JAR (default: target/paper-smoke/paper.jar)
+#   PAPER_DOWNLOAD_URL   download Paper when PAPER_JAR is missing
+#   PAPER_SMOKE_DIR      work directory (default: target/paper-smoke)
+#   SMOKE_REBUILD=1      rebuild the library and demo before assembling the bundle
+#   SMOKE_READY_TIMEOUT  seconds to wait for the Done ( marker (default: 240)
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WORK="${PAPER_SMOKE_DIR:-$ROOT/target/paper-smoke}"
-PAPER_JAR="${PAPER_JAR:-$WORK/paper.jar}"
-VERSION="$(sed -n 's:.*<version>\([^<]*\)</version>.*:\1:p' "$ROOT/pom.xml" | head -n 1)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/smoke-common.sh
+source "$SCRIPT_DIR/smoke-common.sh"
+ROOT="$(smoke_root)"
 
-mkdir -p "$WORK/server/plugins"
-if [ ! -f "$PAPER_JAR" ]; then
-  if [ -z "${PAPER_DOWNLOAD_URL:-}" ]; then
-    echo "Set PAPER_DOWNLOAD_URL or place a Paper 26.3 server JAR at $PAPER_JAR." >&2
-    echo "Paper's download endpoint changes between release trains; the URL is deliberately not hardcoded." >&2
-    exit 1
-  fi
-  curl --fail --location --retry 3 "$PAPER_DOWNLOAD_URL" --output "$PAPER_JAR"
+MODE="server"
+case "${1:-}" in
+    --bundle-only) MODE="bundle" ;;
+    "") ;;
+    *)
+        echo "Usage: $0 [--bundle-only]" >&2
+        exit 2
+        ;;
+esac
+
+if [ "$MODE" = "bundle" ]; then
+    smoke_bundle_only
+    exit 0
 fi
-cp "$ROOT/zero-distribution/zero-paper/target/zero-paper-${VERSION}.jar" "$WORK/server/plugins/"
-cp "$ROOT/examples/zero-demo/target/zero-demo-${VERSION}.jar" "$WORK/server/plugins/"
-printf 'eula=true\n' > "$WORK/server/eula.txt"
-cat > "$WORK/server/server.properties" <<'PROPS'
-online-mode=false
-level-type=flat
-spawn-protection=0
-max-players=1
-view-distance=4
-PROPS
 
-(
-  cd "$WORK/server"
-  printf 'zero-smoke\nstop\n' | timeout 300 java -Xms512M -Xmx1G -jar "$PAPER_JAR" --nogui
-) 2>&1 | tee "$WORK/paper.log"
+WORK="${PAPER_SMOKE_DIR:-$ROOT/target/paper-smoke}"
+SERVER_JAR="${PAPER_JAR:-$WORK/paper.jar}"
+LOG="$WORK/paper.log"
+mkdir -p "$WORK"
 
-grep -q 'ZERO-SMOKE OK' "$WORK/paper.log"
-echo "Paper smoke test passed"
+if [ ! -f "$SERVER_JAR" ]; then
+    if [ -z "${PAPER_DOWNLOAD_URL:-}" ]; then
+        echo "No Paper server JAR at $SERVER_JAR and PAPER_DOWNLOAD_URL is not set." >&2
+        echo "Place a Paper 26.3 JAR at PAPER_JAR or set PAPER_DOWNLOAD_URL." >&2
+        echo "Run '$0 --bundle-only' to validate the smoke bundle without a server." >&2
+        exit 1
+    fi
+    echo "[smoke] downloading Paper from PAPER_DOWNLOAD_URL" >&2
+    curl --fail --location --retry 3 "$PAPER_DOWNLOAD_URL" --output "$SERVER_JAR"
+fi
+[ -s "$SERVER_JAR" ] || { echo "[smoke] Paper server JAR is empty: $SERVER_JAR" >&2; exit 1; }
+
+smoke_run_server "Paper" "$SERVER_JAR" "$WORK" "$LOG"

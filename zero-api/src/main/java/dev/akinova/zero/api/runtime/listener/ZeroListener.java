@@ -89,6 +89,7 @@ public interface ZeroListener {
      * every setter returns the builder.
      *
      * @param <E> the event type
+     * @since 0.9.0
      */
     interface Builder<E extends Event> {
 
@@ -177,6 +178,7 @@ public interface ZeroListener {
      * global thread; do not touch world state there without hopping back.
      *
      * @param <E> the event type
+     * @since 0.9.0
      */
     @FunctionalInterface
     interface EventHandler<E extends Event> {

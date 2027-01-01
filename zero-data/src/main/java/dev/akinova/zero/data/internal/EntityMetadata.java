@@ -113,6 +113,16 @@ final class EntityMetadata<T extends Entity<ID>, ID> {
                     throw invalid(
                             type, "unsupported column type: " + field.getType().getSimpleName());
                 }
+                if (field.getType() == List.class) {
+                    Type generic = field.getGenericType();
+                    if (generic instanceof ParameterizedType parameterized
+                            && !(parameterized.getActualTypeArguments()[0] == String.class)) {
+                        throw invalid(
+                                type,
+                                "List columns must be declared as List<String>: "
+                                        + field.getName());
+                    }
+                }
                 field.setAccessible(true);
                 bindings.add(
                         new Binding(
@@ -263,7 +273,7 @@ final class EntityMetadata<T extends Entity<ID>, ID> {
         Map<String, Object> row = raw == null ? new LinkedHashMap<>() : new LinkedHashMap<>(raw);
         row.put("id", idToJson(entity.id()));
         for (Binding binding : bindings) {
-            row.put(binding.column(), normalize(value(binding, entity)));
+            row.put(binding.column(), ValueCodec.normalize(value(binding, entity)));
         }
         return row;
     }
@@ -275,7 +285,7 @@ final class EntityMetadata<T extends Entity<ID>, ID> {
         entity.id(id);
         for (Binding binding : bindings) {
             if (map.containsKey(binding.column())) {
-                set(binding, entity, convert(map.get(binding.column()), binding.type()));
+                set(binding, entity, ValueCodec.convert(map.get(binding.column()), binding.type()));
             }
         }
         return entity;
@@ -300,11 +310,11 @@ final class EntityMetadata<T extends Entity<ID>, ID> {
     }
 
     Object convertValue(Object raw, Class<?> target) {
-        return convert(raw, target);
+        return ValueCodec.convert(raw, target);
     }
 
     Object normalizeValue(Object value) {
-        return normalize(value);
+        return ValueCodec.normalize(value);
     }
 
     private Binding bindingFor(String column) {
@@ -359,16 +369,19 @@ final class EntityMetadata<T extends Entity<ID>, ID> {
         if (binding == null) {
             throw new IllegalArgumentException("unknown column: " + column);
         }
-        return indexKey(convert(value, binding.type()));
+        return indexKey(ValueCodec.convert(value, binding.type()));
     }
 
-    boolean uniqueConflict(T entity, Iterable<T> others) {
+    /** Returns the first unique column whose value collides with another row, or {@code null}. */
+    String uniqueConflictColumn(T entity, Iterable<T> others) {
         for (Binding binding : bindings) {
             if (!binding.unique()) {
                 continue;
             }
             Object value = value(binding, entity);
-            if (value == null) {
+            // `unique` promises uniqueness among non-null values; the natural key additionally
+            // treats two unset keys as duplicates (at most one row may leave the key unset).
+            if (value == null && !binding.key()) {
                 continue;
             }
             for (T other : others) {
@@ -376,45 +389,15 @@ final class EntityMetadata<T extends Entity<ID>, ID> {
                     continue;
                 }
                 if (Objects.equals(value, value(binding, other))) {
-                    return true;
+                    return binding.column();
                 }
             }
         }
-        return false;
-    }
-
-    String describeUniqueConflict(T entity) {
-        for (Binding binding : bindings) {
-            if (!binding.unique()) {
-                continue;
-            }
-            Object value = value(binding, entity);
-            if (value != null) {
-                return binding.column();
-            }
-        }
-        return "unique";
+        return null;
     }
 
     static int compareValues(Object left, Object right) {
-        if (left == right) {
-            return 0;
-        }
-        if (left == null) {
-            return 1;
-        }
-        if (right == null) {
-            return -1;
-        }
-        if (left instanceof Comparable<?> comparable && left.getClass().isInstance(right)) {
-            @SuppressWarnings("unchecked")
-            Comparable<Object> cast = (Comparable<Object>) comparable;
-            return cast.compareTo(right);
-        }
-        if (left instanceof Enum<?> leftEnum && right instanceof Enum<?> rightEnum) {
-            return leftEnum.name().compareTo(rightEnum.name());
-        }
-        return String.valueOf(left).compareTo(String.valueOf(right));
+        return ValueCodec.compare(left, right);
     }
 
     private static Object value(Binding binding, Object entity) {
@@ -433,38 +416,8 @@ final class EntityMetadata<T extends Entity<ID>, ID> {
         }
     }
 
-    private static Object normalize(Object value) {
-        if (value instanceof Enum<?> constant) {
-            return constant.name();
-        }
-        if (value instanceof UUID uuid) {
-            return uuid.toString();
-        }
-        if (value instanceof List<?> list) {
-            List<String> values = new ArrayList<>(list.size());
-            for (Object element : list) {
-                values.add(String.valueOf(element));
-            }
-            return values;
-        }
-        return value;
-    }
-
     private Object idFrom(Object raw) {
-        if (raw == null) {
-            throw new IllegalArgumentException("entity snapshot has no id");
-        }
-        if (idType == Long.class) {
-            if (raw instanceof Number number) {
-                return number.longValue();
-            }
-            try {
-                return Long.parseLong(String.valueOf(raw));
-            } catch (NumberFormatException failure) {
-                throw new IllegalArgumentException("entity id must be a number");
-            }
-        }
-        return String.valueOf(raw);
+        return ValueCodec.idFrom(raw, idType);
     }
 
     private Object idToJson(Object id) {
@@ -472,84 +425,6 @@ final class EntityMetadata<T extends Entity<ID>, ID> {
             throw new IllegalArgumentException("entity has no id");
         }
         return idType == Long.class ? Long.valueOf(String.valueOf(id)) : String.valueOf(id);
-    }
-
-    private static Object convert(Object raw, Class<?> target) {
-        if (raw == null) {
-            if (target.isPrimitive()) {
-                throw new IllegalArgumentException("null is not allowed for " + target);
-            }
-            return null;
-        }
-        if (target == String.class) {
-            if (raw instanceof Map<?, ?> || raw instanceof List<?>) {
-                throw new IllegalArgumentException("expected a string");
-            }
-            return String.valueOf(raw);
-        }
-        if (target == boolean.class || target == Boolean.class) {
-            if (raw instanceof Boolean value) {
-                return value;
-            }
-            String text = String.valueOf(raw).toLowerCase(java.util.Locale.ROOT);
-            if (text.equals("true") || text.equals("yes") || text.equals("on")) {
-                return true;
-            }
-            if (text.equals("false") || text.equals("no") || text.equals("off")) {
-                return false;
-            }
-            throw new IllegalArgumentException("expected a boolean");
-        }
-        if (target == int.class || target == Integer.class) {
-            return number(raw).intValue();
-        }
-        if (target == long.class || target == Long.class) {
-            return number(raw).longValue();
-        }
-        if (target == double.class || target == Double.class) {
-            return number(raw).doubleValue();
-        }
-        if (target == float.class || target == Float.class) {
-            return number(raw).floatValue();
-        }
-        if (target == UUID.class) {
-            return UUID.fromString(String.valueOf(raw));
-        }
-        if (target == List.class) {
-            if (!(raw instanceof List<?> list)) {
-                throw new IllegalArgumentException("expected a list");
-            }
-            List<String> values = new ArrayList<>(list.size());
-            for (Object element : list) {
-                values.add(String.valueOf(element));
-            }
-            return List.copyOf(values);
-        }
-        if (target.isEnum()) {
-            return enumValue(target, String.valueOf(raw));
-        }
-        throw new IllegalArgumentException("unsupported type: " + target.getSimpleName());
-    }
-
-    private static Number number(Object raw) {
-        if (raw instanceof Number number) {
-            return number;
-        }
-        try {
-            return Double.valueOf(String.valueOf(raw));
-        } catch (NumberFormatException failure) {
-            throw new IllegalArgumentException("expected a number");
-        }
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static Object enumValue(Class<?> target, String value) {
-        for (Object constant : ((Class<? extends Enum>) target).getEnumConstants()) {
-            if (((Enum) constant).name().equalsIgnoreCase(value)) {
-                return constant;
-            }
-        }
-        throw new IllegalArgumentException("unknown enum value: " + value);
     }
 
     record Binding(Field field, String column, boolean unique, boolean key, Class<?> type) {}

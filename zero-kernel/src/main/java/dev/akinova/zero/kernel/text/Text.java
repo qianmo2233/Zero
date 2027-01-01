@@ -125,6 +125,32 @@ public final class Text {
         return Optional.ofNullable(key);
     }
 
+    /**
+     * Compares text by value: the parsed flag, the literal or template, the catalog key and the
+     * argument list. Two values built by the same factory call are equal.
+     *
+     * @since 0.10.0
+     */
+    @Override
+    public boolean equals(Object other) {
+        return this == other
+                || other instanceof Text text
+                        && parsed == text.parsed
+                        && value.equals(text.value)
+                        && Objects.equals(key, text.key)
+                        && arguments.equals(text.arguments);
+    }
+
+    /**
+     * Returns a value-based hash consistent with {@link #equals(Object)}.
+     *
+     * @since 0.10.0
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(value, parsed, key, arguments);
+    }
+
     @Override
     public String toString() {
         return key == null ? value : key.toString();

@@ -80,8 +80,10 @@ public abstract class ConfigModel {
 
     /**
      * Writes the current field values back to the backing file. Every field is validated first; a
-     * failure changes neither the file nor the bound model. Missing keys are appended with their
-     * declared comments, existing values are replaced in place and unknown keys are preserved.
+     * failure changes neither the file nor the bound model: on a validation or write failure the
+     * fields are restored to the values of the last successful bind/reload. Missing keys are
+     * appended with their declared comments, existing values are replaced in place and unknown keys
+     * are preserved.
      *
      * @throws IllegalStateException before the model is bound
      * @throws dev.akinova.zero.kernel.runtime.ZeroException when validation or the write fails

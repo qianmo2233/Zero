@@ -4,6 +4,7 @@ import dev.akinova.zero.api.command.SuggestionProvider;
 import dev.akinova.zero.api.command.spi.CommandInstaller;
 import dev.akinova.zero.api.config.spi.ConfigBinder;
 import dev.akinova.zero.api.item.ItemMarker;
+import dev.akinova.zero.api.item.Recipes;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.runtime.Scheduler;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
@@ -53,7 +54,11 @@ public interface Platform {
 
     /**
      * Creates the execution service: context-bound executors for global, asynchronous, region and
-     * entity work. The runtime owns the returned service and closes it before the scheduler.
+     * entity work. The platform owns the returned service and must close it inside {@link #close()}
+     * before closing the scheduler. The composition root also closes the service as a safety net
+     * when it implements {@link AutoCloseable}; the built-in service does, so a custom platform
+     * that forgets it cannot leak queued work. The built-in Paper/Folia platform follows this
+     * contract.
      *
      * <p>Thread affinity: the call may run on the calling thread; each returned executor has its
      * own contract.
@@ -84,6 +89,15 @@ public interface Platform {
 
     /** Creates the default item renderer for the given catalog facade and marker. */
     ItemRenderer items(Messages messages, ItemMarker marker);
+
+    /**
+     * Creates the plugin-owned native registry on first use, on the global thread.
+     *
+     * @since 0.11.0
+     */
+    default Recipes.Registry recipes(ItemRenderer items, Recipes.Extension extension) {
+        throw new UnsupportedOperationException("This platform does not support recipes");
+    }
 
     /** Creates the UI backend for the given catalog facade and item renderer. */
     UiBackend ui(Messages messages, ItemRenderer itemRenderer);
@@ -118,8 +132,11 @@ public interface Platform {
     Object playerCacheCleanup(Consumer<UUID> purge);
 
     /**
-     * Releases platform-owned resources (the scheduler and its tasks). The composition root calls
-     * this once after the data store has been closed; repeated calls must be idempotent.
+     * Releases platform-owned resources: the selection service, the execution service created by
+     * {@link #execution()} and the scheduler with its tasks. The composition root calls this once
+     * after the data store has been closed; repeated calls must be idempotent.
+     *
+     * @since 0.1.0
      */
     default void close() {}
 }

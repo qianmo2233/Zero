@@ -7,7 +7,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Schedules a no-argument component method on the runtime scheduler. Delays and periods are
+ * Schedules a no-argument void instance method on the runtime scheduler. Delays and periods are
  * expressed in Minecraft ticks (20 ticks per second). Every task is cancelled when the owning
  * {@code Zero} instance closes.
  *
@@ -54,6 +54,11 @@ public @interface Scheduled {
      */
     String delayKey() default "";
 
-    /** Whether the task runs on the asynchronous executor. */
+    /**
+     * Whether the task runs on the asynchronous executor.
+     *
+     * @return {@code true} for an asynchronous task
+     * @since 0.1.0
+     */
     boolean async() default false;
 }

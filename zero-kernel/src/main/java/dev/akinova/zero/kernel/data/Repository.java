@@ -35,6 +35,22 @@ public interface Repository<T extends Entity<ID>, ID> {
     /** Returns matching entities, ordered by the query's ordering clauses. */
     List<T> query(Query query);
 
+    /**
+     * Starts an immutable fluent query over this repository. The returned builder supports {@code
+     * where(column).eq(value)}, additional {@code and(column)} comparisons, ordering, offset and
+     * limit, and the terminal operations {@code list}, {@code first}, {@code exists}, {@code
+     * count}, {@code page} and {@code delete}.
+     *
+     * <p>The builder only builds the query. Terminal operations retain this repository's thread and
+     * I/O contract and are not cached.
+     *
+     * @return a new query builder
+     * @since 0.10.0
+     */
+    default QueryBuilder<T, ID> query() {
+        return QueryBuilder.start(this);
+    }
+
     /** Returns a zero-based page within the ordered result window after offset and limit. */
     Page<T> page(Query query, int index, int size);
 

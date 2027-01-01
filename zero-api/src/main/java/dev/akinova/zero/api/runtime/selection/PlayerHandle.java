@@ -19,7 +19,10 @@ import org.bukkit.entity.Player;
  * }</pre>
  *
  * <p>All methods except {@link #uuid()} and obtaining an accessor object require the server global
- * thread. Accessors resolve the current online player on every read or write.
+ * thread. Accessors resolve the current online player on every read or write. On Folia the player's
+ * owning region thread is also accepted, because that is where player state may be mutated; the
+ * global thread remains accepted for Paper and for read paths. After {@code Zero.close()} a
+ * captured handle fails with {@code ZERO-5002}.
  *
  * @since 0.6.0
  */

@@ -30,7 +30,16 @@ import java.util.function.Supplier;
  *
  * <p>All values are non-null. A write that compares equal to the current value does not invalidate
  * dependents. Computed values are lazy and memoized; effects run immediately and again after every
- * invalidation, synchronously at the end of the outermost write or {@link #batch(Runnable)}.
+ * invalidation, synchronously at the end of the outermost write or {@link #batch(Runnable)}. Effect
+ * dispatch runs in rounds: every effect pending at the start of a round runs once with the latest
+ * values, in creation order, and effects invalidated by that round run in the next round. A failing
+ * effect keeps the subscriptions of its last successful run, so it can recover on a later write.
+ *
+ * <p>Closing may be requested from an effect or a cleanup callback. The scope is marked closed
+ * immediately (writes and new nodes fail with {@code ZERO-4203}), while the node disposal is
+ * deferred until the current evaluation, batch or dispatch is finished. During that disposal the
+ * cleanup actions may still write state signals of the closing scope and dispose sibling
+ * subscriptions.
  *
  * @since 0.7.0
  */
@@ -109,10 +118,11 @@ public interface SignalScope extends AutoCloseable {
      * it read changed. Writes performed by the body are settled before the call that caused them
      * returns; a body that keeps invalidating itself is stopped by the update guard and reported.
      *
-     * <p>A body may read signals and write other signals. It must not create nodes, close scopes or
-     * dispose subscriptions; those operations fail with {@code ZERO-4204}. If the first run throws,
-     * the effect is disposed and the failure is rethrown as {@code ZERO-4205}; a later failure is
-     * reported to the scope's failure handler and the effect stays subscribed.
+     * <p>A body may read signals, write other signals and close its own scope; the close is
+     * deferred until the current dispatch ends. It must not create nodes or dispose subscriptions;
+     * those operations fail with {@code ZERO-4204}. If the first run throws, the effect is disposed
+     * and the failure is rethrown as {@code ZERO-4205}; a later failure is reported to the scope's
+     * failure handler and the effect keeps the subscriptions of its last successful run.
      *
      * <p>Thread affinity: the server global thread.
      *
@@ -213,11 +223,12 @@ public interface SignalScope extends AutoCloseable {
      * <p>This method satisfies {@link AutoCloseable}, so a child scope can be used in a
      * try-with-resources block.
      *
-     * <p>Thread affinity: the server global thread. Must not be called during an evaluation, a
-     * batch or effect dispatch.
+     * <p>Thread affinity: the server global thread. When called during an evaluation, a batch or an
+     * effect dispatch, the scope is marked closed immediately and the node disposal runs when the
+     * dispatch finishes; the call itself returns normally.
      *
      * @throws dev.akinova.zero.kernel.runtime.ZeroException with {@code ZERO-4202} off the global
-     *     thread or {@code ZERO-4204} during an evaluation, a batch or effect dispatch
+     *     thread
      */
     @Override
     default void close() {
@@ -227,6 +238,9 @@ public interface SignalScope extends AutoCloseable {
     /**
      * Closes this scope and returns the cleanup failures. Each failure is also reported to the
      * scope's failure handler, so production code can call {@link #close()} and ignore the list.
+     * When the disposal is deferred because the close originated inside an evaluation, a batch or
+     * effect dispatch, this method returns an empty list and the deferred cleanup failures are
+     * reported to the failure handler only.
      *
      * <p>Thread affinity and failure modes are the same as {@link #close()}.
      *

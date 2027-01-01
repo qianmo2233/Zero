@@ -208,7 +208,19 @@ final class CommandCompiler {
                 }
                 String argumentName =
                         arg.value().isBlank() ? parameter.getName() : arg.value().trim();
-                argumentParameters.put(argumentName, index);
+                if (argumentParameters.putIfAbsent(argumentName, index) != null) {
+                    // Two parameters declaring the same @Arg name would shadow one binding slot and
+                    // crash dispatch later; reject the declaration before anything is registered.
+                    diagnostics.add(
+                            ErrorCode.INVALID_ARGUMENT,
+                            location,
+                            "duplicate @Arg name '"
+                                    + argumentName
+                                    + "' on parameters "
+                                    + parameters[argumentParameters.get(argumentName)].getName()
+                                    + " and "
+                                    + parameter.getName());
+                }
             }
         }
 

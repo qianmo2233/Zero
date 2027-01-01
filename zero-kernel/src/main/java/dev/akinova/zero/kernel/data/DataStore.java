@@ -80,7 +80,10 @@ public interface DataStore extends AutoCloseable {
 
     /**
      * Waits for the writer to drain. The JSON store uses the configured flush timeout, which
-     * defaults to five seconds. A timeout does not cancel the write.
+     * defaults to five seconds. A timeout does not cancel the write. The JSON store drains a queued
+     * write on the calling thread instead of waiting for the scheduler heartbeat, so calling this
+     * from the server global thread (a command handler or a transaction commit) completes without
+     * blocking the server for the timeout.
      *
      * @throws dev.akinova.zero.kernel.runtime.ZeroException on writer failure or timeout
      */
@@ -94,22 +97,41 @@ public interface DataStore extends AutoCloseable {
     @Override
     void close();
 
-    /** A single-threaded transaction spanning every table in this store. */
+    /**
+     * A single-threaded transaction spanning every table in this store. Closing an unfinished
+     * transaction restores the in-memory rows; a shutdown rolls an unfinished transaction back
+     * before the final flush, so uncommitted rows never become durable.
+     *
+     * @since 0.1.0
+     */
     interface Transaction extends AutoCloseable {
 
         /**
          * Ends the transaction and waits for the writer through {@link DataStore#flush()}. The JSON
-         * store cannot roll back a transaction once the commit has reached this wait.
+         * store cannot roll back a transaction once the commit has reached this wait. On the server
+         * global thread the JSON store drains the write on the calling thread, so the commit
+         * completes without waiting for the scheduler heartbeat.
+         *
+         * @throws dev.akinova.zero.kernel.runtime.ZeroException when the write fails or times out
+         * @throws IllegalStateException when this transaction already finished
+         * @since 0.1.0
          */
         void commit();
 
         /**
          * Restores every table to the state captured when the transaction started, including tables
          * that were opened for the first time inside the transaction, and ends it.
+         *
+         * @throws IllegalStateException when this transaction already finished
+         * @since 0.1.0
          */
         void rollback();
 
-        /** Rolls back when neither {@link #commit()} nor {@link #rollback()} was called. */
+        /**
+         * Rolls back when neither {@link #commit()} nor {@link #rollback()} was called. Idempotent.
+         *
+         * @since 0.1.0
+         */
         @Override
         void close();
     }

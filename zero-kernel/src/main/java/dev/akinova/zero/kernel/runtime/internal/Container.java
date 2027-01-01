@@ -274,19 +274,14 @@ public final class Container {
                 }
             }
         }
-        for (Class<?> current : hierarchy(type)) {
-            for (Method method : current.getDeclaredMethods()) {
-                if (!method.isAnnotationPresent(Autowired.class)) {
-                    continue;
-                }
-                if (Modifier.isStatic(method.getModifiers())) {
-                    throw fail(
-                            ErrorCode.CONTAINER_INVALID_COMPONENT,
-                            Reflection.describe(method),
-                            "@Autowired methods must not be static");
-                }
-                invokeInjectedMethod(instance, method);
+        for (Method method : Reflection.annotatedMethods(type, Autowired.class, true)) {
+            if (Modifier.isStatic(method.getModifiers())) {
+                throw fail(
+                        ErrorCode.CONTAINER_INVALID_COMPONENT,
+                        Reflection.describe(method),
+                        "@Autowired methods must not be static");
             }
+            invokeInjectedMethod(instance, method);
         }
     }
 
@@ -315,52 +310,41 @@ public final class Container {
     }
 
     private void invokePostConstruct(Object instance, Class<?> type) {
-        for (Class<?> current : hierarchy(type)) {
-            for (Method method : current.getDeclaredMethods()) {
-                if (!method.isAnnotationPresent(PostConstruct.class)) {
-                    continue;
-                }
-                if (method.getParameterCount() != 0 || Modifier.isStatic(method.getModifiers())) {
-                    throw fail(
-                            ErrorCode.CONTAINER_INVALID_COMPONENT,
-                            Reflection.describe(method),
-                            "@PostConstruct must be a no-argument instance method");
-                }
-                Reflection.makeAccessible(method);
-                try {
-                    Reflection.invoke(method, instance, new Object[0]);
-                } catch (ReflectiveOperationException failure) {
-                    throw fail(
-                            ErrorCode.CONTAINER_INVALID_COMPONENT,
-                            Reflection.describe(method),
-                            "@PostConstruct failed: " + Reflection.causeSummary(failure));
-                }
+        for (Method method : Reflection.annotatedMethods(type, PostConstruct.class, true)) {
+            if (method.getParameterCount() != 0 || Modifier.isStatic(method.getModifiers())) {
+                throw fail(
+                        ErrorCode.CONTAINER_INVALID_COMPONENT,
+                        Reflection.describe(method),
+                        "@PostConstruct must be a no-argument instance method");
+            }
+            Reflection.makeAccessible(method);
+            try {
+                Reflection.invoke(method, instance, new Object[0]);
+            } catch (ReflectiveOperationException failure) {
+                throw fail(
+                        ErrorCode.CONTAINER_INVALID_COMPONENT,
+                        Reflection.describe(method),
+                        "@PostConstruct failed: " + Reflection.causeSummary(failure));
             }
         }
     }
 
     private void invokePreDestroy(Object instance, List<Failure> failures) {
-        List<Class<?>> hierarchy = new ArrayList<>(hierarchy(instance.getClass()));
-        Collections.reverse(hierarchy);
-        for (Class<?> current : hierarchy) {
-            for (Method method : current.getDeclaredMethods()) {
-                if (!method.isAnnotationPresent(PreDestroy.class)) {
-                    continue;
-                }
-                if (method.getParameterCount() != 0 || Modifier.isStatic(method.getModifiers())) {
-                    failures.add(
-                            new Failure(
-                                    Reflection.describe(method),
-                                    new IllegalStateException(
-                                            "@PreDestroy must be a no-argument instance method")));
-                    continue;
-                }
-                Reflection.makeAccessible(method);
-                try {
-                    Reflection.invoke(method, instance, new Object[0]);
-                } catch (ReflectiveOperationException failure) {
-                    failures.add(new Failure(Reflection.describe(method), failure));
-                }
+        for (Method method :
+                Reflection.annotatedMethods(instance.getClass(), PreDestroy.class, false)) {
+            if (method.getParameterCount() != 0 || Modifier.isStatic(method.getModifiers())) {
+                failures.add(
+                        new Failure(
+                                Reflection.describe(method),
+                                new IllegalStateException(
+                                        "@PreDestroy must be a no-argument instance method")));
+                continue;
+            }
+            Reflection.makeAccessible(method);
+            try {
+                Reflection.invoke(method, instance, new Object[0]);
+            } catch (ReflectiveOperationException failure) {
+                failures.add(new Failure(Reflection.describe(method), failure));
             }
         }
     }
@@ -384,6 +368,17 @@ public final class Container {
                         ErrorCode.CONTAINER_AMBIGUOUS_IMPLEMENTATION,
                         location,
                         "no bean named '" + requestedName + "'");
+            }
+            if (!requested.isAssignableFrom(definition.type)) {
+                throw fail(
+                        ErrorCode.CONTAINER_INVALID_COMPONENT,
+                        location,
+                        "bean '"
+                                + requestedName
+                                + "' is a "
+                                + definition.type.getName()
+                                + ", not assignable to "
+                                + requested.getName());
             }
             return resolveDefinition(definition, location);
         }

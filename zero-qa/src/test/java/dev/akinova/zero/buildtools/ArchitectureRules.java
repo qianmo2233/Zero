@@ -40,7 +40,11 @@ public final class ArchitectureRules {
                 .layer("api")
                 .definedBy(ZERO + ".api..")
                 .layer("platform")
-                .definedBy(ZERO + ".data..", ZERO + ".bukkit..", ZERO + ".platform..")
+                .definedBy(
+                        ZERO + ".data..",
+                        ZERO + ".bukkit..",
+                        ZERO + ".platform..",
+                        ZERO + ".ultraft..")
                 .layer("bootstrap")
                 .definedBy(ZERO, ZERO + ".bootstrap..")
                 .whereLayer("kernel")
@@ -70,8 +74,7 @@ public final class ArchitectureRules {
                             }
                         })
                 .should()
-                .beFreeOfCycles()
-                .allowEmptyShould(true);
+                .beFreeOfCycles();
     }
 
     public static ArchRule kernelHasNoPlatformDependencies() {
@@ -81,8 +84,7 @@ public final class ArchitectureRules {
                 .should()
                 .dependOnClassesThat()
                 .resideInAnyPackage(
-                        "org.bukkit..", "io.papermc..", "com.mojang..", "net.minecraft..")
-                .allowEmptyShould(true);
+                        "org.bukkit..", "io.papermc..", "com.mojang..", "net.minecraft..");
     }
 
     public static ArchRule dataHasNoPaperDependencies() {
@@ -91,8 +93,7 @@ public final class ArchitectureRules {
                 .resideInAPackage(ZERO + ".data..")
                 .should()
                 .dependOnClassesThat()
-                .resideInAnyPackage("org.bukkit..", "io.papermc..")
-                .allowEmptyShould(true);
+                .resideInAnyPackage("org.bukkit..", "io.papermc..");
     }
 
     public static ArchRule bukkitEntryPointIsOnlyUsedInPlatformOrBootstrap() {
@@ -102,8 +103,7 @@ public final class ArchitectureRules {
                         ZERO + ".platform..", ZERO + ".bukkit..", ZERO + ".bootstrap..")
                 .should()
                 .dependOnClassesThat()
-                .haveFullyQualifiedName("org.bukkit.Bukkit")
-                .allowEmptyShould(true);
+                .haveFullyQualifiedName("org.bukkit.Bukkit");
     }
 
     /**
@@ -116,8 +116,11 @@ public final class ArchitectureRules {
                 .resideInAnyPackage(ZERO, ZERO + ".bootstrap..")
                 .should()
                 .dependOnClassesThat()
-                .resideInAnyPackage(ZERO + ".data..", ZERO + ".bukkit..", ZERO + ".platform..")
-                .allowEmptyShould(true);
+                .resideInAnyPackage(
+                        ZERO + ".data..",
+                        ZERO + ".bukkit..",
+                        ZERO + ".platform..",
+                        ZERO + ".ultraft..");
     }
 
     public static ArchRule bannedPackageNames() {
@@ -132,8 +135,7 @@ public final class ArchitectureRules {
                         "..manager..",
                         "..abstracts..",
                         "..interfaces..",
-                        "..helper..")
-                .allowEmptyShould(true);
+                        "..helper..");
     }
 
     public static ArchRule rootPackageContainsOnlyEntryTypes() {
@@ -141,8 +143,7 @@ public final class ArchitectureRules {
                 .that()
                 .resideInAPackage(ZERO)
                 .should()
-                .haveNameMatching(ZERO.replace(".", "\\.") + "\\.(Zero|ZeroBuilder)")
-                .allowEmptyShould(true);
+                .haveNameMatching(ZERO.replace(".", "\\.") + "\\.(Zero|ZeroBuilder)");
     }
 
     /**
@@ -162,8 +163,7 @@ public final class ArchitectureRules {
                                     .resideOutsideOfPackages(packages.toArray(String[]::new))
                                     .should()
                                     .dependOnClassesThat()
-                                    .resideInAPackage(ZERO + ".." + slice + ".internal..")
-                                    .allowEmptyShould(true);
+                                    .resideInAPackage(ZERO + ".." + slice + ".internal..");
                         })
                 .toList();
     }

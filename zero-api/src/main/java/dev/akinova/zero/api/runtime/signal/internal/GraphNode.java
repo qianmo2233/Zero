@@ -7,13 +7,14 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * Base class of every node in the dependency graph. A node knows its scope, the nodes it depends on
- * and the nodes that depend on it.
+ * Base class of every node in the dependency graph. A node knows its scope, the nodes it depends
+ * on, the nodes that depend on it and its creation order in the scope tree.
  */
 abstract class GraphNode {
 
     final SignalScopeImpl scope;
     private final long id;
+    private final long creationOrder;
     private final Set<GraphNode> dependencies = new LinkedHashSet<>();
     private final Set<GraphNode> dependents = new LinkedHashSet<>();
     private volatile boolean disposed;
@@ -21,10 +22,16 @@ abstract class GraphNode {
     GraphNode(SignalScopeImpl scope, long id) {
         this.scope = scope;
         this.id = id;
+        this.creationOrder = scope.engine().nextCreationOrder();
     }
 
     final long id() {
         return id;
+    }
+
+    /** The monotonic creation order shared by every scope of one engine. */
+    final long creationOrder() {
+        return creationOrder;
     }
 
     public final boolean isDisposed() {
@@ -53,8 +60,8 @@ abstract class GraphNode {
     }
 
     /**
-     * Replaces the dependency set after one evaluation. Edges that no longer exist are removed from
-     * both ends so a long-lived graph does not accumulate stale references.
+     * Replaces the dependency set after one successful evaluation. Edges that no longer exist are
+     * removed from both ends so a long-lived graph does not accumulate stale references.
      */
     final void replaceDependencies(Set<GraphNode> next) {
         for (GraphNode previous : List.copyOf(dependencies)) {

@@ -11,7 +11,10 @@ import java.util.function.Consumer;
  * resolves the identifier again, so a player who reconnects is visible through the same {@link
  * PlayerHandle}. Because resolution reads server state, all methods except identifier accessors
  * require the server global thread and throw a {@link
- * dev.akinova.zero.kernel.runtime.ZeroException} with {@code ZERO-5005} otherwise.
+ * dev.akinova.zero.kernel.runtime.ZeroException} with {@code ZERO-5005} otherwise. On Folia the
+ * region thread that owns the resolved player or entity is also accepted; that is the context that
+ * may read and mutate it. A handle captured before {@code Zero.close()} fails with {@code
+ * ZERO-5002} afterwards, consistently with the live selections.
  *
  * <p>When the object does not currently exist the handle is <em>absent</em>: {@link #isPresent()}
  * returns {@code false}, {@link #toOptional()} is empty and {@link #ifPresent(Consumer)} does

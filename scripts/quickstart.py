@@ -1,7 +1,6 @@
-"""Export the shaded HelloZero project directly from the quick start, using only Python 3."""
+"""Package the standalone HelloZero sample with a reproducible file order and timestamps."""
 
 from pathlib import Path
-import re
 import xml.etree.ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -13,28 +12,17 @@ FILES = {
     "src/main/java/com/example/hellozero/HelloZero.java",
     "src/main/java/com/example/hellozero/HelloCommand.java",
 }
-BLOCK = re.compile(
-    r"^<!-- hello-zero: (\S+) -->\n\n```(?:java|xml|yaml)\n(.+?\n)^```$",
-    re.MULTILINE | re.DOTALL,
-)
 
 
 def main():
-    guide = (ROOT / "docs/quickstart.md").read_text(encoding="utf-8")
-    files = {}
-    for name, content in BLOCK.findall(guide):
-        if name not in FILES or name in files:
-            raise SystemExit(f"Unexpected or repeated HelloZero file: {name}")
-        files[name] = content
-    if FILES - files.keys():
-        raise SystemExit(f"Missing HelloZero blocks: {sorted(FILES - files.keys())}")
-
+    project = ROOT / "examples/hello-zero"
+    files = {name: (project / name).read_text(encoding="utf-8") for name in FILES}
     ns = "{http://maven.apache.org/POM/4.0.0}"
     version = ET.parse(ROOT / "pom.xml").findtext(ns + "version")
     pom = ET.fromstring(files["pom.xml"])
     dependency = pom.find(f"{ns}dependencies/{ns}dependency[{ns}artifactId='zero-paper']")
     if dependency is None or dependency.findtext(ns + "version") != version:
-        raise SystemExit(f"Update the quick start to use zero-paper {version}")
+        raise SystemExit(f"Update examples/hello-zero/pom.xml to use zero-paper {version}")
 
     files["src/main/resources/META-INF/LICENSE-zero"] = (
         ROOT / "LICENSE"

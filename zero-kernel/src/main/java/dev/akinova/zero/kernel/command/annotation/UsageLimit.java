@@ -25,7 +25,11 @@ public @interface UsageLimit {
     /** The admission scope. */
     Scope value() default Scope.SENDER;
 
-    /** How widely an in-flight invocation excludes other invocations. */
+    /**
+     * How widely an in-flight invocation excludes other invocations.
+     *
+     * @since 0.4.0
+     */
     enum Scope {
 
         /** One sender cannot run this route twice at the same time; other senders can. */

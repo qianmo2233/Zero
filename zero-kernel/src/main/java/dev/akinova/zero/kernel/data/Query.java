@@ -213,7 +213,21 @@ public final class Query {
          *
          * @since 0.4.0
          */
-        LIKE
+        LIKE,
+
+        /**
+         * The stored value is {@code null}. The compared value must be {@code null}.
+         *
+         * @since 0.10.0
+         */
+        IS_NULL,
+
+        /**
+         * The stored value is not {@code null}. The compared value must be {@code null}.
+         *
+         * @since 0.10.0
+         */
+        IS_NOT_NULL
     }
 
     /**
@@ -226,7 +240,11 @@ public final class Query {
         public Condition {
             Objects.requireNonNull(column, "column");
             Objects.requireNonNull(op, "op");
-            if (op == Op.IN) {
+            if (op == Op.IS_NULL || op == Op.IS_NOT_NULL) {
+                if (value != null) {
+                    throw new IllegalArgumentException(op + " does not take a value");
+                }
+            } else if (op == Op.IN) {
                 if (!(value instanceof Collection<?> values) || values.isEmpty()) {
                     throw new IllegalArgumentException("IN needs a non-empty collection");
                 }
@@ -253,7 +271,13 @@ public final class Query {
         }
     }
 
-    /** One ordering clause. */
+    /**
+     * One ordering clause applied to a column.
+     *
+     * @param column the column name, or {@code id} for the identifier
+     * @param ascending {@code true} for ascending order, {@code false} for descending order
+     * @since 0.1.0
+     */
     public record Order(String column, boolean ascending) {
 
         public Order {

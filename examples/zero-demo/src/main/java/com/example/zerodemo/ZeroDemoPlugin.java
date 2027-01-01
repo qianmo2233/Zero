@@ -11,7 +11,7 @@ import org.bukkit.entity.Player;
  * The demo plugin: one command, one config file, one message catalog, a home table, an item browser
  * and a scheduled heartbeat. It exercises every slice of the library without any framework host.
  */
-public final class ZeroDemoPlugin extends ZeroPlugin {
+public class ZeroDemoPlugin extends ZeroPlugin {
 
     @Override
     protected void configure(ZeroBuilder builder) {

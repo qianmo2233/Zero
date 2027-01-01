@@ -1,100 +1,174 @@
 # Contributing to Zero
 
-Choose the verification steps that match your change. A plugin author looking for the first build
-can start with the [quick start](docs/quickstart.md). For issues, include the smallest reproduction,
-the artifact and loading method, and [redacted diagnostics](docs/error-codes/README.md).
+This page covers the day-to-day workflow for changing Zero: what to read first, how to build and
+verify a change, and what a pull request must contain. [PROJECT.md](PROJECT.md) is the binding
+statement of invariants, toolchain versions, the gate map and the definition of done; the
+[rule inventory](docs/architecture/rules.md) records each check and its status; decisions live in
+the [ADR index](docs/adr/README.md).
+
+Using Zero in a plugin rather than changing it? Start with the [quick start](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md) and
+the [examples](examples/zero-demo/README.md).
 
 ## 1. Before you start
 
-- Read [`PROJECT.md`](PROJECT.md) (invariants and workflow) and
-  [`docs/architecture/rules.md`](docs/architecture/rules.md) (what the gates check).
-- Read the relevant ADR in [`docs/adr/`](docs/adr/README.md). If your change contradicts one, write a
-  new ADR that supersedes it instead of editing history.
-- Check the design document's non-goals before proposing a feature. "UltiTools has it" is not a
-  reason to add it here.
+- Read [PROJECT.md](PROJECT.md) and the relevant rows in
+  [docs/architecture/rules.md](docs/architecture/rules.md).
+- Check the [architecture decisions](docs/adr/README.md). If your change contradicts an accepted
+  ADR, write a new ADR that supersedes it; do not rewrite history.
+- Check the seed design's non-goals in [`docs/zero-design.md`](docs/zero-design.md) before proposing
+  a feature. "UltiTools has it" is not a reason to add it here.
+- For a structural change (layer, slice, module, package topology, public entry point or rule),
+  open an issue or draft pull request with the proposed ADR before writing the implementation.
+
+Reporting a bug? Include the smallest reproduction, the artifact and loading method, and redacted
+diagnostics; see the [error-code catalog](docs/error-codes/README.md).
 
 ## 2. Prerequisites
 
-Use JDK 25 and point `JAVA_HOME` at that installation. The Maven wrapper pins 3.9.11.
-Use `mvnw.cmd` on Windows. The first build downloads the wrapper and dependencies.
-For documentation work, CI uses Node.js 24 and the pnpm version in [package.json](website/package.json).
-Python 3.8+ and unzip are useful for building the project embedded in the quick start.
+- JDK 25 on `JAVA_HOME` (Temurin in CI). The build rejects other Java versions.
+- No global Maven is needed: the wrapper in this repository pins Maven 3.9.11. On Windows use
+  `mvnw.cmd`.
+- Documentation work: Node.js 24 and the pnpm version pinned in
+  [`website/package.json`](https://github.com/qianmo2233/Zero-Docs/blob/main/website/package.json).
+- Quick-start and example checks: Python 3 (standard library only) and `unzip`.
+
+The first build downloads the wrapper and dependencies.
 
 ## 3. Build, format and test
 
-Run from the repository root. Start with the smallest relevant module while iterating.
+Run commands from the repository root. Start with the smallest relevant module while iterating,
+then run the full gate before review.
 
-```bash
-./mvnw --version
-./mvnw -B -ntp -pl zero-kernel test
-./mvnw -B -ntp -pl zero-bootstrap -am test
-./mvnw -B -ntp clean verify
-```
+| Goal | Command | Notes |
+| --- | --- | --- |
+| Full gate set | `./mvnw -B -ntp clean verify` | Enforcer, all unit and integration tests, POM/JAR checks, coverage, Spotless, aggregated Javadoc |
+| Relocation deep check | `./mvnw -B -ntp clean verify -P relocation` | CI and release run this; asserts the relocated JAR exists and loads it |
+| Kernel lane | `./mvnw -B -ntp -pl zero-kernel test` | Kernel has no Paper on its classpath |
+| Composition-root lane | `./mvnw -B -ntp -pl zero-bootstrap -am test` | Bootstrap plus upstream modules; end-to-end activation tests live in `zero-paper-platform` |
+| Standalone module | `./mvnw -B -ntp -pl zero-data test` | Replace with the module you are changing |
+| Format | `./mvnw spotless:apply` | Spotless 3.12.0 with google-java-format 1.32.0 AOSP (100 columns); inspect the diff |
 
-The full reactor needs `verify` on a clean checkout. The `zero-qa` coverage gate consumes JaCoCo
-reports written by earlier modules at `verify`. A root `test` can miss these reports or reuse
-old ones. Use `./mvnw spotless:apply` to format Java changes and inspect the diff before committing.
-For packaging or class loading changes, also run `./mvnw -B -ntp -P relocation verify`.
+`verify` is required on a clean checkout. Earlier modules write JaCoCo execution data at `verify`,
+and `zero-qa` merges the **eight library modules** with `report-aggregate` before `CoverageGateTest`
+runs. That gate enforces aggregate line coverage ≥70% plus per-module floors: kernel 75%, api 75%,
+data 55%, database 55%, ultraft 65%, bukkit 65%, bootstrap 30%, paper-platform 50%. The merged report attributes
+the integration tests in `zero-paper-platform` to `zero-bootstrap`. A root `test` run can miss
+these reports or reuse old ones. Add `-Dzero.coverage.skip=true` only when a standalone gate run
+must not evaluate coverage (for example the API-index refresh); do not use it as a substitute for
+`verify` in review.
 
-Check the [rule inventory](docs/architecture/rules.md) before changing a check. A rule change
-requires an ADR and an implementation in the same pull request. Keep budgets and test coverage intact.
+For packaging or class-loading changes, also run `./mvnw -B -ntp clean verify -P relocation`: CI
+and release assert that the relocated JAR exists so `RelocationIT` cannot silently skip its deep
+check.
+
+Changing a rule or a check: a rule change requires an ADR and an implementation in the same pull
+request, and the current tree must pass. Never edit a test or lower a budget to make a violation
+disappear; record an exception in [`docs/architecture/debt.md`](docs/architecture/debt.md) only
+with an accepted ADR and an expiry version.
 
 ### Public API changes
 
-Document audience, lifecycle, thread requirements and `@since`. Check that the declaration belongs
-to a contract package, then regenerate the index and inspect the diff.
+Public API includes top-level types and public nested types (builders, handles, failure records,
+value variants). Both are indexed under separate budgets and need `@since`, Javadoc, an audience,
+lifecycle and thread contract, and a place in a contract package.
 
-```bash
-./mvnw -B -ntp -pl zero-qa -am test -Dzero.api-index.write=true
-git diff -- compatibility/api-index.json
-```
+1. Declare the type with `@since`, Javadoc audience/lifecycle/thread contract and `API status` in
+   its package documentation where applicable.
+2. Refresh the committed index from the sources; do not edit
+   [`compatibility/api-index.json`](compatibility/api-index.json) by hand. The command works on a
+   clean tree without coverage data:
 
-Review the [migration guide](docs/migration/ultitools.md), [ledger](docs/deprecation.md),
-[API reference](website/content/docs/en/api-reference/index.mdx), guide examples and changelog together.
-If a slice is split across several reference pages, assign the new type to one catalog in
-[the shared source map](website/docs.config.mjs). Verify again without the write flag.
+   ```bash
+   ./mvnw -B -ntp -pl zero-qa -am test -Dtest=ApiIndexTest \
+       -Dsurefire.failIfNoSpecifiedTests=false -Dzero.api-index.write=true
+   git diff -- compatibility/api-index.json
+   ```
+
+   `typeCount` is the sum of top-level and nested types. Budgets are **116 top-level types**
+   (ADR-0029 includes the optional Ultraft API) and **40 nested public types** (ADR-0025); the
+   `0.11.0` index contains 116 top-level + 38 nested = 154 types. `ApiIndexTest` rejects public
+   types in unassigned packages and requires Javadoc and `@since` for nested types too.
+3. Assign any new type to exactly one catalog in `apiCatalogs` in
+   [`website/docs.config.mjs`](https://github.com/qianmo2233/Zero-Docs/blob/main/website/docs.config.mjs). The sync script generates the catalog
+   fragment and the module's reference summary. If a slice is split across several API reference
+   pages, include the matching generated fragment for that catalog slug in the owning page and
+   check the synchronization failure if the include is missing. Public database types live in the
+   `data.database` extension package and belong to the `database` catalog under `zero-database`
+   (ADR-0027). Ultraft types live in the optional `ultraft` extension package (ADR-0029).
+4. Update the hand-written API reference page, Javadoc, examples, the
+   [migration guide](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/migration/ultitools.md), the [deprecation ledger](docs/deprecation.md),
+   the [changelog](CHANGELOG.md) and release notes together. Verify again without the write flag.
 
 ### Sample plugins and quick start
 
-The examples and [benchmarks](zero-benchmarks/README.md) build separately against the installed artifact.
-From a fresh checkout, run the following to reproduce the sample job.
+The four standalone examples and the [benchmarks](zero-benchmarks/README.md) build separately
+against the installed artifact. This sequence mirrors the CI sample job:
 
 ```bash
-./mvnw -B -ntp install
+./mvnw -B -ntp -DskipTests -Djacoco.skip=true install
 ./mvnw -B -ntp -f examples/zero-plain/pom.xml package
 ./mvnw -B -ntp -f examples/zero-demo/pom.xml package
 ./mvnw -B -ntp -f examples/zero-demo-libraries/pom.xml package
+./mvnw -B -ntp -f examples/zero-ultraft/pom.xml package
 python3 scripts/quickstart.py
-unzip target/hello-zero.zip -d target
-./mvnw -B -ntp -f target/hello-zero/pom.xml package
+hello_dir="$(mktemp -d)"
+unzip -q target/hello-zero.zip -d "$hello_dir"
+./mvnw -B -ntp -f "$hello_dir/hello-zero/pom.xml" package
 ```
 
-The last build produces a relocated test plugin. [Verify it on Paper](docs/quickstart.md#build-and-verify).
-The [plain](examples/zero-plain/README.md) and [demo](examples/zero-demo/README.md) POMs produce thin
-JARs. Follow their packaging instructions before testing. The [libraries example](examples/zero-demo-libraries/README.md)
-also requires a resolvable version on the server.
+The last build produces `$hello_dir/hello-zero/target/hello-zero-1.0.0.jar`; confirm `plugin.yml`,
+`HelloCommand.class` and the relocated `com/example/libs/hellozero/zero/Zero.class` are inside it,
+then [verify it on Paper](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md#build-and-verify). On Windows, extract the zip with
+your archive tool. The [plain](examples/zero-plain/README.md) and
+[demo](examples/zero-demo/README.md) POMs produce thin JARs; follow their packaging instructions
+before testing. The [libraries example](examples/zero-demo-libraries/README.md) also requires a
+resolvable version on the server.
+
+The smoke scripts use the same self-contained demo bundle, so `--bundle-only` validates packaging
+without a server or secret. The full scripts wait for readiness, send `zero-smoke`, require
+`ZERO-SMOKE OK` and verify a clean stop:
+
+```bash
+./scripts/smoke-bundle.sh --bundle-only
+PAPER_JAR=/path/to/paper.jar ./scripts/paper-smoke.sh
+FOLIA_JAR=/path/to/folia.jar ./scripts/folia-smoke.sh
+```
+
+The Paper and Folia scripts default to ports 25577 and 25578 (`SMOKE_PORT` overrides). For the
+supply-chain job, resolve the test dependency graph and generate the SBOM plus OSV report
+(`target/sbom/zero-sbom.cdx.json`, `target/sbom/osv-report.json`):
+
+```bash
+./mvnw -B -ntp -DskipTests -Djacoco.skip=true package dependency:list \
+    -DincludeScope=test -DoutputFile=target/dependencies.txt
+python3 scripts/supply-chain.py --scan
+```
+
+CI blocks HIGH/CRITICAL advisories in compile/runtime dependencies.
 
 ### Documentation site
 
-Edit the [source documents](docs/README.md) or the English and Simplified Chinese articles in
-`website/content/docs/`. Register new pages in each locale’s `meta.json`. Sync replaces
-`website/content/generated/` and `website/content/generated-assets/`. Run the commands below sequentially.
+Use [Zero-Docs](https://github.com/qianmo2233/Zero-Docs) for guides, translations and the website.
+This repository owns the API index, [engineering records](docs/README.md) and the runnable
+[HelloZero example](examples/hello-zero). To preview changes to these inputs, run the following
+from the separate Zero-Docs checkout.
 
 ```bash
 cd website
 pnpm install --frozen-lockfile
+pnpm import:zero /path/to/Zero
 pnpm types:check
 pnpm build
 ```
 
-For editing, local preview and project-path checks, follow the [site workflow](website/content/docs/en/development/docs-site.md).
+Review the generated reference changes in Zero-Docs alongside the source changes in Zero.
 
 ## 4. Branches and commits
 
 - Branch names: `feat/<slice>-<description>`, `fix/<slice>-<description>`, `docs/<description>`,
   `chore/<description>`.
 - Do not push directly to `main`.
-- Conventional Commits, one logical change per commit, for example:
+- Use Conventional Commits with one logical change per commit, for example:
 
 ```text
 feat(command): compile subcommand trees at validation
@@ -111,32 +185,52 @@ ci: cache the Maven repository by POM hash
 Fill in [`.github/pull_request_template.md`](.github/pull_request_template.md). In particular:
 
 - state the layer and slice of the change;
-- list any new public type (include its API index entry);
+- list any new public type, including its refreshed API-index entry and catalog assignment;
 - confirm no `.internal` type entered a public signature;
-- confirm no new platform type, `Bukkit.*` call, static mutable state, `ThreadLocal`,
-  package-name string, relative resource path or `ServiceLoader`;
-- confirm no runtime dependency or published-POM change;
-- list the tests you ran and their actual results;
-- update the error catalog, docs and changelog when behaviour changes.
+- confirm no new platform type, `Bukkit.*` call, static mutable state, `ThreadLocal`, package-name
+  string, relative resource path or `ServiceLoader`;
+- confirm no new runtime dependency or published-POM change, and that all three published coordinates
+  (when affected) still build self-contained artifacts;
+- list the commands you ran and their actual results (counts, not "tests pass");
+- update the error catalog, docs, changelog and release notes when behaviour changes.
 
-Structural changes (layer, slice, module, rule, public entry point) require an ADR in
-`docs/adr/` with a review date. Debt must be recorded in
-[`docs/architecture/debt.md`](docs/architecture/debt.md) with an owner and an expiry version.
+The [ADR workflow](.github/workflows/adr-check.yml) checks structural paths (POMs, `zero-qa` gates,
+ADRs, `rules.md`, the API index and the distribution) from the changed files and requires an
+`ADR-NNNN` reference in the pull-request body. The referenced record must exist.
+
+Structural changes (layer, slice, module, rule, public entry point) require an ADR in `docs/adr/`
+with a review date. Debt must be recorded in [`docs/architecture/debt.md`](docs/architecture/debt.md)
+with an owner and an expiry version; the ledger may hold at most ten open rows.
 
 ## 6. Review routing
 
-Request the [reviewers for each affected slice](docs/architecture/owners.md). Include the
-maintainer for a public API or structural change and the release owner for release work.
+Request the reviewers responsible for each affected slice using the
+[slice owners and review routing](docs/architecture/owners.md). In short:
+
+- one slice, no public API change: that slice owner plus one reviewer;
+- cross-slice change: every involved slice owner; the architecture owner decides the boundary;
+- public API change: API owner plus maintainer;
+- structure change: ADR plus architecture owner plus maintainer;
+- release: release owner confirms the API index, migration ledger, changelog, Javadoc and the
+  published POMs.
 
 ## 7. Language and documentation style
 
-- Code, comments, javadoc and commit messages: English-first.
-- User guides: English-first; the Chinese translation may lag but must say so.
-- The seed design document stays Chinese; ADRs are Chinese with an English summary and the template
-  in [`docs/adr/README.md`](docs/adr/README.md).
+- Code, comments, Javadoc and commit messages: English-first.
+- User guides and the authored development pages are translated under matching `zh-CN/` paths.
+  Generated contributor, reference and history pages stay English with a fallback notice; ADRs
+  keep their Chinese text with an English summary. See the
+  [site workflow](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/development/docs-site.mdx).
+- The seed design document stays Chinese; ADRs are Chinese with an English summary and follow the
+  template in [`docs/adr/README.md`](docs/adr/README.md).
 - One fact, one place. Link to the single source instead of copying it.
 - Numbers in documents need a command or a snapshot date.
+- Update source files, not generated output. Add a release note in `docs/releases/<version>.md`
+  and its row in `/docs/zero-core/development/releases`; add an ADR and link it from the ADR index.
 
 ## 8. Definition of Done
 
-Use the [completion checklist](PROJECT.md#8-definition-of-done) and report which checks ran, failed or were skipped.
+Use the [completion checklist](PROJECT.md#8-definition-of-done) in PROJECT.md. Before requesting
+review, confirm that the relevant gates are green, the API index is refreshed when the public
+surface changed, rule/test/debt rows and error codes are updated, documentation and changelog
+changes are linked, and no debt was added without an ADR and an expiry.

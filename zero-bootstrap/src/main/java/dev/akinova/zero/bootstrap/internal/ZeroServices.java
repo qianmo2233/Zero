@@ -11,6 +11,8 @@ import dev.akinova.zero.api.text.Messages;
 import dev.akinova.zero.api.ui.UiService;
 import dev.akinova.zero.api.ui.spi.UiBackend;
 import dev.akinova.zero.kernel.data.DataStore;
+import dev.akinova.zero.kernel.data.spi.DataBackend;
+import dev.akinova.zero.kernel.data.spi.DataBackendContext;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.ZeroException;
 import dev.akinova.zero.kernel.runtime.spi.RuntimeBackend;
@@ -46,6 +48,8 @@ final class ZeroServices {
     private final Path catalogDirectory;
     private final Path dataDirectory;
     private final Duration dataFlushTimeout;
+    private final DataBackend configuredDataBackend;
+    private final DataBackendContext configuredDataBackendContext;
     private final ItemRenderer configuredItemRenderer;
     private final Consumer<Throwable> signalFailureHandler;
 
@@ -70,6 +74,7 @@ final class ZeroServices {
             Path catalogDirectory,
             Path dataDirectory,
             Duration dataFlushTimeout,
+            DataBackend configuredDataBackend,
             ItemRenderer configuredItemRenderer,
             Consumer<Throwable> signalFailureHandler) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
@@ -81,6 +86,18 @@ final class ZeroServices {
         this.catalogDirectory = Objects.requireNonNull(catalogDirectory, "catalogDirectory");
         this.dataDirectory = Objects.requireNonNull(dataDirectory, "dataDirectory");
         this.dataFlushTimeout = Objects.requireNonNull(dataFlushTimeout, "dataFlushTimeout");
+        this.configuredDataBackend = configuredDataBackend;
+        this.configuredDataBackendContext =
+                configuredDataBackend == null
+                        ? null
+                        : new DataBackendContext(
+                                dataDirectory,
+                                plugin.getLogger(),
+                                dataFlushTimeout,
+                                backend::isGlobalThread);
+        if (configuredDataBackend != null) {
+            configuredDataBackend.attach(configuredDataBackendContext);
+        }
         this.configuredItemRenderer = configuredItemRenderer;
         this.signalFailureHandler =
                 Objects.requireNonNull(signalFailureHandler, "signalFailureHandler");
@@ -88,6 +105,7 @@ final class ZeroServices {
 
     synchronized TextBackend textBackend() {
         if (textBackend == null) {
+            requireCreationOpen("text backend");
             textBackend = platform.text();
         }
         return textBackend;
@@ -95,6 +113,7 @@ final class ZeroServices {
 
     synchronized Messages messages() {
         if (messages == null) {
+            requireCreationOpen("message catalog");
             messages =
                     new Messages(
                             namespace,
@@ -109,6 +128,7 @@ final class ZeroServices {
 
     synchronized ItemRenderer items() {
         if (itemRenderer == null) {
+            requireCreationOpen("item renderer");
             itemRenderer =
                     configuredItemRenderer != null
                             ? configuredItemRenderer
@@ -137,6 +157,7 @@ final class ZeroServices {
 
     synchronized SelectionService selection() {
         if (selectionService == null) {
+            requireCreationOpen("selection service");
             selectionService = platform.selection();
         }
         return selectionService;
@@ -146,7 +167,14 @@ final class ZeroServices {
         if (dataStore == null) {
             requireGlobal("data store");
             requireCreationOpen("data store");
-            dataStore = platform.dataStore(dataDirectory, plugin.getLogger(), dataFlushTimeout);
+            if (configuredDataBackend == null) {
+                dataStore = platform.dataStore(dataDirectory, plugin.getLogger(), dataFlushTimeout);
+            } else {
+                dataStore = configuredDataBackend.open(configuredDataBackendContext);
+                if (dataStore == null) {
+                    throw new IllegalStateException("The data backend returned a null store");
+                }
+            }
         }
         return dataStore;
     }
@@ -171,6 +199,28 @@ final class ZeroServices {
         uiService = null;
         if (backendToShutdown != null) {
             backendToShutdown.shutdown();
+        }
+    }
+
+    /**
+     * Closes the execution service if it was ever created. The built-in implementation is {@link
+     * AutoCloseable}, so the runtime can cancel queued work even when a custom platform follows
+     * only the {@code Platform#close()} contract.
+     */
+    synchronized void closeExecution() {
+        ExecutionService service = executionService;
+        executionService = null;
+        if (service instanceof AutoCloseable closeable) {
+            try {
+                closeable.close();
+            } catch (RuntimeException failure) {
+                throw failure;
+            } catch (Exception failure) {
+                throw new ZeroException(
+                        ErrorCode.EXECUTION_FAILED,
+                        "closing the execution service failed",
+                        failure);
+            }
         }
     }
 
