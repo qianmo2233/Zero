@@ -15,7 +15,7 @@
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <paper.version>26.3.build.258-stable</paper.version>
+        <paper.version>26.3.build.278-stable</paper.version>
         <adventure.version>5.2.0</adventure.version>
         <zero.version>0.11.0</zero.version>
     </properties>
