@@ -6,7 +6,7 @@ the UltiTools comparison baseline moves.
 This comparison began in `0.3.0` and `0.4.0`. Later changes are listed by version below.
 Behavior promises live in
 [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md), and migration mappings live in
-[`../migration/ultitools.md`](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/migration/ultitools.md).
+[`../migration/ultitools.md`](https://qianmo2233.github.io/Zero-Docs/docs/migration/ultitools/).
 
 ## 1. Scope and method
 
@@ -90,7 +90,7 @@ but does not belong in this batch; **non-goal** means Zero deliberately does not
 | 0.10.0 (2026-12-16) | Typed data-component fields, component removal/reset, modern custom model data, enchantments, value equality and 1..99 stacks, with two appended controlled platform types (ADR-0023); resource scopes that own listeners, tasks, commands and signals, with runtime command registration (ADR-0024); plugin-scoped typed PDC keys, read-only views, holder commit semantics and a JSON codec for item metadata, entities/players, tile states, chunks and worlds (ADR-0028); the audit-remediation fixes recorded in the [0.10.0 release notes](../releases/0.10.0.md) | `ItemDataComponentsTest`, `ItemJsonSnapshotTest`, `ItemIntegrationTest`, `PdcTest`, `PdcJsonTest`, `JsonStrictnessTest`, `ZeroScopeTest`, `ZeroScopeIntegrationTest`, `BukkitScopedCommandTest` |
 
 The [drift audit](current-tree.md#5-drift-audit-2026-12-09) records structural differences.
-Use the [API reference](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/api-reference/index.mdx) for current signatures.
+Use the [API reference](https://qianmo2233.github.io/Zero-Docs/docs/api/zero-core/) for current signatures.
 
 ## 4. What remains deliberately absent
 
@@ -101,6 +101,6 @@ Use the [API reference](https://github.com/qianmo2233/Zero-Docs/blob/main/websit
 | Test kit | a separate artifact and distribution channel, not a method on the library | [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md) §9 |
 | `saveBeforeRemove` for `@PlayerCache` | persistence belongs to the data slice; a cache is memory-only by contract | [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md) §2.4 |
 | Command validator/AOP chain, `@ExceptionCatch` | an interceptor layer would add an agent or a proxy contract; typed failures remain explicit | this page |
-| `@CmdSuggest` annotation scanning | the named provider covers the same use without scanning consumer methods | [`../migration/ultitools.md`](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/migration/ultitools.md) |
+| `@CmdSuggest` annotation scanning | the named provider covers the same use without scanning consumer methods | [`../migration/ultitools.md`](https://qianmo2233.github.io/Zero-Docs/docs/migration/ultitools/) |
 | Brigadier backend | the `CommandMap` backend is the v1 contract; a second backend needs a registration comparison | [`../zero-design.md`](../zero-design.md) §9 `Q-12` |
 | Module loader, cloud, panel, AOP, economy/mail/teleport | outside the library boundary | [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md) §9 |

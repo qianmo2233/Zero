@@ -7,8 +7,8 @@ and a replacement. From 1.0, removal requires `@Deprecated(forRemoval = true)`, 
 migration row and at least one minor release.
 
 Start at the first minor version after your current one and review every intervening section.
-The [release checklist](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/development/releases/index.mdx) links to the individual notes.
-For an UltiTools module, use the [module migration guide](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/migration/ultitools.md).
+See [version history](https://qianmo2233.github.io/Zero-Docs/docs/migration/changes/) and the [release checklist](release-checklist.md).
+For an UltiTools module, use the [module migration guide](https://qianmo2233.github.io/Zero-Docs/docs/migration/ultitools/).
 
 ## 0.2.0 breaking changes
 
@@ -124,7 +124,7 @@ signal API is unaffected.
 When upgrading from `0.7.0`, keep the existing entry signatures and review first use.
 Initialize UI and data on the global thread before any worker tries to obtain them.
 Repository operations and UI calls retain their own thread requirements. A `ZeroPlugin`
-still scans its main package and owns shutdown. See [incremental adoption](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/progressive-adoption.mdx).
+still scans its main package and owns shutdown. See [incremental adoption](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/progressive-adoption/).
 
 ## 0.9.0 additions
 
@@ -227,7 +227,7 @@ command.
 `dev.akinova:zero-ultraft` companion. The combined index now contains 116 top-level and
 38 nested entries (154 total). Third-party `Platform` implementations inherit a default
 `recipes(...)` method that fails explicitly only when a plugin uses recipes. Existing plugins
-need no configuration change. See the [recipe guide](recipes.md) for extension setup.
+need no configuration change. See the [recipe guide](https://qianmo2233.github.io/Zero-Docs/docs/guides/recipes/) for extension setup.
 
 Registration and cleanup use the global thread. Check `ReloadReport.failures()` for recipe
 diagnostics if you opt into reloading. Replacing or removing a recipe may reset discoveries.
@@ -238,4 +238,4 @@ through [GitHub Releases](https://github.com/qianmo2233/Zero/releases/tag/0.11.0
 
 - No public type may be removed without a replacement and one minor of overlap.
 - The deprecation ledger is checked against the API index during release review.
-- Update the [migration table](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/migration/ultitools.md) in Zero-Docs alongside public API changes.
+- Update the [migration table](https://qianmo2233.github.io/Zero-Docs/docs/migration/ultitools/) in Zero-Docs alongside public API changes.

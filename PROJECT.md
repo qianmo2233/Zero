@@ -177,20 +177,18 @@ The detailed rule inventory and current status are in [`docs/architecture/rules.
 
 ## 6. Documentation rules
 
-- Code, comments, javadoc and commit messages are English-first. User guides are English-first with
-  a Chinese translation that may lag but must be marked as such.
+- Code, comments, javadoc and commit messages are English-first. Update English and Simplified Chinese
+  reader documentation together in Zero-Docs.
 - The seed design document stays Chinese; ADRs are Chinese with an English summary and follow the
   template in [`docs/adr/README.md`](docs/adr/README.md).
 - One fact, one place. Link instead of copying.
-- Follow the [document map](docs/README.md) and [site workflow](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/development/docs-site.mdx).
+- Follow the [document map](docs/README.md) and [site workflow](https://github.com/qianmo2233/Zero-Docs/blob/main/website/README.md).
   In [Zero-Docs](https://github.com/qianmo2233/Zero-Docs), update guides and API reference pages.
   Refresh published records from this checkout with `pnpm import:zero /path/to/Zero` in
   `Zero-Docs/website/` and verify the resulting site there.
-- The development section (`Contributing and project`) publishes authored pages plus generated
-  contributor, reference and history pages. Internal repository records (slice owners, the debt
-  ledger, the UltiTools gap audit and the seed design record) stay in the repository and are
-  linked through GitHub, never as site pages. Authored development pages carry Simplified Chinese
-  translations where present; generated pages stay English with a fallback notice.
+- Keep contribution instructions, architecture decisions, engineering records and release
+  procedures in the repositories. Publish bilingual diagnostics, compatibility information
+  and upgrade steps for plugin authors in Zero-Docs. Preserve historical snapshots.
 - Every public type must carry `@since`, audience, lifecycle and thread contract, and an
   API-index entry before it is considered stable.
 

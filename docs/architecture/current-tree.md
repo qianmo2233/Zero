@@ -157,7 +157,7 @@ Paper-family artifact in ADR-0022.
    listeners and scheduled tasks. Its registration ledger tracks cleanup; top-level scopes are
    tracked and closed first by the scope owner, before that ledger and the container.
 4. [ZeroServices](../../zero-bootstrap/src/main/java/dev/akinova/zero/bootstrap/internal/ZeroServices.java)
-   initializes services on demand. [Lifecycle and rollback](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/core-concepts/lifecycle.mdx)
+   initializes services on demand. [Lifecycle and rollback](https://qianmo2233.github.io/Zero-Docs/docs/concepts/lifecycle/)
    explains how shutdown handles partially initialized state.
 
 ## 4. Design-to-implementation differences

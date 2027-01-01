@@ -10,7 +10,7 @@ This sample is built for local testing. The POM compiles against
 `dev.akinova:zero-paper:0.11.0` with `provided` scope and has no shade plugin, and `plugin.yml` has
 no `libraries` entry, so the plain Maven JAR is thin. The manual flow below merges the sample with
 the Zero library JAR into one local test bundle. For distribution, use
-[Maven Shade](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md#package-zero-with-maven-shade); to let Paper resolve Zero
+[Maven Shade](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/installation/#package-zero-with-maven-shade); to let Paper resolve Zero
 instead, see [Zero Demo with Paper libraries](../zero-demo-libraries/README.md).
 
 ## What you will have
@@ -24,7 +24,7 @@ instead, see [Zero Demo with Paper libraries](../zero-demo-libraries/README.md).
 ## Prerequisites
 
 - JDK 25 on your `PATH`; Maven and `jar` both run on it (see
-  [requirements](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/requirements.mdx)).
+  [requirements](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/requirements/)).
 - Commands run from the repository root, where the Maven wrapper `./mvnw` lives.
 - A Paper `26.3` test server with a game client for the in-game checks, or a server JAR for the
   [smoke scripts](#smoke-scripts).
@@ -159,7 +159,7 @@ Folia automatically, so the same bundle loads on both servers. The Folia script 
 console startup, `zero-smoke` and a clean stop. The in-game flows above target Paper: on Folia,
 player commands run on region threads while repository contracts in this sample assume the global
 thread, so player and region interaction on Folia is untested. Read
-[Folia and regions](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/advanced/folia-and-regions.mdx)
+[Folia and regions](https://qianmo2233.github.io/Zero-Docs/docs/guides/folia/)
 and add the thread hand-offs your plugin needs before enabling it on a Folia server.
 
 ## Follow the implementation
@@ -186,12 +186,12 @@ and add the thread hand-offs your plugin needs before enabling it on a Folia ser
 | A saved home disappears after restart | The server was killed before a clean stop, or `plugins/ZeroDemo/data/` is not writable. | Stop with `stop`; check directory permissions. |
 | `ZERO-2102` naming `config.yml` | A value in `config.yml` failed conversion or a constraint. | Read the `file:path` in the message; delete the file to regenerate defaults or fix the value. |
 
-For errors outside this sample, see [Troubleshooting](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/getting-started/troubleshooting.mdx)
-and the [error guide](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/guides/errors.mdx).
+For errors outside this sample, see [Troubleshooting](https://qianmo2233.github.io/Zero-Docs/docs/troubleshooting/first-run/)
+and the [error guide](https://qianmo2233.github.io/Zero-Docs/docs/troubleshooting/errors/).
 
 ## Next steps
 
 - [Zero Plain](../zero-plain/README.md) uses explicit declarations on an ordinary `JavaPlugin`.
 - [Zero Demo with Paper libraries](../zero-demo-libraries/README.md) lets Paper resolve Zero before load.
-- [Cookbook](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/cookbook.md) turns these pieces into copyable recipes.
-- [Quick start](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md#package-zero-with-maven-shade) builds a distributable shaded plugin.
+- [Cookbook](https://qianmo2233.github.io/Zero-Docs/docs/examples/) turns these pieces into copyable recipes.
+- [Quick start](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/installation/#package-zero-with-maven-shade) builds a distributable shaded plugin.

@@ -974,7 +974,7 @@ Checkstyle 规则集会在早期制造大量与架构无关的噪音。等规则
 ## 5. 特性范围与 API 草案
 
 > **实现状态说明（0.4.0）**：本节是意图草案，不是可编译的 API 契约。实际签名以
-> [`migration/ultitools.md`](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/migration/ultitools.md)、[`quickstart.md`](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md) 和
+> [`migration/ultitools.md`](https://qianmo2233.github.io/Zero-Docs/docs/migration/ultitools/)、[`quickstart.md`](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/installation/) 和
 > `compatibility/api-index.json` 为准。部分早期草图（如 `ItemSpec.glint`、`Repository.insert`、
 > fluent `Query`、`Confirm.Answer`）已按实现调整。`0.3.0`/`0.4.0` 关闭的缺口以
 > [`architecture/ultitools-gap-audit.md`](architecture/ultitools-gap-audit.md) 为准；`0.4.0`

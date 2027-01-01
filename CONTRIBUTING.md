@@ -6,7 +6,7 @@ statement of invariants, toolchain versions, the gate map and the definition of 
 [rule inventory](docs/architecture/rules.md) records each check and its status; decisions live in
 the [ADR index](docs/adr/README.md).
 
-Using Zero in a plugin rather than changing it? Start with the [quick start](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md) and
+Using Zero in a plugin rather than changing it? Start with the [quick start](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/installation/) and
 the [examples](examples/zero-demo/README.md).
 
 ## 1. Before you start
@@ -96,7 +96,7 @@ lifecycle and thread contract, and a place in a contract package.
    `data.database` extension package and belong to the `database` catalog under `zero-database`
    (ADR-0027). Ultraft types live in the optional `ultraft` extension package (ADR-0029).
 4. Update the hand-written API reference page, Javadoc, examples, the
-   [migration guide](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/migration/ultitools.md), the [deprecation ledger](docs/deprecation.md),
+   [migration guide](https://qianmo2233.github.io/Zero-Docs/docs/migration/ultitools/), the [deprecation ledger](docs/deprecation.md),
    the [changelog](CHANGELOG.md) and release notes together. Verify again without the write flag.
 
 ### Sample plugins and quick start
@@ -118,7 +118,7 @@ unzip -q target/hello-zero.zip -d "$hello_dir"
 
 The last build produces `$hello_dir/hello-zero/target/hello-zero-1.0.0.jar`; confirm `plugin.yml`,
 `HelloCommand.class` and the relocated `com/example/libs/hellozero/zero/Zero.class` are inside it,
-then [verify it on Paper](https://github.com/qianmo2233/Zero-Docs/blob/main/docs/quickstart.md#build-and-verify). On Windows, extract the zip with
+then [verify it on Paper](https://qianmo2233.github.io/Zero-Docs/docs/getting-started/first-plugin/#build-and-verify). On Windows, extract the zip with
 your archive tool. The [plain](examples/zero-plain/README.md) and
 [demo](examples/zero-demo/README.md) POMs produce thin JARs; follow their packaging instructions
 before testing. The [libraries example](examples/zero-demo-libraries/README.md) also requires a
@@ -161,7 +161,10 @@ pnpm types:check
 pnpm build
 ```
 
-Review the generated reference changes in Zero-Docs alongside the source changes in Zero.
+Review the imported snapshot in Zero-Docs alongside the changes in Zero. Follow the
+[writing guide](https://github.com/qianmo2233/Zero-Docs/blob/main/authoring/README.md) and
+[review checklist](https://github.com/qianmo2233/Zero-Docs/blob/main/authoring/review.md).
+Use the [maintainer release checklist](docs/release-checklist.md) when changing versions.
 
 ## 4. Branches and commits
 
@@ -217,16 +220,16 @@ Request the reviewers responsible for each affected slice using the
 ## 7. Language and documentation style
 
 - Code, comments, Javadoc and commit messages: English-first.
-- User guides and the authored development pages are translated under matching `zh-CN/` paths.
-  Generated contributor, reference and history pages stay English with a fallback notice; ADRs
-  keep their Chinese text with an English summary. See the
-  [site workflow](https://github.com/qianmo2233/Zero-Docs/blob/main/website/content/docs/en/%28latest%29/zero-core/development/docs-site.mdx).
+- Write all current reader pages in English and Simplified Chinese at matching paths in
+  Zero-Docs. Keep contributor material in the repositories. Only the 0.10.0 archive retains
+  its original language fallback. See the
+  [site workflow](https://github.com/qianmo2233/Zero-Docs/blob/main/website/README.md).
 - The seed design document stays Chinese; ADRs are Chinese with an English summary and follow the
   template in [`docs/adr/README.md`](docs/adr/README.md).
 - One fact, one place. Link to the single source instead of copying it.
 - Numbers in documents need a command or a snapshot date.
 - Update source files, not generated output. Add a release note in `docs/releases/<version>.md`
-  and its row in `/docs/zero-core/development/releases`; add an ADR and link it from the ADR index.
+  and the corresponding bilingual version entry in Zero-Docs; add an ADR and link it from the ADR index.
 
 ## 8. Definition of Done
 
