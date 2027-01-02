@@ -22,11 +22,11 @@ final class SqlQueryCompiler {
                 query, query.offset(), query.limit().isPresent() ? query.limit().getAsInt() : null);
     }
 
-    Plan selectPage(Query query, int offset, int limit) {
+    Plan selectPage(Query query, long offset, int limit) {
         return select(query, offset, limit);
     }
 
-    private Plan select(Query query, int offset, Integer limit) {
+    private Plan select(Query query, long offset, Integer limit) {
         Objects.requireNonNull(query, "query");
         Parts parts = new Parts();
         String where = where(query, parts);
@@ -41,7 +41,7 @@ final class SqlQueryCompiler {
             parts.parameters.add(new Param(limit, Integer.class));
         }
         if (hasOffset) {
-            parts.parameters.add(new Param(offset, Integer.class));
+            parts.parameters.add(new Param(offset, Long.class));
         }
         return new Plan(sql.toString(), List.copyOf(parts.parameters));
     }

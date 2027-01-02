@@ -4,6 +4,7 @@ import dev.akinova.zero.kernel.data.Entity;
 import dev.akinova.zero.kernel.data.Page;
 import dev.akinova.zero.kernel.data.Query;
 import dev.akinova.zero.kernel.data.Repository;
+import dev.akinova.zero.kernel.data.internal.PageRequest;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.ZeroException;
 import java.io.IOException;
@@ -154,20 +155,24 @@ final class JsonRepository<T extends Entity<ID>, ID> implements Repository<T, ID
         ensureOpen();
         Objects.requireNonNull(query, "query");
         validate(query);
-        return List.copyOf(window(query, matching(query)));
+        List<T> all = matching(query);
+        int start = Math.min(query.offset(), all.size());
+        int length = Math.toIntExact(PageRequest.windowTotal(query, all.size()));
+        return List.copyOf(all.subList(start, start + length));
     }
 
     @Override
     public synchronized Page<T> page(Query query, int index, int size) {
         Objects.requireNonNull(query, "query");
-        List<T> all = query(query);
-        return pageOf(all, index, size);
+        ensureOpen();
+        validate(query);
+        return pageOf(query, matching(query), index, size);
     }
 
     @Override
     public synchronized Page<T> page(int index, int size) {
         ensureOpen();
-        return pageOf(new ArrayList<>(entities.values()), index, size);
+        return pageOf(Query.all(), new ArrayList<>(entities.values()), index, size);
     }
 
     @Override
@@ -224,26 +229,10 @@ final class JsonRepository<T extends Entity<ID>, ID> implements Repository<T, ID
         return result;
     }
 
-    private static <V> List<V> window(Query query, List<V> all) {
-        int from = Math.min(query.offset(), all.size());
-        int to = all.size();
-        if (query.limit().isPresent()) {
-            to = (int) Math.min((long) from + query.limit().getAsInt(), all.size());
-        }
-        return all.subList(from, to);
-    }
-
-    private static <V> Page<V> pageOf(List<V> all, int index, int size) {
-        if (index < 0) {
-            throw new IllegalArgumentException("page index must not be negative");
-        }
-        if (size < 1) {
-            throw new IllegalArgumentException("page size must be positive");
-        }
-        long total = all.size();
-        int from = (int) Math.min((long) index * size, all.size());
-        int to = Math.min(from + size, all.size());
-        return new Page<>(all.subList(from, to), index, size, total);
+    private Page<T> pageOf(Query query, List<T> all, int index, int size) {
+        var bounds = new PageRequest(index, size).resolve(query, all.size());
+        int start = Math.toIntExact(bounds.offset());
+        return new Page<>(all.subList(start, start + bounds.limit()), index, size, bounds.total());
     }
 
     private List<T> candidates(Query query) {

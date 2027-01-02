@@ -148,14 +148,6 @@ class SqlValueCodecTest {
                         "setNull:15:" + Types.DOUBLE);
     }
 
-    @Test
-    void reportsSupportedTypes() {
-        assertThat(SqlValueCodec.supported(String.class)).isTrue();
-        assertThat(SqlValueCodec.supported(List.class)).isTrue();
-        assertThat(SqlValueCodec.supported(State.class)).isTrue();
-        assertThat(SqlValueCodec.supported(Object.class)).isFalse();
-    }
-
     private static PreparedStatement proxy(List<String> calls) {
         return (PreparedStatement)
                 Proxy.newProxyInstance(

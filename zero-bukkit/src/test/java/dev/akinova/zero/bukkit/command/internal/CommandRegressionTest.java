@@ -178,6 +178,35 @@ class CommandRegressionTest {
         installer.uninstallAll();
     }
 
+    @Test
+    void completionAndDispatchUseRouteOrderEvenWhenJavaParametersAreReversed() {
+        var installer = installer();
+        var command = new OrderProbe();
+        installer.install(List.of(command));
+        var player = server.addPlayer("Ada");
+        var root = server.getCommandMap().getCommand("orderprobe");
+
+        assertThat(root.tabComplete(player, "orderprobe", new String[] {"set", "stone", "t"}))
+                .contains("true");
+        server.dispatchCommand(player, "orderprobe set stone true");
+        assertThat(command.value).isEqualTo("stone=true");
+        server.dispatchCommand(player, "orderprobe set glass");
+        assertThat(command.value).isEqualTo("glass=false");
+        installer.uninstallAll();
+    }
+
+    @Command(name = "orderprobe")
+    public static final class OrderProbe {
+        String value;
+
+        @Subcommand("set <name> [flag]")
+        public void set(
+                @Arg(value = "flag", defaultValue = "false", suggest = "booleans") boolean flag,
+                @Arg("name") String name) {
+            value = name + "=" + flag;
+        }
+    }
+
     // ---------------------------------------------------------------- AUD-CMD-04
 
     @Test

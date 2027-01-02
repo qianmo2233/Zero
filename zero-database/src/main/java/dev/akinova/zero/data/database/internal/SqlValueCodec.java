@@ -15,23 +15,6 @@ final class SqlValueCodec {
 
     private SqlValueCodec() {}
 
-    static boolean supported(Class<?> type) {
-        return type == String.class
-                || type == boolean.class
-                || type == Boolean.class
-                || type == int.class
-                || type == Integer.class
-                || type == long.class
-                || type == Long.class
-                || type == double.class
-                || type == Double.class
-                || type == float.class
-                || type == Float.class
-                || type == UUID.class
-                || type == List.class
-                || type.isEnum();
-    }
-
     static void bind(PreparedStatement statement, int index, Object value, Class<?> type)
             throws SQLException {
         if (value == null) {

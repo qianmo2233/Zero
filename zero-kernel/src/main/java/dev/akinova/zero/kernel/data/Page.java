@@ -27,13 +27,14 @@ public record Page<T>(List<T> content, int index, int size, long total) {
         }
     }
 
-    /** The number of pages, at least one even when the result is empty. */
+    /** The number of pages, at least one and capped at {@link Integer#MAX_VALUE}. */
     public int totalPages() {
-        return (int) Math.max(1, (total + size - 1) / size);
+        long pages = total == 0 ? 1 : 1 + (total - 1) / size;
+        return (int) Math.min(pages, Integer.MAX_VALUE);
     }
 
     public boolean hasNext() {
-        return index + 1 < totalPages();
+        return index < Integer.MAX_VALUE && (index + 1L) * size < total;
     }
 
     public boolean hasPrevious() {

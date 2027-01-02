@@ -2,10 +2,10 @@ package dev.akinova.zero.bukkit.command.internal;
 
 import dev.akinova.zero.api.command.CommandContext;
 import dev.akinova.zero.kernel.command.annotation.UsageLimit;
+import dev.akinova.zero.kernel.command.internal.RoutePattern;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import org.bukkit.command.CommandSender;
@@ -14,7 +14,7 @@ import org.bukkit.entity.Player;
 /** One executable route: its literal segments, argument specs, method and runtime checks. */
 final class CompiledRoute {
 
-    private final String path;
+    private final RoutePattern pattern;
     private final String usage;
     private final String permission;
     private final String description;
@@ -25,16 +25,14 @@ final class CompiledRoute {
     private final boolean async;
     private final Method method;
     private final Object target;
-    private final List<Segment> segments;
     private final List<ArgumentSpec> specs;
     private final int senderIndex;
     private final int contextIndex;
     private final Class<?> senderType;
     private final int[] parameterToSpec;
-    private final int literalCount;
 
     CompiledRoute(
-            String path,
+            RoutePattern pattern,
             String usage,
             String permission,
             String description,
@@ -45,14 +43,12 @@ final class CompiledRoute {
             boolean async,
             Method method,
             Object target,
-            List<Segment> segments,
             List<ArgumentSpec> specs,
             int senderIndex,
             int contextIndex,
             Class<?> senderType,
-            int[] parameterToSpec,
-            int literalCount) {
-        this.path = path;
+            int[] parameterToSpec) {
+        this.pattern = pattern;
         this.usage = usage;
         this.permission = permission;
         this.description = description;
@@ -63,17 +59,15 @@ final class CompiledRoute {
         this.async = async;
         this.method = method;
         this.target = target;
-        this.segments = List.copyOf(segments);
         this.specs = List.copyOf(specs);
         this.senderIndex = senderIndex;
         this.contextIndex = contextIndex;
         this.senderType = Objects.requireNonNull(senderType, "senderType");
         this.parameterToSpec = parameterToSpec.clone();
-        this.literalCount = literalCount;
     }
 
     String path() {
-        return path;
+        return pattern.path();
     }
 
     String usage() {
@@ -112,12 +106,8 @@ final class CompiledRoute {
         return specs;
     }
 
-    List<Segment> segments() {
-        return segments;
-    }
-
-    int literalCount() {
-        return literalCount;
+    RoutePattern pattern() {
+        return pattern;
     }
 
     boolean canSee(CommandSender sender) {
@@ -130,49 +120,14 @@ final class CompiledRoute {
         return permission.isEmpty() || sender.hasPermission(permission);
     }
 
-    Match match(List<String> raw) {
-        List<List<String>> captured = new ArrayList<>(specs.size());
-        for (int index = 0; index < specs.size(); index++) {
-            captured.add(new ArrayList<>());
-        }
-        int rawIndex = 0;
-        for (Segment segment : segments) {
-            if (segment.literal() != null) {
-                if (rawIndex >= raw.size()
-                        || !segment.literal().equalsIgnoreCase(raw.get(rawIndex))) {
-                    return null;
-                }
-                rawIndex++;
-                continue;
-            }
-            ArgumentSpec spec = specs.get(segment.specIndex());
-            if (spec.greedy()) {
-                List<String> rest = raw.subList(rawIndex, raw.size());
-                if (!spec.optional() && rest.isEmpty()) {
-                    return null;
-                }
-                captured.get(segment.specIndex()).addAll(rest);
-                rawIndex = raw.size();
-            } else if (rawIndex < raw.size()) {
-                captured.get(segment.specIndex()).add(raw.get(rawIndex++));
-            } else if (!spec.optional()) {
-                return null;
-            }
-        }
-        if (rawIndex != raw.size()) {
-            return null;
-        }
-        int score = literalCount * 100 + captured.stream().mapToInt(List::size).sum();
-        return new Match(this, captured, score);
-    }
-
-    Object[] bind(CommandSender sender, String label, List<String> rawArgs, Match match) {
+    Object[] bind(
+            CommandSender sender, String label, List<String> rawArgs, RoutePattern.Match match) {
         CommandContext context =
                 new CommandContext(
                         sender,
                         sender instanceof Player player ? player : null,
                         label,
-                        path,
+                        path(),
                         rawArgs);
         Object[] arguments = new Object[parameterToSpec.length];
         for (int index = 0; index < arguments.length; index++) {
@@ -249,19 +204,4 @@ final class CompiledRoute {
         String message = throwable.getMessage();
         return throwable.getClass().getSimpleName() + (message == null ? "" : ": " + message);
     }
-
-    /** A segment is either a literal or a reference into the argument-spec list. */
-    record Segment(String literal, int specIndex) {
-
-        static Segment literal(String value) {
-            return new Segment(value, -1);
-        }
-
-        static Segment argument(int specIndex) {
-            return new Segment(null, specIndex);
-        }
-    }
-
-    /** One matched input and its captured raw values per spec. */
-    record Match(CompiledRoute route, List<List<String>> captured, int score) {}
 }

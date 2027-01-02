@@ -7,6 +7,8 @@ import dev.akinova.zero.kernel.config.Entry;
 import dev.akinova.zero.kernel.config.NotEmpty;
 import dev.akinova.zero.kernel.config.Range;
 import dev.akinova.zero.kernel.config.Size;
+import dev.akinova.zero.kernel.config.internal.ConfigConstraints;
+import dev.akinova.zero.kernel.config.internal.ConfigPaths;
 import dev.akinova.zero.kernel.config.spi.ConfigConverter;
 import dev.akinova.zero.kernel.runtime.Diagnostic;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
@@ -19,7 +21,6 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -27,8 +28,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -50,7 +49,6 @@ import org.yaml.snakeyaml.error.YAMLException;
 public final class YamlConfigBinder implements ConfigBinder {
 
     private static final String PREFIX = "[Zero] ";
-    private static final String ENTRY_PATH_PATTERN = "[A-Za-z0-9_-]+";
 
     private final JavaPlugin plugin;
     private final Map<Class<?>, ConfigConverter<?>> converters;
@@ -115,7 +113,7 @@ public final class YamlConfigBinder implements ConfigBinder {
                     continue;
                 }
             }
-            String violation = validate(binding, value);
+            String violation = binding.constraints().validate(value);
             if (violation != null) {
                 errors.add(configDiagnostic(file, binding.path(), violation));
                 continue;
@@ -144,7 +142,8 @@ public final class YamlConfigBinder implements ConfigBinder {
                 current = current.getSuperclass()) {
             hierarchy.add(0, current);
         }
-        Map<String, FieldBinding> byPath = new LinkedHashMap<>();
+        ConfigPaths paths = new ConfigPaths(file.toString());
+        List<FieldBinding> bindings = new ArrayList<>();
         for (Class<?> current : hierarchy) {
             for (Field field : current.getDeclaredFields()) {
                 Entry entry = field.getAnnotation(Entry.class);
@@ -160,54 +159,25 @@ public final class YamlConfigBinder implements ConfigBinder {
                     continue;
                 }
                 String path = entry.path().isBlank() ? field.getName() : entry.path().trim();
-                if (!validPath(path)) {
-                    errors.add(configDiagnostic(file, path, "invalid entry path"));
+                Diagnostic error = paths.add(path);
+                if (error != null) {
+                    errors.add(error);
                     continue;
                 }
-                if (byPath.putIfAbsent(
-                                path,
-                                new FieldBinding(
-                                        field, path, entry.comment(), field.getGenericType()))
-                        != null) {
-                    errors.add(
-                            new Diagnostic(
-                                    ErrorCode.CONFIG_DUPLICATE_KEY,
-                                    file + ":" + path,
-                                    "entry declared twice"));
-                }
+                ConfigConstraints constraints =
+                        new ConfigConstraints(
+                                field.getType(),
+                                field.getAnnotation(Range.class),
+                                field.getAnnotation(dev.akinova.zero.kernel.config.Pattern.class),
+                                field.getAnnotation(Size.class),
+                                field.isAnnotationPresent(NotEmpty.class));
+                bindings.add(
+                        new FieldBinding(
+                                field, path, entry.comment(), field.getGenericType(), constraints));
             }
         }
-        List<FieldBinding> bindings = List.copyOf(byPath.values());
-        // A scalar and its own child cannot both be declared: the writer could never emit a valid
-        // YAML document for them (AUD-CONF-04).
-        for (int left = 0; left < bindings.size(); left++) {
-            for (int right = 0; right < bindings.size(); right++) {
-                if (left == right) {
-                    continue;
-                }
-                String parent = bindings.get(left).path();
-                String child = bindings.get(right).path();
-                if (child.startsWith(parent + ".")) {
-                    errors.add(
-                            new Diagnostic(
-                                    ErrorCode.CONFIG_DUPLICATE_KEY,
-                                    file + ":" + parent,
-                                    "entry path is both a value and the parent of '"
-                                            + child
-                                            + "'"));
-                }
-            }
-        }
-        return bindings;
-    }
-
-    private static boolean validPath(String path) {
-        for (String part : path.split("\\.", -1)) {
-            if (!part.matches(ENTRY_PATH_PATTERN)) {
-                return false;
-            }
-        }
-        return true;
+        paths.checkParents(errors);
+        return List.copyOf(bindings);
     }
 
     /** Whether any ancestor of {@code path} is an existing scalar value in the document. */
@@ -305,73 +275,6 @@ public final class YamlConfigBinder implements ConfigBinder {
         return root.get(path);
     }
 
-    private static String validate(FieldBinding binding, Object value) {
-        Range range = binding.field().getAnnotation(Range.class);
-        if (range != null) {
-            if (!(value instanceof Number number)) {
-                return "@Range needs a number";
-            }
-            boolean decimal =
-                    binding.field().getType() == double.class
-                            || binding.field().getType() == Double.class
-                            || binding.field().getType() == float.class
-                            || binding.field().getType() == Float.class;
-            double asDouble = number.doubleValue();
-            if (!Double.isFinite(asDouble) || asDouble < range.min() || asDouble > range.max()) {
-                return "expected "
-                        + range.min()
-                        + ".."
-                        + range.max()
-                        + ", got "
-                        + (decimal ? asDouble : number.longValue());
-            }
-        }
-        dev.akinova.zero.kernel.config.Pattern pattern =
-                binding.field().getAnnotation(dev.akinova.zero.kernel.config.Pattern.class);
-        if (pattern != null) {
-            if (!(value instanceof String text)) {
-                return "@Pattern needs a string";
-            }
-            try {
-                if (!Pattern.compile(pattern.value()).matcher(text).matches()) {
-                    return "value does not match " + pattern.value();
-                }
-            } catch (PatternSyntaxException failure) {
-                return "invalid @Pattern expression";
-            }
-        }
-        Size size = binding.field().getAnnotation(Size.class);
-        if (size != null) {
-            Integer length = length(value);
-            if (length == null) {
-                return "@Size needs a string or collection";
-            }
-            if (length < size.min() || length > size.max()) {
-                return "expected length " + size.min() + ".." + size.max() + ", got " + length;
-            }
-        }
-        if (binding.field().isAnnotationPresent(NotEmpty.class)) {
-            Integer length = length(value);
-            if (length == null) {
-                return "@NotEmpty needs a string or collection";
-            }
-            if (length == 0) {
-                return "must not be empty";
-            }
-        }
-        return null;
-    }
-
-    private static Integer length(Object value) {
-        if (value instanceof String text) {
-            return text.length();
-        }
-        if (value instanceof Collection<?> collection) {
-            return collection.size();
-        }
-        return null;
-    }
-
     private static Object readField(Field field, Object model) {
         try {
             field.setAccessible(true);
@@ -416,7 +319,7 @@ public final class YamlConfigBinder implements ConfigBinder {
         List<YamlConfigWriter.EntryValue> entries = new ArrayList<>();
         for (FieldBinding binding : bindings) {
             Object value = readField(binding.field(), model);
-            String violation = validate(binding, value);
+            String violation = binding.constraints().validate(value);
             if (violation != null) {
                 errors.add(configDiagnostic(file, binding.path(), violation));
                 continue;
@@ -488,5 +391,6 @@ public final class YamlConfigBinder implements ConfigBinder {
         return new Diagnostic(ErrorCode.CONFIG_VALIDATION_FAILED, file + ":" + path, message);
     }
 
-    private record FieldBinding(Field field, String path, String comment, Type type) {}
+    private record FieldBinding(
+            Field field, String path, String comment, Type type, ConfigConstraints constraints) {}
 }

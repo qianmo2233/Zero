@@ -4,6 +4,7 @@ import dev.akinova.zero.kernel.data.Entity;
 import dev.akinova.zero.kernel.data.Page;
 import dev.akinova.zero.kernel.data.Query;
 import dev.akinova.zero.kernel.data.Repository;
+import dev.akinova.zero.kernel.data.internal.PageRequest;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.ZeroException;
 import java.sql.Connection;
@@ -117,26 +118,19 @@ final class JdbcRepository<T extends Entity<ID>, ID> implements Repository<T, ID
     public Page<T> page(Query query, int index, int size) {
         ready("Reading from table");
         Objects.requireNonNull(query, "query");
-        if (index < 0) {
-            throw new IllegalArgumentException("page index must not be negative");
-        }
-        if (size < 1) {
-            throw new IllegalArgumentException("page size must be positive");
-        }
+        PageRequest request = new PageRequest(index, size);
         SqlQueryCompiler.Plan countPlan = compiler.count(query);
         return store.withConnection(
                 "Paging table '" + entity.table() + "'",
                 connection -> {
                     long totalMatches = count(connection, countPlan);
-                    long windowTotal = windowTotal(query, totalMatches);
-                    long from = (long) query.offset() + (long) index * size;
-                    if (from >= windowTotal) {
-                        return new Page<>(List.of(), index, size, windowTotal);
+                    var bounds = request.resolve(query, totalMatches);
+                    if (bounds.limit() == 0) {
+                        return new Page<>(List.of(), index, size, bounds.total());
                     }
-                    int pageLimit = (int) Math.min(size, windowTotal - from);
                     SqlQueryCompiler.Plan pagePlan =
-                            compiler.selectPage(query, (int) from, pageLimit);
-                    return new Page<>(select(connection, pagePlan), index, size, windowTotal);
+                            compiler.selectPage(query, bounds.offset(), bounds.limit());
+                    return new Page<>(select(connection, pagePlan), index, size, bounds.total());
                 });
     }
 
@@ -341,13 +335,5 @@ final class JdbcRepository<T extends Entity<ID>, ID> implements Repository<T, ID
     private void ready(String operation) {
         store.ensureOpen();
         store.checkThread(operation + " '" + entity.table() + "'");
-    }
-
-    private static long windowTotal(Query query, long matches) {
-        long afterOffset = Math.max(0, matches - query.offset());
-        if (query.limit().isPresent()) {
-            return Math.min(afterOffset, query.limit().getAsInt());
-        }
-        return afterOffset;
     }
 }

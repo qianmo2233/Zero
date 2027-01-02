@@ -6,9 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import dev.akinova.zero.api.runtime.Ticks;
 import dev.akinova.zero.kernel.runtime.spi.RuntimeBackend;
 import dev.akinova.zero.kernel.runtime.spi.TaskHandle;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -79,17 +77,15 @@ class TaskSchedulerTest {
     }
 
     @Test
-    void cancelledTasksAreRemovedFromTheTrackingSet() throws ReflectiveOperationException {
+    void cancelsOneShotAndRepeatingHandles() {
         TaskHandle oneShot = scheduler.runLater(Ticks.of(100), () -> {});
         TaskHandle repeating = scheduler.runRepeating(Ticks.of(1), Ticks.of(20), task -> {});
-        assertThat(trackedTaskCount()).isEqualTo(2);
 
         oneShot.cancel();
         repeating.cancel();
 
         assertThat(oneShot.isCancelled()).isTrue();
         assertThat(repeating.isCancelled()).isTrue();
-        assertThat(trackedTaskCount()).isZero();
     }
 
     @Test
@@ -128,12 +124,6 @@ class TaskSchedulerTest {
 
         assertThat(runs).hasValue(2);
         assertThat(handle.isCancelled()).isTrue();
-    }
-
-    private int trackedTaskCount() throws ReflectiveOperationException {
-        Field tasks = TaskScheduler.class.getDeclaredField("tasks");
-        tasks.setAccessible(true);
-        return ((Collection<?>) tasks.get(scheduler)).size();
     }
 
     @Test

@@ -34,6 +34,31 @@ class DataStoreTest {
     @TempDir Path directory;
 
     @Test
+    void pagesStartInsideTheOrderedWindow() {
+        try (var store = newStore(new TestScheduler(false))) {
+            var repository = store.repository(PlayerEntity.class);
+            for (int i = 1; i <= 5; i++) {
+                PlayerEntity entity = new PlayerEntity("user" + i, i + "@example.com", i);
+                entity.id("id" + i);
+                repository.save(entity);
+            }
+            var window = repository.query().orderBy("id").offset(2).limit(2);
+            assertThat(window.count()).isEqualTo(5);
+            assertThat(window.page(0, 2).total()).isEqualTo(2);
+            assertThat(window.page(0, 2).content())
+                    .extracting(PlayerEntity::id)
+                    .containsExactly("id3", "id4");
+            assertThat(window.page(1, 1).content())
+                    .extracting(PlayerEntity::id)
+                    .containsExactly("id4");
+            assertThat(window.page(1, 2).content()).isEmpty();
+            assertThat(repository.query().orderBy("id").offset(2).page(1, 2).content())
+                    .extracting(PlayerEntity::id)
+                    .containsExactly("id5");
+        }
+    }
+
+    @Test
     void persistsAndReloadsEntities() {
         TestScheduler scheduler = new TestScheduler(false);
         JsonDataStore store = newStore(scheduler);
