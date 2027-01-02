@@ -1,6 +1,6 @@
 # Building and maintaining Zero
 
-Status: living document. Baseline: `0.11.0` (native recipes and Zero Ultraft). Owner: maintainer.
+Status: living document. Baseline: `0.12.0` (scoped inventories and machine bindings). Owner: maintainer.
 Review: every release and whenever the build, CI or branch workflow changes.
 
 This file is the single source of truth for **how the repository is built and changed**. Product
@@ -156,7 +156,7 @@ python3 scripts/supply-chain.py --scan
 | Quick-start project and standalone samples | `scripts/quickstart.py` and example POMs | CI sample job |
 | Self-contained demo bundle and real Paper/Folia smoke | `scripts/paper-smoke.sh` / `scripts/folia-smoke.sh` (`--bundle-only` needs no server) | CI smoke jobs; real-server step needs the download secret |
 | Dependency SBOM and vulnerability scan | `scripts/supply-chain.py` | CI supply-chain job |
-| Documentation site build, type-check, internal links and generated type catalog (154 rows, nested types) | `Zero-Docs/website/scripts/sync-docs.mjs`, `Zero-Docs/website/scripts/check-export.mjs` + `next build` (`Zero-Docs/.github/workflows/docs.yml`) | Zero-Docs workflow |
+| Documentation site build, type-check, internal links and generated type catalog (161 rows, nested types) | `Zero-Docs/website/scripts/sync-docs.mjs`, `Zero-Docs/website/scripts/check-export.mjs` + `next build` (`Zero-Docs/.github/workflows/docs.yml`) | Zero-Docs workflow |
 | Structural pull request names a resolvable ADR | `.github/workflows/adr-check.yml` | `pull_request` |
 
 The detailed rule inventory and current status are in [`docs/architecture/rules.md`](docs/architecture/rules.md).

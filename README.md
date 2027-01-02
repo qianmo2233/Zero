@@ -18,8 +18,10 @@ data. Each plugin owns its own `Zero` instance. Server owners only install your 
 
 [Custom recipes](https://qianmo2233.github.io/Zero-Docs/docs/guides/recipes/) use Core for native recipes and the optional [Zero Ultraft](examples/zero-ultraft) module for conditions, dynamic results and per-slot consumption.
 
+[Scoped inventories](https://qianmo2233.github.io/Zero-Docs/docs/guides/scoped-inventories/) give players temporary kits or saved loadouts. When upgrading Ultraft, [enable automation](https://qianmo2233.github.io/Zero-Docs/docs/guides/machines/) for each recipe you want machines to use.
+
 > [!IMPORTANT]
-> [0.11.0 downloads and setup](https://github.com/qianmo2233/Zero/releases/tag/0.11.0) are available on GitHub only.
+> [0.12.0 downloads and setup](https://github.com/qianmo2233/Zero/releases/tag/0.12.0) are available on GitHub only.
 > This version is unavailable on Maven Central. Install locally and shade Zero into your plugin.
 
 ## Quick start

@@ -1,8 +1,8 @@
 name: ZeroDemoLibraries
-version: 0.11.0
+version: 0.12.0
 main: com.example.zerolibraries.LibrariesDemoPlugin
 api-version: '1.21'
 author: Zero
 description: Sample plugin that lets Paper resolve Zero from Maven Central.
 libraries:
-  - dev.akinova:zero-paper:0.11.0
+  - dev.akinova:zero-paper:0.12.0
