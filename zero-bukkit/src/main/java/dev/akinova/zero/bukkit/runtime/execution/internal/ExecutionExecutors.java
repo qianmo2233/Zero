@@ -4,9 +4,9 @@ import dev.akinova.zero.api.runtime.Ticks;
 import dev.akinova.zero.api.runtime.execution.Execution;
 import dev.akinova.zero.api.runtime.execution.Executor;
 import dev.akinova.zero.api.runtime.execution.internal.ExecutionImpl;
-import dev.akinova.zero.bukkit.runtime.internal.TrackedTask;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.ZeroException;
+import dev.akinova.zero.kernel.runtime.internal.TrackedTask;
 import dev.akinova.zero.kernel.runtime.spi.TaskHandle;
 import io.papermc.paper.threadedregions.scheduler.EntityScheduler;
 import io.papermc.paper.threadedregions.scheduler.RegionScheduler;
@@ -258,7 +258,7 @@ final class ExecutionExecutors {
                                         delayTicks);
                 if (task == null) {
                     // The entity is already retired; nothing will run.
-                    handle.retire();
+                    handle.cancel();
                     return ExecutionTaskHandles.none();
                 }
                 handle.attach(ExecutionTaskHandles.of(task));

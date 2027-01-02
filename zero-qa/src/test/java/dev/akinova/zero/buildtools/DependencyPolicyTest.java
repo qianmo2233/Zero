@@ -19,6 +19,7 @@ class DependencyPolicyTest {
     private static final String KERNEL = "zero-kernel";
     private static final String API = "zero-api";
     private static final String DATA = "zero-data";
+    private static final String PARTICLE = "zero-particle";
     private static final String ULTRAFT = "zero-ultraft";
     private static final String DATABASE = "zero-database";
     private static final String BUKKIT = "zero-bukkit";
@@ -34,6 +35,7 @@ class DependencyPolicyTest {
                     DATA,
                     DATABASE,
                     ULTRAFT,
+                    PARTICLE,
                     BUKKIT,
                     BOOTSTRAP,
                     PAPER,
@@ -118,6 +120,7 @@ class DependencyPolicyTest {
                     "dev.akinova:zero-data:runtime",
                     "dev.akinova:zero-database:runtime",
                     "dev.akinova:zero-ultraft:runtime",
+                    "dev.akinova:zero-particle:runtime",
                     "dev.akinova:zero-bukkit:runtime",
                     "dev.akinova:zero-bootstrap:runtime",
                     "dev.akinova:zero-paper-platform:runtime",
@@ -161,6 +164,7 @@ class DependencyPolicyTest {
                         DATA,
                         DATABASE,
                         ULTRAFT,
+                        PARTICLE,
                         BUKKIT,
                         BOOTSTRAP,
                         PAPER,
@@ -177,6 +181,7 @@ class DependencyPolicyTest {
         assertThat(artifactId(DATA)).isEqualTo("zero-data");
         assertThat(artifactId(DATABASE)).isEqualTo("zero-database");
         assertThat(artifactId(ULTRAFT)).isEqualTo(ULTRAFT);
+        assertThat(artifactId(PARTICLE)).isEqualTo(PARTICLE);
         assertThat(artifactId(BUKKIT)).isEqualTo("zero-bukkit");
         assertThat(artifactId(BOOTSTRAP)).isEqualTo("zero-bootstrap");
         assertThat(artifactId(PAPER)).isEqualTo("zero-paper-platform");
@@ -244,7 +249,7 @@ class DependencyPolicyTest {
     @Test
     void paperIsProvidedWhereverItAppears() {
         for (String module :
-                List.of(API, ULTRAFT, BUKKIT, BOOTSTRAP, PAPER, QA, PAPER_DISTRIBUTION)) {
+                List.of(API, ULTRAFT, PARTICLE, BUKKIT, BOOTSTRAP, PAPER, QA, PAPER_DISTRIBUTION)) {
             assertThat(dependencySet(module))
                     .as("%s must declare paper-api as provided", module)
                     .contains("io.papermc.paper:paper-api:provided");
@@ -266,6 +271,8 @@ class DependencyPolicyTest {
         assertThat(internalCompileDependencies(DATABASE))
                 .containsExactly("dev.akinova:zero-kernel");
         assertThat(internalCompileDependencies(ULTRAFT))
+                .containsExactlyInAnyOrder("dev.akinova:zero-api", "dev.akinova:zero-kernel");
+        assertThat(internalCompileDependencies(PARTICLE))
                 .containsExactlyInAnyOrder("dev.akinova:zero-api", "dev.akinova:zero-kernel");
         assertThat(internalCompileDependencies(BUKKIT))
                 .containsExactlyInAnyOrder(
@@ -294,6 +301,11 @@ class DependencyPolicyTest {
         assertThat(dependencySet(DATABASE))
                 .containsExactlyInAnyOrderElementsOf(DATABASE_DEPENDENCIES);
         assertThat(dependencySet(ULTRAFT))
+                .containsExactlyInAnyOrderElementsOf(
+                        BUKKIT_DEPENDENCIES.stream()
+                                .filter(dep -> !dep.equals("dev.akinova:zero-data:compile"))
+                                .toList());
+        assertThat(dependencySet(PARTICLE))
                 .containsExactlyInAnyOrderElementsOf(
                         BUKKIT_DEPENDENCIES.stream()
                                 .filter(dep -> !dep.equals("dev.akinova:zero-data:compile"))
@@ -414,7 +426,8 @@ class DependencyPolicyTest {
                 .filteredOn(dependency -> dependency.groupId().equals("dev.akinova"))
                 .extracting(Poms.Dependency::coordinate, Poms.Dependency::version)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple("dev.akinova:zero-paper", version));
+                        org.assertj.core.groups.Tuple.tuple("dev.akinova:zero-paper", version),
+                        org.assertj.core.groups.Tuple.tuple("dev.akinova:zero-particle", version));
         assertThat(Poms.modules(rootPom())).doesNotContain("zero-benchmarks");
         assertThat(Files.readString(RepoLayout.root().resolve("zero-benchmarks/README.md")))
                 .doesNotContain("universal");
@@ -468,6 +481,8 @@ class DependencyPolicyTest {
         assertThat(Poms.property(Poms.parse(modulePom(PAPER_DISTRIBUTION)), "maven.deploy.skip"))
                 .isEqualTo("false");
         assertThat(Poms.property(Poms.parse(modulePom(ULTRAFT)), "maven.deploy.skip"))
+                .isEqualTo("false");
+        assertThat(Poms.property(Poms.parse(modulePom(PARTICLE)), "maven.deploy.skip"))
                 .isEqualTo("false");
         assertThat(Poms.property(Poms.parse(modulePom(DATABASE)), "maven.deploy.skip"))
                 .isEqualTo("false");

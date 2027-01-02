@@ -50,6 +50,7 @@ class RepositoryPolicyTest {
                     "api.text",
                     "api.item",
                     "api.item.spi",
+                    "api.particle",
                     "api.ui",
                     "api.ui.spi");
 

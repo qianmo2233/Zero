@@ -4,15 +4,14 @@ import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.text.Arg;
 import dev.akinova.zero.kernel.text.MessageKey;
 import dev.akinova.zero.kernel.text.Text;
+import dev.akinova.zero.kernel.text.internal.MessageCatalog;
 import dev.akinova.zero.kernel.text.spi.TextBackend;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -46,7 +45,7 @@ public final class AdventureTextBackend implements TextBackend {
 
     private final Logger logger;
     private final Set<String> warnedMissing = ConcurrentHashMap.newKeySet();
-    private volatile Snapshot snapshot = new Snapshot(Map.of(), Locale.US);
+    private volatile MessageCatalog snapshot = new MessageCatalog(Map.of(), Locale.US);
 
     public AdventureTextBackend(Logger logger) {
         this.logger = Objects.requireNonNull(logger, "logger");
@@ -57,7 +56,7 @@ public final class AdventureTextBackend implements TextBackend {
         Locale resolvedFallback = Objects.requireNonNull(fallback, "fallback");
         if (catalogDirectory == null || !Files.isDirectory(catalogDirectory)) {
             warn("message catalog directory is missing: " + catalogDirectory);
-            snapshot = new Snapshot(Map.of(), resolvedFallback);
+            snapshot = new MessageCatalog(Map.of(), resolvedFallback);
             return;
         }
 
@@ -89,35 +88,35 @@ public final class AdventureTextBackend implements TextBackend {
             return;
         }
 
-        Snapshot next = new Snapshot(Map.copyOf(loaded), resolvedFallback);
+        MessageCatalog next = new MessageCatalog(loaded, resolvedFallback);
         snapshot = next;
         warnedMissing.clear();
-        if (next.catalogs().isEmpty()) {
+        if (next.isEmpty()) {
             warn("no message catalogs were loaded from " + catalogDirectory);
         }
     }
 
     @Override
     public int messageCount() {
-        return snapshot.catalogs().values().stream().mapToInt(Map::size).sum();
+        return snapshot.messageCount();
     }
 
     @Override
     public boolean hasMessage(String path) {
-        return snapshot.catalogs().values().stream().anyMatch(catalog -> catalog.containsKey(path));
+        return snapshot.contains(path);
     }
 
     @Override
     public boolean hasMessage(String path, Locale locale) {
-        return lookup(snapshot, path, locale) != null;
+        return snapshot.lookup(path, locale) != null;
     }
 
     @Override
     public Component render(Text text, List<Arg> args, Locale requested) {
         if (text.isKey()) {
             MessageKey key = text.key().orElseThrow();
-            Snapshot state = snapshot;
-            String template = lookup(state, key.path(), requested);
+            MessageCatalog state = snapshot;
+            String template = state.lookup(key.path(), requested);
             if (template == null) {
                 warnMissing(key, requested);
                 return Component.text(key.toString());
@@ -128,38 +127,6 @@ public final class AdventureTextBackend implements TextBackend {
             return parse(text.value(), args, "literal text");
         }
         return Component.text(text.value());
-    }
-
-    private static String lookup(Snapshot state, String path, Locale requested) {
-        for (String tag : localeChain(requested, state.fallback())) {
-            Map<String, String> catalog = state.catalogs().get(tag);
-            if (catalog == null) {
-                continue;
-            }
-            String value = catalog.get(path);
-            if (value != null) {
-                return value;
-            }
-        }
-        return null;
-    }
-
-    private static List<String> localeChain(Locale requested, Locale fallback) {
-        LinkedHashSet<String> tags = new LinkedHashSet<>();
-        if (requested != null) {
-            tags.add(requested.toLanguageTag().toLowerCase(Locale.ROOT));
-            addLanguage(tags, requested);
-        }
-        tags.add(fallback.toLanguageTag().toLowerCase(Locale.ROOT));
-        addLanguage(tags, fallback);
-        return new ArrayList<>(tags);
-    }
-
-    private static void addLanguage(Set<String> tags, Locale locale) {
-        String language = locale.getLanguage();
-        if (!language.isEmpty()) {
-            tags.add(language.toLowerCase(Locale.ROOT));
-        }
     }
 
     private Component parse(String template, List<Arg> args, String description) {
@@ -221,7 +188,7 @@ public final class AdventureTextBackend implements TextBackend {
             }
             Map<String, String> entries = new LinkedHashMap<>();
             flatten("", map, entries);
-            return Map.copyOf(entries);
+            return entries;
         } catch (IOException | RuntimeException failure) {
             warn("cannot load catalog " + file + ": " + failure.getMessage());
             return null;
@@ -251,5 +218,4 @@ public final class AdventureTextBackend implements TextBackend {
     }
 
     /** One immutable, atomically published catalog state. */
-    private record Snapshot(Map<String, Map<String, String>> catalogs, Locale fallback) {}
 }

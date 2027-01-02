@@ -5,6 +5,7 @@ import dev.akinova.zero.api.item.Recipes;
 import dev.akinova.zero.api.item.ScopedInventory;
 import dev.akinova.zero.api.item.spi.InventoryStore;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
+import dev.akinova.zero.api.particle.Particles;
 import dev.akinova.zero.api.text.LocaleResolver;
 import dev.akinova.zero.kernel.command.ArgumentType;
 import dev.akinova.zero.kernel.config.spi.ConfigConverter;
@@ -31,6 +32,7 @@ public record ZeroSettings(
         DataBackend dataBackend,
         ItemRenderer itemRenderer,
         Recipes.Extension recipeExtension,
+        Particles.Extension particleExtension,
         boolean inventories,
         InventoryStore inventoryStore,
         Consumer<ScopedInventory.RecoveryFailure> recoveryHandler,

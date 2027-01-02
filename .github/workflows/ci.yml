@@ -197,6 +197,7 @@ jobs:
           ./mvnw -B -ntp -f examples/zero-demo-libraries/pom.xml package
           ./mvnw -B -ntp -f examples/zero-plain/pom.xml package
           ./mvnw -B -ntp -f examples/zero-ultraft/pom.xml package
+          ./mvnw -B -ntp -f examples/zero-particle/pom.xml package
 
       - name: Build the shaded HelloZero sample
         run: |
@@ -244,7 +245,7 @@ jobs:
       - name: Run the JMH smoke benchmark
         run: |
           JAR="$(ls -t zero-benchmarks/target/zero-benchmarks-*.jar | head -n 1)"
-          java -jar "$JAR" StartupBenchmark.resolveAndClose -f 1 -wi 0 -i 1 -w 500ms -r 500ms
+          java -jar "$JAR" 'StartupBenchmark.resolveAndClose|ParticleBenchmark' -f 1 -wi 0 -i 1 -w 500ms -r 500ms
 
   paper-smoke:
     name: Real Paper smoke

@@ -9,7 +9,6 @@ import org.bukkit.command.CommandSender;
 record ArgumentSpec(
         String name,
         Class<?> type,
-        boolean optional,
         boolean greedy,
         String defaultValue,
         String suggest,

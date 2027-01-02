@@ -32,11 +32,11 @@ import javax.lang.model.element.Modifier;
  */
 public final class ApiIndex {
 
-    /** Budget for top-level public types (ADR-0010). */
-    public static final int MAX_TOP_LEVEL_TYPES = 118;
+    /** Budget for top-level public types (ADR-0032). */
+    public static final int MAX_TOP_LEVEL_TYPES = 132;
 
-    /** Budget for public nested types in the api/kernel layers (ADR-0025). */
-    public static final int MAX_NESTED_TYPES = 43;
+    /** Budget for public nested types in the api/kernel layers (ADR-0032). */
+    public static final int MAX_NESTED_TYPES = 49;
 
     /**
      * The closed platform-type allowlist from ADR-0003, single-sourced in {@link PlatformTypes}.
@@ -60,7 +60,7 @@ public final class ApiIndex {
      * contracts are indexed without becoming platform adapters (ADR-0027).
      */
     public static final Set<String> PUBLIC_EXTENSION_PACKAGES =
-            Set.of(ROOT + ".data.database", ROOT + ".ultraft");
+            Set.of(ROOT + ".data.database", ROOT + ".ultraft", ROOT + ".particle");
 
     private ApiIndex() {}
 

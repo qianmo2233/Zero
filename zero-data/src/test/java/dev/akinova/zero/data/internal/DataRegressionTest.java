@@ -35,6 +35,21 @@ class DataRegressionTest {
 
     // ---------------------------------------------------------------- AUD-DATA-01
 
+    @Table("legacy")
+    public static class LegacyColumns extends Entity<String> {
+        @Column("_id")
+        String label;
+
+        @SuppressWarnings("rawtypes")
+        @Column
+        List tags;
+    }
+
+    @Test
+    void jsonKeepsLegacyRawListsAndAllowsMongoIdentifierAsAUserColumn() {
+        assertThat(EntityMetadata.of(LegacyColumns.class).columns()).contains("_id", "tags");
+    }
+
     @Test
     void longColumnsAndIdentifiersAbove2Pow53SurviveRestart() {
         JsonDataStore store = store(new DataStoreTest.TestScheduler(false));

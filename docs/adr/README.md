@@ -45,6 +45,7 @@ use the [repository map](../architecture/current-tree.md) and [rules](../archite
 | [0029](0029-recipes-and-ultraft.md) | Native recipe registration in Core and optional Zero Ultraft station rules | accepted |
 | [0030](0030-scoped-inventories.md) | Scoped player inventories, versioned storage and restart recovery | accepted |
 | [0031](0031-ultraft-machine-bindings.md) | Ultraft machine selection and explicit automation permissions | accepted |
+| [0032](0032-particle-effects.md) | Static drawing in Core and an optional particle engine | accepted |
 
 ## Format
 

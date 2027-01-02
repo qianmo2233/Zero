@@ -6,7 +6,7 @@
 
     <groupId>dev.akinova</groupId>
     <artifactId>zero-benchmarks</artifactId>
-    <version>0.12.0</version>
+    <version>0.13.0</version>
     <packaging>jar</packaging>
     <name>Zero Benchmarks</name>
 
@@ -16,11 +16,28 @@
         <jmh.version>1.37</jmh.version>
     </properties>
 
+    <repositories>
+        <repository>
+            <id>papermc</id>
+            <url>https://repo.papermc.io/repository/maven-public/</url>
+        </repository>
+    </repositories>
+
     <dependencies>
         <dependency>
             <groupId>dev.akinova</groupId>
             <artifactId>zero-paper</artifactId>
-            <version>0.12.0</version>
+            <version>0.13.0</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.akinova</groupId>
+            <artifactId>zero-particle</artifactId>
+            <version>0.13.0</version>
+        </dependency>
+        <dependency>
+            <groupId>io.papermc.paper</groupId>
+            <artifactId>paper-api</artifactId>
+            <version>26.3.build.258-stable</version>
         </dependency>
         <dependency>
             <groupId>org.openjdk.jmh</groupId>

@@ -154,6 +154,7 @@ jobs:
           for URL in \
             "https://repo1.maven.org/maven2/dev/akinova/zero-paper/${VERSION}/zero-paper-${VERSION}.pom" \
             "https://repo1.maven.org/maven2/dev/akinova/zero-ultraft/${VERSION}/zero-ultraft-${VERSION}.pom" \
+            "https://repo1.maven.org/maven2/dev/akinova/zero-particle/${VERSION}/zero-particle-${VERSION}.pom" \
             "https://repo1.maven.org/maven2/dev/akinova/zero-database/${VERSION}/zero-database-${VERSION}.pom"; do
             FOUND=0
             for attempt in $(seq 1 40); do
@@ -188,6 +189,10 @@ jobs:
           cp zero-ultraft/target/zero-ultraft-"${VERSION}"-sources.jar dist/
           cp zero-ultraft/target/zero-ultraft-"${VERSION}"-javadoc.jar dist/
           cp zero-ultraft/.flattened-pom.xml "dist/zero-ultraft-${VERSION}.pom"
+          cp zero-particle/target/zero-particle-"${VERSION}".jar dist/
+          cp zero-particle/target/zero-particle-"${VERSION}"-sources.jar dist/
+          cp zero-particle/target/zero-particle-"${VERSION}"-javadoc.jar dist/
+          cp zero-particle/.flattened-pom.xml "dist/zero-particle-${VERSION}.pom"
           (cd dist && sha256sum ./*.jar ./*.pom > SHA256SUMS)
 
       - name: Create the release
@@ -220,6 +225,10 @@ jobs:
               dist/zero-ultraft-"${VERSION}"-sources.jar \
               dist/zero-ultraft-"${VERSION}"-javadoc.jar \
               dist/zero-ultraft-"${VERSION}".pom \
+              dist/zero-particle-"${VERSION}".jar \
+              dist/zero-particle-"${VERSION}"-sources.jar \
+              dist/zero-particle-"${VERSION}"-javadoc.jar \
+              dist/zero-particle-"${VERSION}".pom \
               dist/SHA256SUMS \
               --title "Zero $TAG" \
               --notes-file "$NOTES"

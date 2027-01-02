@@ -6,8 +6,8 @@
     <modelVersion>4.0.0</modelVersion>
 
     <!--
-        Aggregator and parent for the Zero reactor. The three artifacts share one repository:
-        zero-paper under zero-distribution/, zero-database and zero-ultraft.
+        Aggregator and parent for the Zero reactor. The four artifacts share one repository:
+        zero-paper under zero-distribution/, zero-database, zero-ultraft and zero-particle.
         This POM produces no JAR and never deploys.
 
         Layer direction is enforced physically by the modules: zero-kernel has no paper-api on its
@@ -18,7 +18,7 @@
     -->
     <groupId>dev.akinova</groupId>
     <artifactId>zero-parent</artifactId>
-    <version>0.12.0</version>
+    <version>0.13.0</version>
     <packaging>pom</packaging>
 
     <name>Zero</name>
@@ -55,6 +55,7 @@
         <module>zero-data</module>
         <module>zero-database</module>
         <module>zero-ultraft</module>
+        <module>zero-particle</module>
         <module>zero-bukkit</module>
         <module>zero-bootstrap</module>
         <module>zero-paper-platform</module>
@@ -104,7 +105,7 @@
         <mongo.driver.version>5.5.0</mongo.driver.version>
         <build-helper-maven-plugin.version>3.6.1</build-helper-maven-plugin.version>
 
-        <!-- Only zero-paper, zero-database and zero-ultraft opt into deployment. -->
+        <!-- Only zero-paper, zero-database, zero-ultraft and zero-particle opt into deployment. -->
         <maven.deploy.skip>true</maven.deploy.skip>
 
         <!-- Set to true to rewrite compatibility/api-index.json from the current sources. -->

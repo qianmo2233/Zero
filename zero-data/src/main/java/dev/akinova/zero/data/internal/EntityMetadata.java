@@ -1,9 +1,11 @@
 package dev.akinova.zero.data.internal;
 
+import static dev.akinova.zero.kernel.data.internal.EntityRules.invalid;
+
 import dev.akinova.zero.kernel.data.Column;
 import dev.akinova.zero.kernel.data.Entity;
 import dev.akinova.zero.kernel.data.Query;
-import dev.akinova.zero.kernel.data.Table;
+import dev.akinova.zero.kernel.data.internal.EntityRules;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.ZeroException;
 import java.lang.reflect.Constructor;
@@ -11,22 +13,16 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
-import java.lang.reflect.TypeVariable;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 /** Validated reflection metadata for one entity type. */
 final class EntityMetadata<T extends Entity<ID>, ID> {
-
-    private static final Pattern TABLE = Pattern.compile("[a-z0-9_]+");
-    private static final Pattern COLUMN = Pattern.compile("[A-Za-z0-9_-]+");
 
     private final Class<T> type;
     private final String table;
@@ -55,20 +51,7 @@ final class EntityMetadata<T extends Entity<ID>, ID> {
 
     static <T extends Entity<ID>, ID> EntityMetadata<T, ID> of(Class<T> type) {
         Objects.requireNonNull(type, "type");
-        Table table = type.getAnnotation(Table.class);
-        if (table == null) {
-            throw invalid(type, "missing @Table");
-        }
-        if (!TABLE.matcher(table.value()).matches()) {
-            throw new ZeroException(
-                    ErrorCode.DATA_INVALID_TABLE,
-                    "invalid table name on " + type.getName() + ": " + table.value());
-        }
-        if (!Modifier.isPublic(type.getModifiers())
-                || Modifier.isAbstract(type.getModifiers())
-                || type.isInterface()) {
-            throw invalid(type, "entities must be public, concrete classes");
-        }
+        String tableName = EntityRules.tableName(type, "table");
         Constructor<T> constructor;
         try {
             constructor = type.getDeclaredConstructor();
@@ -78,14 +61,7 @@ final class EntityMetadata<T extends Entity<ID>, ID> {
         if (!Modifier.isPublic(constructor.getModifiers())) {
             throw invalid(type, "the no-argument constructor must be public");
         }
-        Class<?> idType = idTypeOf(type);
-        if (idType != String.class && idType != Long.class) {
-            throw invalid(
-                    type,
-                    "the entity identifier must be Entity<String> or Entity<Long>, got "
-                            + idType.getSimpleName());
-        }
-
+        Class<?> idType = EntityRules.idType(type);
         List<Binding> bindings = new ArrayList<>();
         int keys = 0;
         for (Class<?> current = type;
@@ -96,23 +72,14 @@ final class EntityMetadata<T extends Entity<ID>, ID> {
                 if (column == null) {
                     continue;
                 }
-                if (Modifier.isStatic(field.getModifiers())
-                        || Modifier.isTransient(field.getModifiers())) {
-                    throw invalid(
-                            type, "@Column must not be static or transient: " + field.getName());
-                }
-                String name = column.value().isBlank() ? field.getName() : column.value().trim();
-                if (!COLUMN.matcher(name).matches()) {
-                    throw invalid(type, "invalid column name: " + name);
-                }
+                String name =
+                        EntityRules.columnName(
+                                type, field.getName(), column.value(), field.getModifiers());
                 if (name.equals("id")) {
                     throw invalid(
                             type, "@Column must not be named 'id'; the identifier is implicit");
                 }
-                if (!supported(field.getType())) {
-                    throw invalid(
-                            type, "unsupported column type: " + field.getType().getSimpleName());
-                }
+                EntityRules.checkColumnType(type, field.getType());
                 if (field.getType() == List.class) {
                     Type generic = field.getGenericType();
                     if (generic instanceof ParameterizedType parameterized
@@ -145,69 +112,7 @@ final class EntityMetadata<T extends Entity<ID>, ID> {
                 throw invalid(type, "duplicate column: " + binding.column());
             }
         }
-        return new EntityMetadata<>(type, table.value(), constructor, idType, bindings);
-    }
-
-    private static Class<?> idTypeOf(Class<?> type) {
-        Map<TypeVariable<?>, Type> bindings = new HashMap<>();
-        Class<?> current = type;
-        while (current != null && current != Object.class) {
-            Type superType = current.getGenericSuperclass();
-            if (!(superType instanceof ParameterizedType parameterized)
-                    || !(parameterized.getRawType() instanceof Class<?> rawClass)) {
-                current = current.getSuperclass();
-                continue;
-            }
-            Type[] arguments = parameterized.getActualTypeArguments();
-            Map<TypeVariable<?>, Type> resolved = new HashMap<>();
-            TypeVariable<?>[] variables = rawClass.getTypeParameters();
-            for (int index = 0; index < arguments.length && index < variables.length; index++) {
-                Type argument = arguments[index];
-                if (argument instanceof TypeVariable<?> variable) {
-                    argument = bindings.getOrDefault(variable, variable);
-                }
-                resolved.put(variables[index], argument);
-            }
-            if (rawClass == Entity.class) {
-                Type argument = arguments.length == 0 ? null : arguments[0];
-                if (argument instanceof TypeVariable<?> variable) {
-                    argument = resolved.getOrDefault(variable, variable);
-                }
-                if (argument instanceof Class<?> idClass) {
-                    return idClass;
-                }
-                if (argument instanceof ParameterizedType parameterizedId
-                        && parameterizedId.getRawType() instanceof Class<?> idClass) {
-                    return idClass;
-                }
-                return Object.class;
-            }
-            bindings = resolved;
-            current = rawClass;
-        }
-        return Object.class;
-    }
-
-    private static boolean supported(Class<?> type) {
-        return type == String.class
-                || type == boolean.class
-                || type == Boolean.class
-                || type == int.class
-                || type == Integer.class
-                || type == long.class
-                || type == Long.class
-                || type == double.class
-                || type == Double.class
-                || type == float.class
-                || type == Float.class
-                || type == UUID.class
-                || type == List.class
-                || type.isEnum();
-    }
-
-    private static ZeroException invalid(Class<?> type, String message) {
-        return new ZeroException(
-                ErrorCode.DATA_INVALID_ENTITY, "invalid entity " + type.getName() + ": " + message);
+        return new EntityMetadata<>(type, tableName, constructor, idType, bindings);
     }
 
     Class<T> type() {

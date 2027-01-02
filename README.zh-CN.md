@@ -21,8 +21,10 @@ Zero 为 Minecraft 插件提供类型安全的命令、YAML 配置校验、多�
 用[作用域背包](https://qianmo2233.github.io/Zero-Docs/zh-CN/docs/guides/scoped-inventories/)为玩家发放临时装备或保存独立背包。升级 Ultraft 后，需为允许机器使用的配方[开启自动合成](https://qianmo2233.github.io/Zero-Docs/zh-CN/docs/guides/machines/)。
 
 > [!IMPORTANT]
-> [0.12.0 仅在 GitHub 发布](https://github.com/qianmo2233/Zero/releases/tag/0.12.0)，未上传 Maven Central。
+> [0.13.0 仅在 GitHub 发布](https://github.com/qianmo2233/Zero/releases/tag/0.13.0)，未上传 Maven Central。
 > 请先安装到本地 Maven 仓库，再通过 Maven Shade 打包进插件。
+
+[粒子效果](https://qianmo2233.github.io/Zero-Docs/zh-CN/docs/guides/particles/)支持用 Core 绘制静态图形。需要动画、碰撞检测或实时编辑时，可参考 [Zero Particle 示例](examples/zero-particle/README.md)。
 
 ## 快速开始
 

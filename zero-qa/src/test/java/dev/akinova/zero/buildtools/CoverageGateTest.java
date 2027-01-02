@@ -50,6 +50,7 @@ class CoverageGateTest {
                     "zero-data", 0.55,
                     "zero-database", 0.55,
                     "zero-ultraft", 0.65,
+                    "zero-particle", 0.65,
                     "zero-bukkit", 0.65,
                     "zero-bootstrap", 0.30,
                     "zero-paper-platform", 0.50);

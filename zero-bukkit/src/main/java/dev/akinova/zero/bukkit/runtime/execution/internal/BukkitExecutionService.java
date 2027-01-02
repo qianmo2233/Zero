@@ -4,17 +4,14 @@ import dev.akinova.zero.api.runtime.execution.Execution;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
 import dev.akinova.zero.api.runtime.execution.Executor;
 import dev.akinova.zero.api.runtime.execution.internal.ExecutionImpl;
-import dev.akinova.zero.bukkit.runtime.internal.TrackedTask;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.ZeroException;
+import dev.akinova.zero.kernel.runtime.internal.TaskRegistry;
+import dev.akinova.zero.kernel.runtime.internal.TrackedTask;
 import dev.akinova.zero.kernel.runtime.spi.RuntimeBackend;
 import dev.akinova.zero.kernel.runtime.spi.TaskHandle;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import org.bukkit.Location;
 import org.bukkit.Server;
@@ -46,11 +43,9 @@ public final class BukkitExecutionService implements ExecutionService, AutoClose
     private final JavaPlugin plugin;
     private final RuntimeBackend runtime;
     private final Server server;
-    private final Set<TrackedTask> tasks = ConcurrentHashMap.newKeySet();
-    private final Object lock = new Object();
+    private final TaskRegistry tasks = new TaskRegistry("execution service");
     private final Executor global = new ExecutionExecutors.Global(this);
     private final Executor async = new ExecutionExecutors.Async(this);
-    private volatile boolean closed;
 
     /**
      * Creates the service for one plugin.
@@ -129,18 +124,11 @@ public final class BukkitExecutionService implements ExecutionService, AutoClose
     }
 
     void ensureOpen() {
-        if (closed) {
-            throw new ZeroException(ErrorCode.LIFECYCLE_CLOSED, "the execution service is closed");
-        }
+        tasks.ensureOpen();
     }
 
     TrackedTask register(Runnable onCancel) {
-        TrackedTask handle = new TrackedTask(tasks::remove, onCancel);
-        synchronized (lock) {
-            ensureOpen();
-            tasks.add(handle);
-        }
-        return handle;
+        return tasks.register(onCancel);
     }
 
     TaskHandle scheduleOneShot(long delayTicks, boolean async, Runnable action, Runnable onCancel) {
@@ -186,17 +174,6 @@ public final class BukkitExecutionService implements ExecutionService, AutoClose
 
     /** Cancels every queued execution and rejects new work. Idempotent. */
     public void close() {
-        List<TrackedTask> snapshot;
-        synchronized (lock) {
-            if (closed) {
-                return;
-            }
-            closed = true;
-            snapshot = new ArrayList<>(tasks);
-            tasks.clear();
-        }
-        for (TrackedTask task : snapshot) {
-            task.cancel();
-        }
+        tasks.close();
     }
 }

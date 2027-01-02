@@ -9,6 +9,7 @@ import dev.akinova.zero.api.item.Recipes;
 import dev.akinova.zero.api.item.ScopedInventory;
 import dev.akinova.zero.api.item.spi.InventoryStore;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
+import dev.akinova.zero.api.particle.Particles;
 import dev.akinova.zero.api.runtime.Scheduler;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
 import dev.akinova.zero.api.runtime.selection.SelectionService;
@@ -89,6 +90,11 @@ final class FoliaPlatformImplementation implements Platform {
     @Override
     public ItemRenderer items(Messages messages, ItemMarker marker) {
         return delegate.items(messages, marker);
+    }
+
+    @Override
+    public Particles particles(Particles.Extension extension) {
+        return delegate.particles(extension);
     }
 
     @Override

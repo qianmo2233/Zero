@@ -8,6 +8,7 @@ import dev.akinova.zero.api.item.Recipes;
 import dev.akinova.zero.api.item.ScopedInventory;
 import dev.akinova.zero.api.item.spi.InventoryStore;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
+import dev.akinova.zero.api.particle.Particles;
 import dev.akinova.zero.api.runtime.Scheduler;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
 import dev.akinova.zero.api.runtime.selection.SelectionService;
@@ -114,6 +115,15 @@ public interface Platform {
             Consumer<ScopedInventory.RecoveryFailure> handler) {
         throw new UnsupportedOperationException(
                 "This platform does not support scoped inventories");
+    }
+
+    /**
+     * Creates the lightweight particle service. The optional extension is opened lazily.
+     *
+     * @since 0.13.0
+     */
+    default Particles particles(Particles.Extension extension) {
+        throw new UnsupportedOperationException("This platform does not support particles");
     }
 
     /** Creates the UI backend for the given catalog facade and item renderer. */

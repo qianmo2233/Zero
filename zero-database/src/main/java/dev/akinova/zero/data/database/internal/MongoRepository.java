@@ -13,6 +13,7 @@ import dev.akinova.zero.kernel.data.Entity;
 import dev.akinova.zero.kernel.data.Page;
 import dev.akinova.zero.kernel.data.Query;
 import dev.akinova.zero.kernel.data.Repository;
+import dev.akinova.zero.kernel.data.internal.PageRequest;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.ZeroException;
 import java.util.ArrayList;
@@ -137,12 +138,7 @@ final class MongoRepository<T extends Entity<ID>, ID> implements Repository<T, I
     public Page<T> page(Query query, int index, int size) {
         ready("Reading from collection");
         Objects.requireNonNull(query, "query");
-        if (index < 0) {
-            throw new IllegalArgumentException("page index must not be negative");
-        }
-        if (size < 1) {
-            throw new IllegalArgumentException("page size must be positive");
-        }
+        PageRequest request = new PageRequest(index, size);
         compiler.validate(query);
         Bson filter = compiler.filter(query);
         store.ensureCollection(entity.collection());
@@ -150,23 +146,22 @@ final class MongoRepository<T extends Entity<ID>, ID> implements Repository<T, I
                 "Paging collection '" + entity.collection() + "'",
                 () -> {
                     long matches = countDocuments(collection(), filter);
-                    long windowTotal = windowTotal(query, matches);
-                    long from = (long) query.offset() + (long) index * size;
-                    if (from >= windowTotal) {
-                        return new Page<>(List.of(), index, size, windowTotal);
+                    var bounds = request.resolve(query, matches);
+                    if (bounds.limit() == 0) {
+                        return new Page<>(List.of(), index, size, bounds.total());
                     }
-                    if (from > Integer.MAX_VALUE) {
+                    if (bounds.offset() > Integer.MAX_VALUE) {
                         throw new ZeroException(
                                 ErrorCode.DATABASE_FAILED,
                                 "page window offset is too large for the MongoDB backend");
                     }
-                    int limit = (int) Math.min(size, windowTotal - from);
-                    List<Bson> pipeline = compiler.pipeline(query, (int) from, limit);
+                    List<Bson> pipeline =
+                            compiler.pipeline(query, (int) bounds.offset(), bounds.limit());
                     return new Page<>(
                             readDocuments(aggregate(collection(), pipeline)),
                             index,
                             size,
-                            windowTotal);
+                            bounds.total());
                 });
     }
 
@@ -309,13 +304,5 @@ final class MongoRepository<T extends Entity<ID>, ID> implements Repository<T, I
     private void ready(String operation) {
         store.ensureOpen();
         store.checkThread(operation + " '" + entity.collection() + "'");
-    }
-
-    private static long windowTotal(Query query, long matches) {
-        long afterOffset = Math.max(0, matches - query.offset());
-        if (query.limit().isPresent()) {
-            return Math.min(afterOffset, query.limit().getAsInt());
-        }
-        return afterOffset;
     }
 }

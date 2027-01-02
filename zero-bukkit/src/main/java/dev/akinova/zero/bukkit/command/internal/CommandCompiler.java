@@ -10,6 +10,9 @@ import dev.akinova.zero.kernel.command.annotation.Cooldown;
 import dev.akinova.zero.kernel.command.annotation.Sender;
 import dev.akinova.zero.kernel.command.annotation.Subcommand;
 import dev.akinova.zero.kernel.command.annotation.UsageLimit;
+import dev.akinova.zero.kernel.command.internal.CommandNames;
+import dev.akinova.zero.kernel.command.internal.RoutePattern;
+import dev.akinova.zero.kernel.command.internal.RoutePattern.Segment;
 import dev.akinova.zero.kernel.runtime.Diagnostics;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import java.lang.reflect.Method;
@@ -19,11 +22,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.bukkit.command.CommandSender;
 
 /**
@@ -32,12 +32,6 @@ import org.bukkit.command.CommandSender;
  */
 final class CommandCompiler {
 
-    private static final Pattern ROOT_NAME = Pattern.compile("[a-z0-9_-]+");
-    private static final Pattern LITERAL = Pattern.compile("[A-Za-z0-9_-]+");
-    private static final Pattern REQUIRED_ARGUMENT =
-            Pattern.compile("<([A-Za-z0-9_-]+)(\\.\\.\\.)?>");
-    private static final Pattern OPTIONAL_ARGUMENT =
-            Pattern.compile("\\[([A-Za-z0-9_-]+)(\\.\\.\\.)?\\]");
     private static final Set<String> BUILT_IN_SUGGESTIONS =
             Set.of("players", "worlds", "materials", "booleans");
 
@@ -63,35 +57,7 @@ final class CommandCompiler {
             return new CompiledCommand("", List.of(), "", "", false, List.of());
         }
 
-        String name = root.name().trim().toLowerCase(Locale.ROOT);
-        if (!ROOT_NAME.matcher(name).matches()) {
-            diagnostics.add(
-                    ErrorCode.DECLARATION_FAILED, location, "invalid command name: " + root.name());
-        }
-        List<String> aliases = new ArrayList<>();
-        for (String alias : root.aliases()) {
-            String normalized = alias.trim().toLowerCase(Locale.ROOT);
-            if (!ROOT_NAME.matcher(normalized).matches()) {
-                diagnostics.add(ErrorCode.DECLARATION_FAILED, location, "invalid alias: " + alias);
-                continue;
-            }
-            if (normalized.equals(name) || aliases.contains(normalized)) {
-                diagnostics.add(ErrorCode.DUPLICATE_ROUTE, location, "duplicate alias: " + alias);
-                continue;
-            }
-            aliases.add(normalized);
-        }
-        List<String> roots = new ArrayList<>();
-        roots.add(name);
-        roots.addAll(aliases);
-        for (String candidate : roots) {
-            if (!usedRootNames.add(candidate)) {
-                diagnostics.add(
-                        ErrorCode.DUPLICATE_ROUTE,
-                        location,
-                        "command root or alias is already registered: " + candidate);
-            }
-        }
+        CommandNames names = CommandNames.compile(root, location, diagnostics, usedRootNames);
 
         List<CompiledRoute> routes = new ArrayList<>();
         Set<String> routePaths = new HashSet<>();
@@ -116,8 +82,8 @@ final class CommandCompiler {
                     "a command needs at least one valid route");
         }
         return new CompiledCommand(
-                name,
-                List.copyOf(aliases),
+                names.name(),
+                names.aliases(),
                 root.permission().trim(),
                 root.description(),
                 root.requireOp(),
@@ -148,8 +114,8 @@ final class CommandCompiler {
             return null;
         }
 
-        List<Token> tokens = parseFormat(subcommand.value(), location, diagnostics);
-        if (tokens == null) {
+        RoutePattern pattern = RoutePattern.compile(subcommand.value(), location, diagnostics);
+        if (pattern == null) {
             return null;
         }
 
@@ -225,15 +191,9 @@ final class CommandCompiler {
         }
 
         List<ArgumentSpec> specs = new ArrayList<>();
-        List<CompiledRoute.Segment> segments = new ArrayList<>();
         Set<Integer> usedParameters = new HashSet<>();
-        int literalCount = 0;
-        for (Token token : tokens) {
-            if (token.literal() != null) {
-                segments.add(CompiledRoute.Segment.literal(token.literal()));
-                literalCount++;
-                continue;
-            }
+        for (Segment token : pattern.segments()) {
+            if (token.literal() != null) continue;
             Integer parameterIndex = argumentParameters.get(token.name());
             if (parameterIndex == null) {
                 diagnostics.add(
@@ -254,10 +214,8 @@ final class CommandCompiler {
             if (spec == null) {
                 continue;
             }
-            int specIndex = specs.size();
             specs.add(spec);
-            parameterToSpec[parameterIndex] = specIndex;
-            segments.add(CompiledRoute.Segment.argument(specIndex));
+            parameterToSpec[parameterIndex] = token.specIndex();
         }
         for (Map.Entry<String, Integer> entry : argumentParameters.entrySet()) {
             if (!usedParameters.contains(entry.getValue())) {
@@ -267,17 +225,10 @@ final class CommandCompiler {
                         "@Arg '" + entry.getKey() + "' does not appear in the route format");
             }
         }
-        if (specs.size()
-                != segments.stream().filter(segment -> segment.literal() == null).count()) {
+        if (specs.size() != pattern.segments().size() - pattern.literalCount()) {
             return null;
         }
 
-        String path =
-                tokens.stream()
-                        .filter(token -> token.literal() != null)
-                        .map(Token::literal)
-                        .reduce((left, right) -> left + " " + right)
-                        .orElse("");
         String usage = subcommand.value().trim();
         String permission =
                 subcommand.permission().trim().isEmpty()
@@ -313,7 +264,7 @@ final class CommandCompiler {
         boolean async = method.isAnnotationPresent(Async.class);
         method.setAccessible(true);
         return new CompiledRoute(
-                path,
+                pattern,
                 usage,
                 permission,
                 subcommand.description(),
@@ -324,17 +275,15 @@ final class CommandCompiler {
                 async,
                 method,
                 target,
-                List.copyOf(segments),
                 List.copyOf(specs),
                 senderIndex,
                 contextIndex,
                 senderIndex >= 0 ? parameters[senderIndex].getType() : CommandSender.class,
-                parameterToSpec,
-                literalCount);
+                parameterToSpec);
     }
 
     private ArgumentSpec createSpec(
-            Parameter parameter, Token token, String location, Diagnostics diagnostics) {
+            Parameter parameter, Segment token, String location, Diagnostics diagnostics) {
         Class<?> type = parameter.getType();
         Arg arg = parameter.getAnnotation(Arg.class);
         String argumentName = arg.value().isBlank() ? parameter.getName() : arg.value().trim();
@@ -382,79 +331,7 @@ final class CommandCompiler {
                     "unknown suggestion key '" + suggest + "' for <" + argumentName + ">");
             return null;
         }
-        return new ArgumentSpec(
-                argumentName,
-                type,
-                token.optional(),
-                token.greedy(),
-                defaultValue,
-                suggest,
-                custom);
-    }
-
-    private static List<Token> parseFormat(
-            String format, String location, Diagnostics diagnostics) {
-        String trimmed = format.trim();
-        if (trimmed.isEmpty()) {
-            return List.of();
-        }
-        List<Token> tokens = new ArrayList<>();
-        Set<String> names = new HashSet<>();
-        boolean seenArgument = false;
-        boolean seenOptional = false;
-        boolean seenGreedy = false;
-        for (String raw : trimmed.split("\\s+")) {
-            Matcher required = REQUIRED_ARGUMENT.matcher(raw);
-            Matcher optional = OPTIONAL_ARGUMENT.matcher(raw);
-            Token token;
-            if (required.matches()) {
-                token = new Token(null, required.group(1), false, required.group(2) != null);
-            } else if (optional.matches()) {
-                token = new Token(null, optional.group(1), true, optional.group(2) != null);
-            } else if (LITERAL.matcher(raw).matches()) {
-                token = new Token(raw.toLowerCase(Locale.ROOT), null, false, false);
-            } else {
-                diagnostics.add(
-                        ErrorCode.INVALID_ARGUMENT, location, "invalid route token: " + raw);
-                return null;
-            }
-            if (token.literal() != null) {
-                if (seenArgument) {
-                    diagnostics.add(
-                            ErrorCode.INVALID_ARGUMENT,
-                            location,
-                            "literal '" + raw + "' cannot follow an argument");
-                    return null;
-                }
-            } else {
-                if (seenGreedy) {
-                    diagnostics.add(
-                            ErrorCode.INVALID_ARGUMENT,
-                            location,
-                            "the greedy argument must be last");
-                    return null;
-                }
-                if (!token.optional() && seenOptional) {
-                    diagnostics.add(
-                            ErrorCode.INVALID_ARGUMENT,
-                            location,
-                            "required argument '" + raw + "' cannot follow an optional argument");
-                    return null;
-                }
-                if (!names.add(token.name())) {
-                    diagnostics.add(
-                            ErrorCode.INVALID_ARGUMENT,
-                            location,
-                            "duplicate argument name: " + token.name());
-                    return null;
-                }
-                seenArgument = true;
-                seenOptional |= token.optional();
-                seenGreedy |= token.greedy();
-            }
-            tokens.add(token);
-        }
-        return List.copyOf(tokens);
+        return new ArgumentSpec(argumentName, type, token.greedy(), defaultValue, suggest, custom);
     }
 
     private static List<Method> annotatedMethods(Class<?> type) {
@@ -474,6 +351,4 @@ final class CommandCompiler {
         }
         return methods;
     }
-
-    private record Token(String literal, String name, boolean optional, boolean greedy) {}
 }

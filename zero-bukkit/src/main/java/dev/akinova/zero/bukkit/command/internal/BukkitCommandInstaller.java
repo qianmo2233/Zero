@@ -6,6 +6,8 @@ import dev.akinova.zero.api.runtime.Scheduler;
 import dev.akinova.zero.api.text.Messages;
 import dev.akinova.zero.kernel.command.ArgumentType;
 import dev.akinova.zero.kernel.command.annotation.UsageLimit;
+import dev.akinova.zero.kernel.command.internal.RoutePattern;
+import dev.akinova.zero.kernel.command.internal.RoutePattern.Segment;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.spi.TaskHandle;
 import dev.akinova.zero.kernel.text.Arg;
@@ -105,11 +107,13 @@ public final class BukkitCommandInstaller implements CommandInstaller {
             return true;
         }
 
-        CompiledRoute.Match best = null;
+        RoutePattern.Match best = null;
+        CompiledRoute selected = null;
         for (CompiledRoute route : command.routes()) {
-            CompiledRoute.Match match = route.match(raw);
+            RoutePattern.Match match = route.pattern().match(raw);
             if (match != null && (best == null || match.score() > best.score())) {
                 best = match;
+                selected = route;
             }
         }
         if (best == null) {
@@ -117,7 +121,7 @@ public final class BukkitCommandInstaller implements CommandInstaller {
             return true;
         }
 
-        CompiledRoute route = best.route();
+        CompiledRoute route = selected;
         if (!checkAccess(command, route, sender)) {
             return true;
         }
@@ -125,7 +129,11 @@ public final class BukkitCommandInstaller implements CommandInstaller {
         Object[] arguments;
         try {
             arguments =
-                    route.bind(sender, label, raw.subList(route.literalCount(), raw.size()), best);
+                    route.bind(
+                            sender,
+                            label,
+                            raw.subList(route.pattern().literalCount(), raw.size()),
+                            best);
         } catch (CommandFailure failure) {
             feedback(sender, failure);
             return true;
@@ -254,7 +262,7 @@ public final class BukkitCommandInstaller implements CommandInstaller {
             if (!command.canSee(route, sender)) {
                 continue;
             }
-            List<CompiledRoute.Segment> segments = route.segments();
+            List<Segment> segments = route.pattern().segments();
             if (args.length == 0) {
                 if (!segments.isEmpty() && segments.get(0).literal() != null) {
                     candidates.add(segments.get(0).literal());
@@ -268,8 +276,8 @@ public final class BukkitCommandInstaller implements CommandInstaller {
                     matched = false;
                     break;
                 }
-                CompiledRoute.Segment segment = segments.get(segmentIndex);
-                if (segment.literal() == null && route.specs().get(segment.specIndex()).greedy()) {
+                Segment segment = segments.get(segmentIndex);
+                if (segment.greedy()) {
                     // A greedy argument consumes this token and every later one; it stays the
                     // completion target so suggestions keep working after the first word.
                     break;
@@ -283,7 +291,7 @@ public final class BukkitCommandInstaller implements CommandInstaller {
             if (!matched || segmentIndex >= segments.size()) {
                 continue;
             }
-            CompiledRoute.Segment currentSegment = segments.get(segmentIndex);
+            Segment currentSegment = segments.get(segmentIndex);
             if (currentSegment.literal() != null) {
                 addCandidate(candidates, currentSegment.literal(), prefix);
             } else {

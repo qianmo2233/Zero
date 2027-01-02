@@ -32,6 +32,7 @@ DEPENDENCY_FILES = (
     "zero-data/target/dependencies.txt",
     "zero-database/target/dependencies.txt",
     "zero-ultraft/target/dependencies.txt",
+    "zero-particle/target/dependencies.txt",
     "zero-bukkit/target/dependencies.txt",
     "zero-bootstrap/target/dependencies.txt",
     "zero-paper-platform/target/dependencies.txt",

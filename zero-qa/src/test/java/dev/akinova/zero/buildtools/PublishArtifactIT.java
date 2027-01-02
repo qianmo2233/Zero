@@ -50,6 +50,7 @@ class PublishArtifactIT {
                 List.of(
                         RepoLayout.flattenedPom(),
                         RepoLayout.moduleDir("zero-database").resolve(".flattened-pom.xml"),
+                        RepoLayout.moduleDir("zero-particle").resolve(".flattened-pom.xml"),
                         RepoLayout.moduleDir("zero-ultraft").resolve(".flattened-pom.xml"))) {
             var project = Poms.project(Poms.parse(pom));
             var scm = Poms.firstChild(project, "scm");
@@ -171,6 +172,7 @@ class PublishArtifactIT {
                     .noneMatch(entry -> entry.startsWith("dev/akinova/zero/data/database/"));
 
             assertThat(entries).noneMatch(entry -> entry.startsWith("dev/akinova/zero/ultraft/"));
+            assertThat(entries).noneMatch(entry -> entry.startsWith("dev/akinova/zero/particle/"));
             Manifest manifest = archive.getManifest();
             assertThat(manifest).isNotNull();
             assertThat(manifest.getMainAttributes().getValue("Implementation-Title"))
@@ -196,6 +198,7 @@ class PublishArtifactIT {
         for (String module : RepoLayout.SOURCE_MODULES) {
             if (module.equals(RepoLayout.BENCHMARKS_DIR)
                     || module.equals("zero-database")
+                    || module.equals("zero-particle")
                     || module.equals("zero-ultraft")) {
                 continue;
             }
@@ -239,11 +242,16 @@ class PublishArtifactIT {
     }
 
     @Test
-    void ultraftIsSeparateAndRequiresNoBundledPlatform() throws IOException {
-        Path root = RepoLayout.moduleDir("zero-ultraft");
-        String base = "target/zero-ultraft-" + RepoLayout.projectVersion();
+    void optionalExtensionsDoNotBundlePlatform() throws IOException {
+        verifyExtension("ultraft", "Ultraft");
+        verifyExtension("particle", "ZeroParticle");
+    }
+
+    private void verifyExtension(String namePart, String entry) throws IOException {
+        Path root = RepoLayout.moduleDir("zero-" + namePart);
+        String base = "target/zero-" + namePart + "-" + RepoLayout.projectVersion();
         var project = Poms.project(Poms.parse(root.resolve(".flattened-pom.xml")));
-        assertThat(Poms.text(project, "artifactId")).isEqualTo("zero-ultraft");
+        assertThat(Poms.text(project, "artifactId")).isEqualTo("zero-" + namePart);
         assertThat(project.getElementsByTagName("dependencies").getLength()).isZero();
         assertThat(root.resolve(base + "-sources.jar")).isRegularFile();
         assertThat(root.resolve(base + "-javadoc.jar")).isRegularFile();
@@ -255,8 +263,8 @@ class PublishArtifactIT {
                                     .map(ZipEntry::getName)
                                     .filter(name -> name.endsWith(".class"))
                                     .toList())
-                    .contains("dev/akinova/zero/ultraft/Ultraft.class")
-                    .allMatch(name -> name.startsWith("dev/akinova/zero/ultraft/"));
+                    .contains("dev/akinova/zero/" + namePart + "/" + entry + ".class")
+                    .allMatch(name -> name.startsWith("dev/akinova/zero/" + namePart + "/"));
         }
     }
 

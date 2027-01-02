@@ -9,6 +9,14 @@ import org.junit.jupiter.api.Test;
 class DataContractTest {
 
     @Test
+    void pageNavigationDoesNotOverflowAtTheLargestIndexOrTotal() {
+        assertThat(new Page<>(List.of(), Integer.MAX_VALUE, 2, 5).hasNext()).isFalse();
+        var huge = new Page<>(List.of(), 0, 2, Long.MAX_VALUE);
+        assertThat(huge.totalPages()).isEqualTo(Integer.MAX_VALUE);
+        assertThat(huge.hasNext()).isTrue();
+    }
+
+    @Test
     void queriesComposeConditionsAndOrdering() {
         Query query = Query.where("name", "Ada").and("score", 10).orderBy("score", false);
         assertThat(query.conditions()).hasSize(2);

@@ -6,6 +6,7 @@ import dev.akinova.zero.api.entry.Platform;
 import dev.akinova.zero.api.item.Recipes;
 import dev.akinova.zero.api.item.ScopedInventory;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
+import dev.akinova.zero.api.particle.Particles;
 import dev.akinova.zero.api.runtime.ReloadReport;
 import dev.akinova.zero.api.runtime.Scheduler;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
@@ -100,6 +101,7 @@ public final class ZeroRuntime {
                         settings.dataFlushTimeout(),
                         settings.dataBackend(),
                         settings.itemRenderer(),
+                        settings.particleExtension(),
                         this::reportSignalFailure);
         this.configs = new RuntimeConfigs(platform, settings);
         this.recipes =
@@ -216,6 +218,10 @@ public final class ZeroRuntime {
         if (inventories == null)
             throw new IllegalStateException("Enable scopedInventories() on ZeroBuilder first");
         return inventories;
+    }
+
+    public Particles particles() {
+        return services.particles();
     }
 
     public Recipes.Registry recipes() {
@@ -417,6 +423,11 @@ public final class ZeroRuntime {
      */
     private void closeEverything() {
         Throwable failure = null;
+        try {
+            services.closeParticles();
+        } catch (RuntimeException | Error closeFailure) {
+            failure = closeFailure;
+        }
         List<ZeroScope.Failure> scopeFailures = List.of();
         try {
             scopeFailures = scopes.closeAll();
@@ -501,6 +512,7 @@ public final class ZeroRuntime {
         container.registerSupplier(TextBackend.class, services::textBackend);
         container.registerSupplier(Messages.class, services::messages);
         container.registerSupplier(ItemRenderer.class, services::items);
+        container.registerSupplier(Particles.class, services::particles);
         container.registerSupplier(UiService.class, services::ui);
         container.registerSupplier(ExecutionService.class, services::execution);
         container.registerSupplier(SelectionService.class, services::selection);

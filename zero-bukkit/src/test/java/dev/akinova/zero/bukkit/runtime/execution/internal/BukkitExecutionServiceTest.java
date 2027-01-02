@@ -8,9 +8,7 @@ import dev.akinova.zero.bukkit.runtime.internal.BukkitRuntimeBackend;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.ZeroException;
 import dev.akinova.zero.kernel.runtime.spi.TaskHandle;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
@@ -295,20 +293,15 @@ class BukkitExecutionServiceTest {
     }
 
     @Test
-    void cancelledAndCompletedExecutionsAreRemovedFromTheTrackingSet()
-            throws ReflectiveOperationException {
-        TaskHandle cancelled = service.global().execute(() -> {});
+    void cancellingOneExecutionLeavesOtherWorkRunnable() {
+        AtomicBoolean ran = new AtomicBoolean();
+        TaskHandle cancelled = service.global().execute(() -> ran.set(true));
         cancelled.cancel();
-        service.global().execute(() -> {});
+        var completed = service.global().submit(() -> 42);
         server.getScheduler().performTicks(1);
-
-        assertThat(trackedTaskCount()).isZero();
-    }
-
-    private int trackedTaskCount() throws ReflectiveOperationException {
-        Field tasks = BukkitExecutionService.class.getDeclaredField("tasks");
-        tasks.setAccessible(true);
-        return ((Collection<?>) tasks.get(service)).size();
+        assertThat(ran).isFalse();
+        assertThat(cancelled.isCancelled()).isTrue();
+        assertThat(completed.isDone()).isTrue();
     }
 
     private boolean awaitCallback(CountDownLatch latch) throws InterruptedException {

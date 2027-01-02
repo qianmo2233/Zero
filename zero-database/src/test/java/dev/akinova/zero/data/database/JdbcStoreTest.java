@@ -31,6 +31,31 @@ class JdbcStoreTest {
     @TempDir Path directory;
 
     @Test
+    void pagesStartInsideTheOrderedWindow() {
+        ZeroDatabase db = database(source("pages.db"), false);
+        try (DataStore store = open(db, false)) {
+            db.migrations().scan(APP).run();
+            var repository = store.repository(Home.class);
+            for (int i = 1; i <= 5; i++) {
+                Home entity = new Home("p" + i, "home" + i, i, 1.0, true);
+                entity.id("id" + i);
+                repository.save(entity);
+            }
+            var window = repository.query().orderBy("id").offset(2).limit(2);
+            assertThat(window.count()).isEqualTo(5);
+            assertThat(window.page(0, 2).total()).isEqualTo(2);
+            assertThat(window.page(0, 2).content())
+                    .extracting(Home::id)
+                    .containsExactly("id3", "id4");
+            assertThat(window.page(1, 1).content()).extracting(Home::id).containsExactly("id4");
+            assertThat(window.page(1, 2).content()).isEmpty();
+            assertThat(repository.query().orderBy("id").offset(2).page(1, 2).content())
+                    .extracting(Home::id)
+                    .containsExactly("id5");
+        }
+    }
+
+    @Test
     void crudQueriesAndPushdownMatchTheSharedContract() throws Exception {
         SQLiteDataSource source = source("app.db");
         ZeroDatabase database = database(source, false);

@@ -1,5 +1,9 @@
 package com.example.zerodemo;
 
+import static dev.akinova.zero.api.particle.Particles.ring;
+
+import static org.bukkit.Particle.FLAME;
+
 import dev.akinova.zero.Zero;
 import dev.akinova.zero.api.item.Items;
 import dev.akinova.zero.kernel.command.annotation.Command;
@@ -7,6 +11,7 @@ import dev.akinova.zero.kernel.command.annotation.Sender;
 import dev.akinova.zero.kernel.command.annotation.Subcommand;
 import dev.akinova.zero.kernel.data.Repository;
 import dev.akinova.zero.kernel.text.Text;
+
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.inventory.ItemStack;
@@ -37,6 +42,8 @@ public final class SmokeCommand {
             throw new IllegalStateException("item rendering failed");
         }
         RecipeExamples.check(zero);
+        var center = org.bukkit.Bukkit.getWorlds().getFirst().getSpawnLocation();
+        zero.particles().play(center, ring(FLAME));
         int online = zero.selection().onlinePlayers().count();
         sender.sendMessage("ZERO-SMOKE OK selection=" + online);
         zero.logger().info("ZERO-SMOKE OK selection=" + online);
