@@ -1,6 +1,6 @@
 # Building and maintaining Zero
 
-Status: living document. Baseline: `0.12.0` (scoped inventories and machine bindings). Owner: maintainer.
+Status: living document. Baseline: `0.13.0` (particle effects and query pagination). Owner: maintainer.
 Review: every release and whenever the build, CI or branch workflow changes.
 
 This file is the single source of truth for **how the repository is built and changed**. Product
@@ -13,21 +13,21 @@ in [`COMPATIBILITY.md`](COMPATIBILITY.md); rule status lives in
 The build checks these constraints to the extent recorded in the [rule inventory](docs/architecture/rules.md).
 Exceptions require an ADR and an expiring debt entry.
 
-1. **Four layers and ten top-level modules.** The reactor lists ten modules: the eight library
+1. **Four layers and eleven top-level modules.** The reactor lists eleven modules: the nine library
    modules `zero-kernel`, `zero-api`, `zero-data`, `zero-database`, `zero-bukkit`, `zero-bootstrap`,
-   `zero-ultraft` and `zero-paper-platform`; the internal `zero-distribution` aggregator (which holds the
+   `zero-ultraft`, `zero-particle` and `zero-paper-platform`; the internal `zero-distribution` aggregator (which holds the
    `zero-paper` distribution); and `zero-qa`. The platform layer contains `zero-data`,
-   `zero-database` (optional and not shaded into core), `zero-ultraft`, `zero-bukkit` and `zero-paper-platform`;
+   `zero-database` (optional and not shaded into core), `zero-ultraft`, `zero-particle`, `zero-bukkit` and `zero-paper-platform`;
    `zero-bootstrap` is the composition root and `zero-paper-platform` depends on it.
    `zero-kernel` has no `paper-api` on its classpath, `zero-api` has no implementation module,
    and the `zero-bootstrap` **compile** classpath contains no implementation module (`ARCH-Z22`).
    The compile edges are `zero-paper-platform → zero-bootstrap, zero-kernel, zero-api, zero-data,
    zero-bukkit`; `zero-bootstrap → zero-kernel, zero-api`; `zero-bukkit → zero-kernel, zero-api,
    zero-data`; `zero-data → zero-kernel, zero-api`; `zero-api → zero-kernel`; and the optional
-   `zero-ultraft → zero-api, zero-kernel` and `zero-database → zero-kernel`. `zero-qa` sits outside the layers: it depends on the eight
+   `zero-particle → zero-api, zero-kernel`, `zero-ultraft → zero-api, zero-kernel` and `zero-database → zero-kernel`. `zero-qa` sits outside the layers: it depends on the nine
    library modules at runtime scope for the gates and coverage aggregation, carries the repository
    gates and ships no production classes.
-2. **Eight owned slices.** `runtime`, `command`, `config`, `text`, `item`, `data`, `ui`, `entry`.
+2. **Nine owned slices.** `runtime`, `command`, `config`, `text`, `item`, `data`, `ui`, `particle`, `entry`.
    A slice may import another slice's contract packages (its root package, `.spi` and declared
    subpackages such as `.annotation`); it may never import another slice's `.internal` package.
 3. **`.internal` is not public API.** Another slice may not import it; the composition root and the
@@ -46,11 +46,12 @@ Exceptions require an ADR and an expiring debt entry.
    `zero-bukkit` and `zero-paper-platform` modules. Direct Bukkit use by consumer plugins is always
    allowed; the rule
    constrains this library's layers, not its users.
-9. **Three published coordinates:** `dev.akinova:zero-paper`, which carries the Paper and Folia
+9. **Four published coordinates:** `dev.akinova:zero-paper`, which carries the Paper and Folia
    runtime backends and the composition root, and the optional
    `dev.akinova:zero-database`, which carries JDBC and MongoDB stores and explicit migrations.
    `dev.akinova:zero-ultraft` is a separate optional item extension (`zero-api`, `zero-kernel` and provided Paper).
-   Neither optional JAR is shaded into core. Plugins select database support through
+   `dev.akinova:zero-particle` provides animations (ADR-0032).
+   No optional JAR is shaded into core. Plugins select database support through
    `ZeroBuilder.dataBackend(...)` and supply their own drivers. Internal modules, `zero-qa` and
    the `zero-distribution` aggregator never deploy.
 10. **No baseline file.** A rule violation fails the build; exceptions are ADR + debt rows with an
@@ -89,10 +90,10 @@ python3 scripts/quickstart.py                     # export examples/hello-zero
 ```
 
 Use `verify` when the reactor includes the `zero-qa` gates. `zero-qa` runs the JaCoCo
-`report-aggregate` goal over the eight library modules and `CoverageGateTest` reads
+`report-aggregate` goal over the nine library modules and `CoverageGateTest` reads
 `target/site/jacoco-aggregate/jacoco.xml`, so integration tests in `zero-paper-platform` are
 attributed to `zero-bootstrap` instead of being invisible to it. The gate enforces aggregate line
-coverage ≥70% and per-module floors: kernel 75%, api 75%, data 55%, database 55%, ultraft 65%, bukkit 65%,
+coverage ≥70% and per-module floors: kernel 75%, api 75%, data 55%, database 55%, ultraft 65%, particle 65%, bukkit 65%,
 bootstrap 30%, paper-platform 50%. `-Dzero.coverage.skip=true` skips only that coverage test (it is
 the documented way to run the API index refresh on a clean tree). Standalone examples,
 the tutorial project and benchmarks have [separate build steps](CONTRIBUTING.md#sample-plugins-and-quick-start).
@@ -105,7 +106,7 @@ PAPER_JAR=/path/to/paper.jar ./scripts/paper-smoke.sh
 FOLIA_JAR=/path/to/folia.jar ./scripts/folia-smoke.sh
 ```
 
-The full scripts wait for `Done (`, send `zero-smoke`, require `ZERO-SMOKE OK` and a clean stop, and
+The full scripts wait for `Done (`, send `zero-smoke` and `particle-smoke`, require both success markers and a clean stop, and
 use ports 25577 (Paper) / 25578 (Folia) unless `SMOKE_PORT` overrides them. For the dependency
 SBOM/OSV scan, resolve the test graph and then run the scanner:
 
@@ -123,6 +124,7 @@ python3 scripts/supply-chain.py --scan
 | `zero-distribution/zero-paper/target/zero-paper-<version>.jar` | jar + shade |
 | `zero-distribution/zero-paper/target/zero-paper-<version>-sources.jar` / `-javadoc.jar` | source and Javadoc plugins |
 | `zero-distribution/zero-paper/.flattened-pom.xml` | flatten plugin (gitignored) |
+| `zero-particle/target/zero-particle-<version>.jar` / `-sources.jar` / `-javadoc.jar` | optional Zero Particle engine, source and API documentation |
 | `zero-ultraft/target/zero-ultraft-<version>.jar` / `-sources.jar` / `-javadoc.jar` | optional Ultraft binaries and API documentation |
 | `zero-database/target/zero-database-<version>.jar` / `-sources.jar` / `-javadoc.jar` | jar, source and Javadoc plugins for the optional coordinate |
 | `zero-database/.flattened-pom.xml` | flatten plugin (gitignored) |
@@ -141,7 +143,7 @@ python3 scripts/supply-chain.py --scan
 | Forbidden APIs, package names, resource paths, static state, file length, unassigned packages | `SourceRulesTest` (javac syntax tree) | `test` |
 | Contract package documentation, docs presence, ADR enumeration/template/dates, error catalog, debt expiry | `RepositoryPolicyTest` | `test` |
 | Kernel lane has no Paper | `KernelLaneTest` + CI | `test` |
-| Self-contained published POM, third-party-free JAR, size budget, platform isolation, driver-free optional database artifact | `PublishArtifactIT` (zero-paper, zero-ultraft and zero-database) | `verify` |
+| Self-contained published POM, third-party-free JAR, size budget, platform isolation, driver-free optional database artifact | `PublishArtifactIT` (zero-paper, zero-ultraft, zero-particle and zero-database) | `verify` |
 | Structure report | `StructureReportIT` | `verify` |
 | Formatting | Spotless | `verify` |
 | Public platform-type allowlist (fields, generics, arrays, superclasses; single-sourced with the API index) | `PlatformTypeAllowlistTest` | `test` |
@@ -156,7 +158,7 @@ python3 scripts/supply-chain.py --scan
 | Quick-start project and standalone samples | `scripts/quickstart.py` and example POMs | CI sample job |
 | Self-contained demo bundle and real Paper/Folia smoke | `scripts/paper-smoke.sh` / `scripts/folia-smoke.sh` (`--bundle-only` needs no server) | CI smoke jobs; real-server step needs the download secret |
 | Dependency SBOM and vulnerability scan | `scripts/supply-chain.py` | CI supply-chain job |
-| Documentation site build, type-check, internal links and generated type catalog (161 rows, nested types) | `Zero-Docs/website/scripts/sync-docs.mjs`, `Zero-Docs/website/scripts/check-export.mjs` + `next build` (`Zero-Docs/.github/workflows/docs.yml`) | Zero-Docs workflow |
+| Documentation site build, type-check, internal links and generated type catalog (181 rows, nested types) | `Zero-Docs/website/scripts/sync-docs.mjs`, `Zero-Docs/website/scripts/check-export.mjs` + `next build` (`Zero-Docs/.github/workflows/docs.yml`) | Zero-Docs workflow |
 | Structural pull request names a resolvable ADR | `.github/workflows/adr-check.yml` | `pull_request` |
 
 The detailed rule inventory and current status are in [`docs/architecture/rules.md`](docs/architecture/rules.md).
@@ -217,9 +219,9 @@ A change is done only when:
 - unit tests plus at least one integration test cover the slice;
 - error codes, documentation and the changelog are updated;
 - performance budgets (startup, JAR size, main-thread blocking) are unaffected;
-- the merged JaCoCo report covers the eight library modules and passes the aggregate threshold plus
+- the merged JaCoCo report covers the nine library modules and passes the aggregate threshold plus
   the per-module floors;
-- the published distributions (`zero-paper`, `zero-ultraft` and `zero-database`) build self-contained
+- the published distributions (`zero-paper`, `zero-particle`, `zero-ultraft` and `zero-database`) build self-contained
   artifacts and their artifact ITs pass;
 - when the documentation site changes, `pnpm build` (including the export and link checks) passes;
 - no new debt was added, or an ADR and an expiring debt row were added with it;

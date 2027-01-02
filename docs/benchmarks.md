@@ -1,6 +1,6 @@
 # Benchmarks
 
-Status: living record. Baseline: `0.12.0`. Owner: performance owner. Review: every release and
+Status: living record. Baseline: `0.13.0`. Owner: performance owner. Review: every release and
 whenever a start-up or per-call hot path changes.
 
 [StartupBenchmark.resolveAndClose](../zero-benchmarks/src/main/java/dev/akinova/zero/benchmarks/StartupBenchmark.java)
@@ -29,7 +29,7 @@ harness (the same commands CI uses):
 ```bash
 ./mvnw -B -ntp -DskipTests -Djacoco.skip=true install
 ./mvnw -B -ntp -f zero-benchmarks/pom.xml package
-java -jar zero-benchmarks/target/zero-benchmarks-0.12.0.jar StartupBenchmark.resolveAndClose \
+java -jar zero-benchmarks/target/zero-benchmarks-0.13.0.jar StartupBenchmark.resolveAndClose \
     -f 1 -wi 1 -i 1 -w 1s -r 1s
 ```
 
@@ -59,3 +59,33 @@ consumer plugin (`AUDIT-E2E OK stages=9`, `flush=ok`), and Folia passes the prob
 item (78/78), scope (20/20), data persistence and command open/close checks. These are correctness
 probes, not latency measurements. Real player and client interaction (dialogs, drag-and-drop and
 Folia region interaction) remains a manual check; see the release notes' known limitations.
+
+## Particle CPU probe
+
+Build the standalone suite after installing the matching Core and Zero Particle jars.
+
+```sh
+./mvnw -B -ntp -f zero-benchmarks/pom.xml clean package
+java -jar zero-benchmarks/target/zero-benchmarks-0.13.0.jar ParticleBenchmark -f 2 -wi 2 -i 3 -w 500ms -r 500ms -prof gc
+```
+
+This measures 256 Fibonacci samples, 256 vector integration steps and an isolated preview at
+frame 120. The preview reconstructs the active emission window and draws the current layers
+into a JMH consumer. Network delivery, visibility selection, tick scheduling and world collision
+costs need separate server measurements.
+
+Local source build on 2027-01-02, based on `9c9e9c1` with ADR-0032 applied. Apple M4 Max,
+macOS arm64, Temurin 25.0.3, JMH 1.37, two forks and six measurements per case using the
+command above. Errors are the confidence intervals reported by JMH.
+
+| Operation | Average time (µs/op) | Allocated bytes/op |
+| --- | ---: | ---: |
+| Sample 256 sphere points | 1.965 ± 0.053 | < 1 |
+| Integrate a vector for 256 steps | 1.389 ± 0.111 | 20,520 |
+| Reconstruct and sample frame 120 | 32.981 ± 1.552 | 223,448 |
+
+Previewing an arbitrary frame allocates a temporary simulation. For continuous animation, retain
+a playback and let it advance. On the same machine Paper 26.3 build 258 and Folia 26.3 build 31
+completed the console smoke flow with no connected players. Both verified a distant target hit
+on the entity executor, a cancelled animation and an unresolved sweep in an unloaded chunk.
+Those runs establish behavior only. Check player-visible density and packet load separately.

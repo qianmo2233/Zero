@@ -1,6 +1,6 @@
 # Zero Ultraft demo
 
-Build with JDK 25 from the Zero repository root. This example uses the two local 0.12.0 artifacts.
+Build with JDK 25 from the Zero repository root. This example uses the two local 0.13.0 artifacts.
 
 ```bash
 ./mvnw -B -ntp clean install -P relocation

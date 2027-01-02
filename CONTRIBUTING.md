@@ -49,9 +49,9 @@ then run the full gate before review.
 | Format | `./mvnw spotless:apply` | Spotless 3.12.0 with google-java-format 1.32.0 AOSP (100 columns); inspect the diff |
 
 `verify` is required on a clean checkout. Earlier modules write JaCoCo execution data at `verify`,
-and `zero-qa` merges the **eight library modules** with `report-aggregate` before `CoverageGateTest`
+and `zero-qa` merges the **nine library modules** with `report-aggregate` before `CoverageGateTest`
 runs. That gate enforces aggregate line coverage ≥70% plus per-module floors: kernel 75%, api 75%,
-data 55%, database 55%, ultraft 65%, bukkit 65%, bootstrap 30%, paper-platform 50%. The merged report attributes
+data 55%, database 55%, ultraft 65%, particle 65%, bukkit 65%, bootstrap 30%, paper-platform 50%. The merged report attributes
 the integration tests in `zero-paper-platform` to `zero-bootstrap`. A root `test` run can miss
 these reports or reuse old ones. Add `-Dzero.coverage.skip=true` only when a standalone gate run
 must not evaluate coverage (for example the API-index refresh); do not use it as a substitute for
@@ -84,9 +84,9 @@ lifecycle and thread contract, and a place in a contract package.
    git diff -- compatibility/api-index.json
    ```
 
-   `typeCount` is the sum of top-level and nested types. Budgets are **118 top-level types**
-   and **43 nested public types** (ADR-0030). The
-   `0.12.0` index contains 118 top-level + 43 nested = 161 types. `ApiIndexTest` rejects public
+   `typeCount` is the sum of top-level and nested types. Budgets are **132 top-level types**
+   and **49 nested public types** (ADR-0032). The
+   `0.13.0` index contains 132 top-level + 49 nested = 181 types. `ApiIndexTest` rejects public
    types in unassigned packages and requires Javadoc and `@since` for nested types too.
 3. Assign any new type to exactly one catalog in `apiCatalogs` in
    [`website/docs.config.mjs`](https://github.com/qianmo2233/Zero-Docs/blob/main/website/docs.config.mjs). The sync script generates the catalog
@@ -101,7 +101,7 @@ lifecycle and thread contract, and a place in a contract package.
 
 ### Sample plugins and quick start
 
-The four standalone examples and the [benchmarks](zero-benchmarks/README.md) build separately
+The five standalone examples and the [benchmarks](zero-benchmarks/README.md) build separately
 against the installed artifact. This sequence mirrors the CI sample job:
 
 ```bash
@@ -110,6 +110,7 @@ against the installed artifact. This sequence mirrors the CI sample job:
 ./mvnw -B -ntp -f examples/zero-demo/pom.xml package
 ./mvnw -B -ntp -f examples/zero-demo-libraries/pom.xml package
 ./mvnw -B -ntp -f examples/zero-ultraft/pom.xml package
+./mvnw -B -ntp -f examples/zero-particle/pom.xml package
 python3 scripts/quickstart.py
 hello_dir="$(mktemp -d)"
 unzip -q target/hello-zero.zip -d "$hello_dir"
@@ -192,7 +193,7 @@ Fill in [`.github/pull_request_template.md`](.github/pull_request_template.md). 
 - confirm no `.internal` type entered a public signature;
 - confirm no new platform type, `Bukkit.*` call, static mutable state, `ThreadLocal`, package-name
   string, relative resource path or `ServiceLoader`;
-- confirm no new runtime dependency or published-POM change, and that all three published coordinates
+- confirm no new runtime dependency or published-POM change, and that all four published coordinates
   (when affected) still build self-contained artifacts;
 - list the commands you ran and their actual results (counts, not "tests pass");
 - update the error catalog, docs, changelog and release notes when behaviour changes.
