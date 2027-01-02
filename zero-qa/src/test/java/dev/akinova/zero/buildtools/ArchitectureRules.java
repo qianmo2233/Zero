@@ -44,7 +44,8 @@ public final class ArchitectureRules {
                         ZERO + ".data..",
                         ZERO + ".bukkit..",
                         ZERO + ".platform..",
-                        ZERO + ".ultraft..")
+                        ZERO + ".ultraft..",
+                        ZERO + ".particle..")
                 .layer("bootstrap")
                 .definedBy(ZERO, ZERO + ".bootstrap..")
                 .whereLayer("kernel")
@@ -120,7 +121,8 @@ public final class ArchitectureRules {
                         ZERO + ".data..",
                         ZERO + ".bukkit..",
                         ZERO + ".platform..",
-                        ZERO + ".ultraft..");
+                        ZERO + ".ultraft..",
+                        ZERO + ".particle..");
     }
 
     public static ArchRule bannedPackageNames() {

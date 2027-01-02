@@ -96,10 +96,30 @@ smoke_verify_bundle() {
     echo "[smoke] verified self-contained bundle $bundle (${size} bytes)"
 }
 
-# No-secret self-check: build and validate the self-contained bundle without a server JAR.
+# Compile against the local build, then verify both artifacts use the same relocation prefix.
+smoke_build_particles() {
+    local bundle="$ROOT/examples/zero-particle/target/particle-demo-1.0.0.jar"
+    "$ROOT/mvnw" -B -ntp -f "$ROOT/examples/zero-particle/pom.xml" clean package >&2 || return 1
+    local entries expected
+    entries="$(jar --list --file "$bundle")" || return 1
+    for expected in \
+        "plugin.yml" \
+        "com/example/particles/ParticleDemo.class" \
+        "com/example/libs/particledemo/zero/Zero.class" \
+        "com/example/libs/particledemo/zero/particle/ZeroParticle.class"; do
+        if ! grep -Fxq "$expected" <<< "$entries"; then
+            echo "[smoke] relocated particle demo is missing $expected" >&2
+            return 1
+        fi
+    done
+    echo "[smoke] verified relocated particle demo $bundle" >&2
+}
+
+# No-secret self-check: build and validate both plugins without a server JAR.
 smoke_bundle_only() {
     local output="${SMOKE_BUNDLE:-$ROOT/target/smoke/zero-demo-local.jar}"
-    smoke_build_bundle "$output"
+    smoke_build_bundle "$output" || return 1
+    smoke_build_particles
 }
 
 smoke_pid_alive() {
@@ -154,6 +174,9 @@ smoke_run_server() {
     # everything under the bundle output path.
     smoke_build_bundle "$bundle" || return 1
 
+    local particles="$ROOT/examples/zero-particle/target/particle-demo-1.0.0.jar"
+    smoke_build_particles || return 1
+
     # Keep the Paperclip cache, extracted server and libraries between runs so a retry does not
     # download the server again; reset only plugins, worlds and generated configuration.
     mkdir -p "$server_dir"
@@ -161,6 +184,7 @@ smoke_run_server() {
         "$server_dir/world_the_end" "$server_dir/logs" "$server_dir/config"
     mkdir -p "$server_dir/plugins/ZeroDemo/messages"
     cp "$bundle" "$server_dir/plugins/zero-demo-local.jar"
+    cp "$particles" "$server_dir/plugins/zero-particle-local.jar"
     cp "$ROOT"/examples/zero-demo/src/main/resources/messages/*.yml "$server_dir/plugins/ZeroDemo/messages/"
     printf 'eula=true\n' > "$server_dir/eula.txt"
     local port="${SMOKE_PORT:-}"
@@ -184,14 +208,16 @@ PROPS
     rm -f "$fifo"
     mkfifo "$fifo" || return 1
     exec 3<>"$fifo"
-    ( cd "$server_dir" && exec java -Xms512M -Xmx1G -jar "$server_jar" --nogui <&3 >"$log" 2>&1 ) &
+    ( cd "$server_dir" && exec java -Dzero.smoke.particles=true -Xms512M -Xmx1G -jar "$server_jar" --nogui <&3 >"$log" 2>&1 ) &
     pid=$!
 
     if smoke_wait_for "$log" "Done (" "$ready_timeout" "$pid" "server readiness (Done ()"; then
         echo "[smoke] $kind server is ready; sending zero-smoke" >&2
         printf 'zero-smoke\n' >&3
-        if smoke_wait_for "$log" "ZERO-SMOKE OK" "$command_timeout" "$pid" "ZERO-SMOKE OK"; then
-            echo "[smoke] ZERO-SMOKE OK observed; stopping the server" >&2
+        printf 'particle-smoke\n' >&3
+        if smoke_wait_for "$log" "ZERO-SMOKE OK" "$command_timeout" "$pid" "ZERO-SMOKE OK" &&
+           smoke_wait_for "$log" "ZERO-PARTICLE OK" "$command_timeout" "$pid" "ZERO-PARTICLE OK"; then
+            echo "[smoke] ZERO-SMOKE OK and ZERO-PARTICLE OK observed; stopping the server" >&2
             printf 'stop\n' >&3
             ( sleep "$stop_timeout"; smoke_pid_alive "$pid" && kill -9 "$pid" 2>/dev/null || true ) &
             watchdog=$!

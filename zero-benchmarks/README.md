@@ -1,7 +1,7 @@
 # Benchmarks
 
 The standalone [JMH project](pom.xml) compiles against the locally installed `zero-paper`
-artifact. It is not part of the Maven reactor and does not ship.
+and `zero-particle` artifacts. It is not part of the Maven reactor and does not ship.
 
 - [StartupBenchmark](src/main/java/dev/akinova/zero/benchmarks/StartupBenchmark.java) measures
   container construction, resolution of three components and close. It is a container
@@ -16,3 +16,7 @@ artifact. It is not part of the Maven reactor and does not ship.
 
 Follow the [build commands, smoke parameters and baseline](../docs/benchmarks.md) from the
 repository root. Record the JVM, machine, flags and tested revision when comparing results.
+
+[ParticleBenchmark](src/main/java/dev/akinova/zero/benchmarks/ParticleBenchmark.java) uses the matching
+locally installed Zero Particle artifact and Paper API in the standalone benchmark runner. Select
+`ParticleBenchmark` to measure sphere sampling, vector integration and frame reconstruction.

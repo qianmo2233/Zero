@@ -28,6 +28,8 @@ public final class PlatformTypes {
                     "org.bukkit.World",
                     "org.bukkit.entity.Entity",
                     "org.bukkit.Material",
+                    "org.bukkit.Particle",
+                    "org.bukkit.Color",
                     "org.bukkit.enchantments.Enchantment",
                     "org.bukkit.NamespacedKey",
                     "org.bukkit.plugin.Plugin",

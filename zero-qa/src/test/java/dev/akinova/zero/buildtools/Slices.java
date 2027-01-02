@@ -2,7 +2,7 @@ package dev.akinova.zero.buildtools;
 
 import java.util.List;
 
-/** Maps a Java package to the eight owned slices used by the architecture and structure gates. */
+/** Maps a Java package to the nine owned slices used by the architecture and structure gates. */
 public final class Slices {
 
     public static final String ENTRY = "entry";
@@ -10,7 +10,7 @@ public final class Slices {
 
     /** Slices that own an {@code internal} package; entry is handled separately. */
     public static final List<String> OWNED =
-            List.of("runtime", "command", "config", "text", "item", "data", "ui");
+            List.of("runtime", "command", "config", "text", "item", "data", "ui", "particle");
 
     private static final String ROOT = "dev.akinova.zero";
 
@@ -37,6 +37,7 @@ public final class Slices {
                 yield parts.length >= 2 && OWNED.contains(parts[1]) ? parts[1] : UNASSIGNED;
             }
             case "data" -> "data";
+            case "particle" -> "particle";
             case "ultraft" -> "item";
             case "platform" -> platformSlice(parts);
             default -> UNASSIGNED;
@@ -74,7 +75,7 @@ public final class Slices {
         return switch (first) {
             case "kernel" -> "kernel";
             case "api" -> "api";
-            case "data", "bukkit", "platform", "ultraft" -> "platform";
+            case "data", "bukkit", "platform", "ultraft", "particle" -> "platform";
             default -> UNASSIGNED;
         };
     }

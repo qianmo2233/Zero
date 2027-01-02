@@ -142,7 +142,7 @@ class CiWorkflowPolicyTest {
         Path supplyChain = RepoLayout.root().resolve("scripts/supply-chain.py");
         assertThat(supplyChain).isRegularFile();
         String script = Files.readString(supplyChain, StandardCharsets.UTF_8);
-        for (String module : List.of("zero-database", "zero-ultraft")) {
+        for (String module : List.of("zero-database", "zero-ultraft", "zero-particle")) {
             assertThat(script).contains(module + "/target/dependencies.txt");
         }
         assertThat(script)
