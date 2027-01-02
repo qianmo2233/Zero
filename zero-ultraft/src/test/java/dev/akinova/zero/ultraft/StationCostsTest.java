@@ -25,9 +25,11 @@ class StationCostsTest {
         CUSTOM
     }
 
+    private static org.bukkit.entity.Player actor;
+
     @BeforeAll
     static void start() {
-        MockBukkit.mock();
+        actor = MockBukkit.mock().addPlayer();
     }
 
     @AfterAll
@@ -101,7 +103,7 @@ class StationCostsTest {
         Recipes.Active recipe = active(b.build());
         assertThat(recipe.spec().kind()).isEqualTo(kind);
         ItemStack original = ingredient.clone();
-        var craft = Craft.compute(recipe, null, null, inputs, recipe.result());
+        var craft = Craft.compute(recipe, null, actor, inputs, recipe.result());
         assertThat(craft).as("%s %s", kind, strategy).isNotNull();
         ItemStack rest = craft.remaining()[index];
         switch (strategy) {
@@ -132,7 +134,7 @@ class StationCostsTest {
         grid[8] = new ItemStack(IRON_AXE);
         var named = new ItemStack(DIAMOND_AXE);
         named.editMeta(meta -> meta.displayName(net.kyori.adventure.text.Component.text("Ruby")));
-        var craft = Craft.compute(recipe, null, null, grid, named);
+        var craft = Craft.compute(recipe, null, actor, grid, named);
         assertThat(craft.output()).isEqualTo(named);
         assertThat(craft.remaining()[5]).isEqualTo(new ItemStack(FLINT));
         assertThat(craft.remaining()[8]).isNull();
@@ -161,7 +163,7 @@ class StationCostsTest {
             new ItemStack(POTION), new ItemStack(SPLASH_POTION), null, new ItemStack(FLINT, 5), null
         };
         var batch =
-                Brewing.plan(
+                UltraftTest.brewingPlan(
                         List.of(regular, splash),
                         null,
                         slots,

@@ -3,6 +3,7 @@ package dev.akinova.zero.ultraft;
 import dev.akinova.zero.api.item.*;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.*;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -15,12 +16,13 @@ record Policy(
         BiFunction<Player, CraftContext, ItemStack> playerOutput,
         Predicate<CraftContext> machine,
         Function<CraftContext, ItemStack> machineOutput,
-        Recipes.Ingredient fixed)
+        Recipes.Ingredient fixed,
+        Targets targets,
+        UUID version)
         implements Recipes.Rules {
     @Override
     public Policy bind(ItemRenderer renderer) {
-        if (fixed == null) return this;
-        ItemStack compiled = fixed.render(renderer);
+        ItemStack compiled = fixed == null ? null : fixed.render(renderer);
         return new Policy(
                 costs,
                 condition,
@@ -28,22 +30,28 @@ record Policy(
                 output,
                 playerOutput,
                 machine,
-                ctx -> compiled.clone(),
-                null);
+                compiled == null ? machineOutput : ctx -> compiled.clone(),
+                null,
+                targets,
+                UUID.randomUUID());
+    }
+
+    // Determine eligibility before invoking any result or consumption callback.
+    boolean allowed(CraftContext ctx) {
+        if (ctx.player().isPresent()) {
+            return condition.test(ctx)
+                    && (player == null || player.test(ctx.player().orElseThrow()));
+        }
+        if (machine == null && (!ctx.machineDefault() || player != null || playerOutput != null))
+            return false;
+        return condition.test(ctx) && (machine == null || machine.test(ctx));
     }
 
     ItemStack product(CraftContext ctx) {
-        if (!condition.test(ctx)) return null;
-        Player actor = ctx.player().orElse(null);
-        if (actor == null) {
-            if (machine != null) {
-                if (!machine.test(ctx)) return null;
-                if (machineOutput != null) return machineOutput.apply(ctx);
-            } else if (player != null || playerOutput != null) return null;
-        } else {
-            if (player != null && !player.test(actor)) return null;
-            if (playerOutput != null) return playerOutput.apply(actor, ctx);
-        }
+        if (!allowed(ctx)) return null;
+        if (ctx.player().isPresent()) {
+            if (playerOutput != null) return playerOutput.apply(ctx.player().orElseThrow(), ctx);
+        } else if (machineOutput != null) return machineOutput.apply(ctx);
         return output.apply(ctx);
     }
 }

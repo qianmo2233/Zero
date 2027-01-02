@@ -3,6 +3,7 @@ package dev.akinova.zero.ultraft;
 import dev.akinova.zero.api.item.Recipes;
 import java.util.*;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.block.*;
 import org.bukkit.event.*;
 import org.bukkit.event.block.*;
@@ -17,61 +18,147 @@ final class EquipmentStations implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void cook(BlockCookEvent event) {
-        Recipes.Active active = stations.find(event.getRecipe());
-        if (active == null) return;
+    public void smelting(FurnaceStartSmeltEvent event) {
+        begin(event, event.getRecipe(), event::setTotalCookTime);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void cooking(CampfireStartEvent event) {
+        begin(event, event.getRecipe(), event::setTotalCookTime);
+    }
+
+    private void begin(
+            InventoryBlockStartEvent event,
+            CookingRecipe<?> nativeRecipe,
+            java.util.function.IntConsumer time) {
         Block block = event.getBlock();
         try {
-            var craft =
-                    Craft.compute(
-                            active,
-                            block.getWorld(),
-                            null,
-                            new ItemStack[] {event.getSource()},
-                            event.getResult());
-            if (active.spec().kind() == Recipes.Kind.CAMPFIRE) {
-                // Paper clears and ejects exactly the slot whose source was supplied. Never
-                // guess an index by comparing stacks: several slots can finish in one tick.
-                if (craft == null) {
-                    event.setResult(event.getSource().clone());
-                    return;
-                }
+            if (!(block.getState() instanceof TileState first)) return;
+            int slot = first instanceof Campfire fire ? Campfires.free(fire) : 0;
+            if (slot < 0) return;
+            if (!stations.relevant(first, nativeRecipe.getKey())
+                    && !stations.work.present(first, slot)) return;
+            var input = new ItemStack[] {event.getSource().clone()};
+            if (first instanceof Campfire) input[0].setAmount(1);
+            var selected = stations.select(first, nativeRecipe.getKey(), input);
+            TileState tile = (TileState) block.getState();
+            if (selected == Selection.PASS && !stations.work.present(tile, slot)) return;
+            if (selected == Selection.OTHER_DEVICE
+                    && stations.originals.original(nativeRecipe)
+                            instanceof CookingRecipe<?> other) {
+                time.accept(other.getCookingTime());
+                selected = Selection.PASS;
+            }
+            boolean allowed = stations.work.start(tile, slot, selected, input);
+            if (!tile.update(false, false))
+                throw new IllegalStateException("Could not start cooking");
+            if (allowed) time.accept(selected.active().spec().ticks());
+        } catch (RuntimeException ex) {
+            stations.failed("start cooking", ex);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void cook(BlockCookEvent event) {
+        Block block = event.getBlock();
+        boolean campfire =
+                block.getType() == Material.CAMPFIRE || block.getType() == Material.SOUL_CAMPFIRE;
+        try {
+            if (!(block.getState() instanceof TileState first)) return;
+            var nativeKey = event.getRecipe() == null ? null : event.getRecipe().getKey();
+            int slot =
+                    first instanceof Campfire fire
+                            ? Campfires.finished(fire, event.getSource())
+                            : 0;
+            if (slot < 0) {
+                if (stations.relevant(first, nativeKey)) event.setResult(event.getSource().clone());
+                return;
+            }
+            if (nativeKey == null) nativeKey = stations.work.startedKey(first, slot);
+            if (!stations.relevant(first, nativeKey) && !stations.work.present(first, slot)) return;
+            var input = new ItemStack[] {event.getSource().clone()};
+            var selected = stations.select(first, nativeKey, input);
+            TileState tile = (TileState) block.getState();
+            if (selected == Selection.PASS && !stations.work.present(tile, slot)) return;
+            if (selected == Selection.OTHER_DEVICE
+                    && !stations.work.present(tile, slot)
+                    && stations.originals.original(event.getRecipe())
+                            instanceof CookingRecipe<?> other) {
+                event.setResult(other.getResult());
+                return;
+            }
+            if (campfire) event.setResult(input[0].clone());
+            else event.setCancelled(true);
+            if (!stations.work.finish(tile, slot, selected, input)) {
+                tile.update(false, false);
+                return;
+            }
+            Craft craft = selected.compute(input, selected.active().result());
+            if (!selected.unchanged(stations, stations.machines.read(block))) return;
+            if (craft == null) {
+                tile.update(false, false);
+                return;
+            }
+            if (campfire) {
+                if (!tile.update(false, false)) return;
                 event.setResult(craft.output());
                 Location above = block.getLocation().add(.5, 1, .5);
                 if (craft.remaining()[0] != null) drop(above, craft.remaining()[0]);
                 craft.overflow().forEach(stack -> drop(above, stack));
                 return;
             }
-            event.setCancelled(true);
-            if (craft == null || !(block.getState() instanceof Furnace furnace)) return;
+            if (!(tile instanceof Furnace furnace)) return;
             FurnaceInventory inventory = furnace.getSnapshotInventory();
-            if (!event.getSource().equals(inventory.getSmelting())) return;
+            if (!input[0].equals(inventory.getSmelting())) return;
             var result = new ItemStack[] {Stock.copy(inventory.getResult())};
             if (Stock.insert(result, craft.output(), inventory.getMaxStackSize()) != 0) return;
             inventory.setSmelting(craft.remaining()[0]);
             inventory.setResult(result[0]);
-            CookingRecipe<?> recipe = event.getRecipe();
-            furnace.setRecipeUsedCount(recipe, furnace.getRecipeUsedCount(recipe.getKey()) + 1);
+            var recipe = stations.plugin.getServer().getRecipe(selected.key());
+            if (!(recipe instanceof CookingRecipe<?> cooking)) return;
+            furnace.setRecipeUsedCount(cooking, furnace.getRecipeUsedCount(selected.key()) + 1);
             furnace.setCookTime((short) 0);
             if (furnace.update(false, false))
                 craft.overflow().forEach(item -> drop(block.getLocation().add(.5, 1, .5), item));
         } catch (RuntimeException ex) {
-            event.setCancelled(true);
+            if (campfire) event.setResult(event.getSource().clone());
+            else event.setCancelled(true);
             stations.failed("cooking", ex);
         }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void automatic(CrafterCraftEvent event) {
-        var active = stations.find(event.getRecipe());
-        if (active == null) return;
-        event.setCancelled(true);
         Block block = event.getBlock();
         try {
             if (!(block.getState() instanceof Crafter crafter)) return;
+            var nativeKey = event.getRecipe().getKey();
+            if (!stations.relevant(crafter, nativeKey)) return;
             Inventory source = crafter.getInventory();
             ItemStack[] before = Stock.copy(source.getContents());
-            var craft = Craft.compute(active, block.getWorld(), null, before, event.getResult());
+            var selected = stations.select(crafter, nativeKey, before);
+            if (selected == Selection.PASS) return;
+            event.setCancelled(true);
+            if (selected == Selection.OTHER_DEVICE) {
+                var original = stations.originals.original(event.getRecipe());
+                if (original != null) {
+                    event.setResult(original.getResult());
+                    event.setCancelled(false);
+                }
+                return;
+            }
+            if (selected == Selection.DENY) return;
+            ItemStack base =
+                    selected.key().equals(nativeKey)
+                            ? event.getResult()
+                            : selected.active().result();
+            if (!selected.key().equals(nativeKey)
+                    && selected.active().spec().kind() == Recipes.Kind.TRANSMUTE) {
+                for (int i = 0; i < before.length; i++)
+                    if (selected.slots()[i] == 'A')
+                        base = before[i].asOne().withType(base.getType());
+            }
+            var craft = selected.compute(before, base);
             if (craft == null) return;
             String direction =
                     ((org.bukkit.block.data.type.Crafter) block.getBlockData())
@@ -111,12 +198,15 @@ final class EquipmentStations implements Listener {
             if (destination != null
                     && !Arrays.equals(original, Stock.copy(destination.getStorageContents())))
                 return;
+            var current = stations.machines.read(block);
+            if (!selected.unchanged(stations, current) || !selected.allowed(before)) return;
             writeChanges(source, before, craft.remaining());
             if (destination != null) writeChanges(destination, original, target);
             Location mouth =
                     block.getLocation().add(.5, .5, .5).add(face.getDirection().multiply(.75));
             eject.forEach(stack -> drop(mouth, stack));
         } catch (RuntimeException ex) {
+            event.setCancelled(true);
             stations.failed("automatic craft", ex);
         }
     }

@@ -26,6 +26,8 @@ public final class UltraftDemo extends ZeroPlugin {
                 Ultraft.shapeless()
                         .ingredient(Material.FLINT).consume(4)
                         .ingredient(Material.STICK).keep()
+                        .bindType(Material.CRAFTER)
+                        .automation(machine -> {})
                         .result(Items.builder(Material.ARROW)
                                 .name(Text.of(zero.messages().key("seasonal")))
                                 .build())
