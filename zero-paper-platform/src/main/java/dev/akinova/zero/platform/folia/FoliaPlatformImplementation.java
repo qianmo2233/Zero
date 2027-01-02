@@ -6,6 +6,8 @@ import dev.akinova.zero.api.config.spi.ConfigBinder;
 import dev.akinova.zero.api.entry.Platform;
 import dev.akinova.zero.api.item.ItemMarker;
 import dev.akinova.zero.api.item.Recipes;
+import dev.akinova.zero.api.item.ScopedInventory;
+import dev.akinova.zero.api.item.spi.InventoryStore;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.runtime.Scheduler;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
@@ -24,6 +26,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
@@ -91,6 +94,14 @@ final class FoliaPlatformImplementation implements Platform {
     @Override
     public Recipes.Registry recipes(ItemRenderer items, Recipes.Extension extension) {
         return delegate.recipes(items, extension);
+    }
+
+    @Override
+    public ScopedInventory.Backend scopedInventories(
+            Path directory,
+            Optional<InventoryStore> store,
+            Consumer<ScopedInventory.RecoveryFailure> handler) {
+        return delegate.scopedInventories(directory, store, handler);
     }
 
     @Override

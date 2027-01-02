@@ -8,6 +8,8 @@ import dev.akinova.zero.api.item.*;
 import java.util.*;
 import org.bukkit.*;
 import org.bukkit.block.Block;
+import org.bukkit.block.BrewingStand;
+import org.bukkit.block.Campfire;
 import org.bukkit.event.block.*;
 import org.bukkit.event.inventory.*;
 import org.bukkit.inventory.*;
@@ -30,6 +32,7 @@ class StationEventTest {
         plugin = MockBukkit.createMockPlugin();
         key = new NamespacedKey(plugin, "test");
         block = server.addSimpleWorld("world").getBlockAt(0, 64, 0);
+        block.getChunk().load();
         stations = new Stations(plugin, live);
     }
 
@@ -139,7 +142,9 @@ class StationEventTest {
 
     @Test
     void brewingEventUsesOneSharedCost() {
-        var inv = new BrewerInventoryMock(null);
+        block.setType(BREWING_STAND);
+        var stand = (BrewingStand) block.getState();
+        var inv = stand.getSnapshotInventory();
         inv.setContents(
                 new ItemStack[] {
                     stack(POTION),
@@ -148,17 +153,27 @@ class StationEventTest {
                     new ItemStack(EMERALD, 3),
                     stack(BLAZE_POWDER)
                 });
-        var e = new BrewEvent(block, inv, List.of(stack(GLASS_BOTTLE), stack(GLASS_BOTTLE)), 10);
+        stand.update(false, false);
+        var e =
+                new BrewEvent(
+                        block,
+                        stand.getInventory(),
+                        List.of(stack(GLASS_BOTTLE), stack(GLASS_BOTTLE)),
+                        10);
         live.put(
                 key,
                 active(
                         Ultraft.brewing()
+                                .automation(m -> {})
                                 .ingredient(POTION)
                                 .ingredient(EMERALD)
                                 .consume(2)
                                 .result(GLASS_BOTTLE)
                                 .build()));
-        new Brewing(stations).brew(e);
+        var listener = new Brewing(stations);
+        listener.start(new BrewingStartEvent(block, inv.getIngredient(), 400));
+        listener.brew(e);
+        inv = ((BrewingStand) block.getState()).getInventory();
         assertThat(e.isCancelled()).isTrue();
         assertThat(inv.getIngredient().getAmount()).isOne();
         assertThat(inv.getItem(0).getType()).isEqualTo(GLASS_BOTTLE);
@@ -166,6 +181,7 @@ class StationEventTest {
 
     @Test
     void campfireResolvesFromEventSourceAndRejectsForbiddenAutomation() {
+        block.setType(CAMPFIRE);
         var recipe = new CampfireRecipe(key, stack(IRON_INGOT), IRON_ORE, 0, 60);
         var e = new BlockCookEvent(block, stack(IRON_ORE), stack(IRON_INGOT), recipe);
         var listener = new EquipmentStations(stations);
@@ -174,12 +190,27 @@ class StationEventTest {
                         .ingredient(IRON_ORE)
                         .result(IRON_INGOT)
                         .dynamicResult(c -> stack(DIAMOND));
-        live.put(key, active(builder.build()));
+        var enabled = active(builder.automation(m -> {}).build());
+        live.put(key, enabled);
+        listener.cooking(new CampfireStartEvent(block, stack(IRON_ORE), recipe));
+        var fire = (Campfire) block.getState();
+        fire.setItem(0, new org.mockbukkit.mockbukkit.inventory.ItemStackMock(IRON_ORE));
+        fire.setCookTimeTotal(0, 60);
+        fire.setCookTime(0, 60);
+        fire.update(false, false);
         listener.cook(e);
         assertThat(e.getResult().getType()).isEqualTo(DIAMOND);
-        live.put(key, active(builder.requirePlayer(p -> true).build()));
+        live.put(
+                key,
+                active(
+                        Ultraft.campfire()
+                                .ingredient(IRON_ORE)
+                                .result(IRON_INGOT)
+                                .requirePlayer(p -> true)
+                                .build()));
         listener.cook(e);
         assertThat(e.getResult()).isEqualTo(e.getSource());
+        block.setType(FURNACE);
         var smelt =
                 new FurnaceSmeltEvent(
                         block,

@@ -3,9 +3,11 @@ package dev.akinova.zero;
 import dev.akinova.zero.api.entry.Platform;
 import dev.akinova.zero.api.entry.PlatformFactory;
 import dev.akinova.zero.api.item.Recipes;
+import dev.akinova.zero.api.item.ScopedInventory;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.runtime.ReloadReport;
 import dev.akinova.zero.api.runtime.Scheduler;
+import dev.akinova.zero.api.runtime.execution.Execution;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
 import dev.akinova.zero.api.runtime.listener.ZeroListener;
 import dev.akinova.zero.api.runtime.scope.ZeroScope;
@@ -20,6 +22,7 @@ import dev.akinova.zero.kernel.data.Entity;
 import dev.akinova.zero.kernel.data.Repository;
 import java.util.Objects;
 import java.util.logging.Logger;
+import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -44,6 +47,24 @@ import org.bukkit.plugin.java.JavaPlugin;
  * @since 0.1.0
  */
 public final class Zero {
+    /**
+     * Begins a player inventory request. Open on the global thread.
+     *
+     * @since 0.12.0
+     */
+    public ScopedInventory.Builder inventory(Player player) {
+        return runtime.inventories().inventory(player);
+    }
+
+    /**
+     * Retries this owner's pending inventory recovery without opening a new session.
+     *
+     * @since 0.12.0
+     */
+    public Execution<Boolean> retryInventoryRecovery(Player player) {
+        return runtime.inventories().retryInventoryRecovery(player);
+    }
+
     /**
      * Returns the plugin-owned recipe registry. Call on the global thread. Registrations survive
      * configuration reloads unless opted in and are removed on close.

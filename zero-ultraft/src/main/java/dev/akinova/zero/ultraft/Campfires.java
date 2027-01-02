@@ -2,21 +2,36 @@ package dev.akinova.zero.ultraft;
 
 import dev.akinova.zero.api.item.Recipes;
 import org.bukkit.GameMode;
+import org.bukkit.NamespacedKey;
 import org.bukkit.block.Campfire;
 import org.bukkit.event.*;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;
 
-/**
- * The vanilla insertion path always takes one. Store a larger batch in the real cooking slot, so
- * chunk saves and block destruction retain the complete input without a separate ledger.
- */
+/** Larger charges live in the real cooking slot, including across chunk saves. */
 final class Campfires implements Listener {
     private final Stations stations;
 
     Campfires(Stations stations) {
         this.stations = stations;
+    }
+
+    static int free(Campfire fire) {
+        for (int i = 0; i < fire.getSize(); i++) if (Stock.empty(fire.getItem(i))) return i;
+        return -1;
+    }
+
+    // BlockCookEvent has no slot index. Require a unique due slot, never guess by material.
+    static int finished(Campfire fire, ItemStack source) {
+        int due = -1;
+        for (int i = 0; i < fire.getSize(); i++) {
+            if (fire.getCookTime(i) < fire.getCookTimeTotal(i) || !source.equals(fire.getItem(i)))
+                continue;
+            if (due >= 0) return -1;
+            due = i;
+        }
+        return due;
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -28,41 +43,57 @@ final class Campfires implements Listener {
                         instanceof org.bukkit.block.data.type.Campfire)
                 || Stock.empty(event.getItem())
                 || event.getPlayer().isSneaking()) return;
-        ItemStack held = event.getItem();
-        Recipes.Active match = null;
-        for (var active : stations.recipes.values()) {
-            if (active.spec().kind() != Recipes.Kind.CAMPFIRE
-                    || !active.matchers().get('A').test(held)) continue;
-            if (match != null) {
+        try {
+            var block = event.getClickedBlock();
+            ItemStack held = event.getItem();
+            // Vanilla inserts one. Intercept only custom charges that require more than one.
+            NamespacedKey candidate = null;
+            for (var entry : stations.recipes.entrySet()) {
+                var active = entry.getValue();
+                if (active.spec().kind() != Recipes.Kind.CAMPFIRE) continue;
+                Cost cost = ((Policy) active.rules()).costs().get('A');
+                if (cost != null
+                        && cost.minimum() > 1
+                        && active.matchers().get('A').test(held.clone())) {
+                    candidate = entry.getKey();
+                    break;
+                }
+            }
+            if (candidate == null) return;
+            var selection =
+                    stations.select(
+                            (Campfire) block.getState(), candidate, new ItemStack[] {held.clone()});
+            if (selection == Selection.PASS || selection == Selection.OTHER_DEVICE) return;
+            if (selection == Selection.DENY) {
                 event.setCancelled(true);
                 return;
             }
-            match = active;
-        }
-        if (match == null) return;
-        var policy = (Policy) match.rules();
-        var cost = policy.costs().get('A');
-        if (cost == null || cost.minimum() == 1) return;
-        event.setCancelled(true);
-        if (held.getAmount() < cost.minimum()) return;
-        var player = event.getPlayer();
-        if (player.getGameMode() != GameMode.SURVIVAL && player.getGameMode() != GameMode.CREATIVE)
-            return;
-        var camp = (Campfire) event.getClickedBlock().getState();
-        for (int i = 0; i < camp.getSize(); i++) {
-            if (!Stock.empty(camp.getItem(i))) continue;
-            camp.setItem(i, held.asQuantity(cost.minimum()));
-            camp.setCookTime(i, 0);
-            camp.setCookTimeTotal(i, match.spec().ticks());
-            if (camp.update(false, false) && player.getGameMode() != GameMode.CREATIVE) {
+            var cost = selection.policy().costs().get('A');
+            if (cost == null || cost.minimum() == 1) return;
+            event.setCancelled(true);
+            var player = event.getPlayer();
+            if (player.getGameMode() != GameMode.SURVIVAL
+                    && player.getGameMode() != GameMode.CREATIVE) return;
+            var fire = (Campfire) block.getState();
+            int slot = free(fire);
+            if (slot < 0) return;
+            var charge = held.asQuantity(cost.minimum());
+            if (!stations.work.start(fire, slot, selection, new ItemStack[] {charge})) return;
+            if (!selection.unchanged(stations, stations.machines.read(block))
+                    || !held.equals(player.getInventory().getItem(event.getHand()))) return;
+            fire.setItem(slot, charge);
+            fire.setCookTime(slot, 0);
+            fire.setCookTimeTotal(slot, selection.active().spec().ticks());
+            if (fire.update(false, false) && player.getGameMode() != GameMode.CREATIVE)
                 player.getInventory()
                         .setItem(
                                 event.getHand(),
                                 held.getAmount() == cost.minimum()
                                         ? null
                                         : held.asQuantity(held.getAmount() - cost.minimum()));
-            }
-            return;
+        } catch (RuntimeException ex) {
+            event.setCancelled(true);
+            stations.failed("campfire insertion", ex);
         }
     }
 }

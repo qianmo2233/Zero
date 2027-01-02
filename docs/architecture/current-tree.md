@@ -1,6 +1,6 @@
 # Current tree, ports and drift log
 
-Status: living document. Baseline: `0.11.0` (native recipes and Zero Ultraft). Owner: architecture owner. Review: every release and whenever a package, port or
+Status: living document. Baseline: `0.12.0` (scoped inventories and machine bindings). Owner: architecture owner. Review: every release and whenever a package, port or
 gate changes.
 
 Use this map to locate the code for a change. The [original proposal](../zero-design.md)
@@ -45,8 +45,8 @@ the merged coverage report), ships no production classes and never publishes.
 Short package names below are relative to `dev.akinova.zero`. A package ending in
 `.internal` is an implementation detail. See the [public API index](../../compatibility/api-index.json)
 for the full names of consumer types; since ADR-0025 it also lists public nested types and states
-the two API budgets (`0.11.0`: 116 top-level + 38 nested = 154 public types; budgets 116 top-level
-and 40 nested).
+the two API budgets (118 top-level + 43 nested = 161 public types, budgets 118 top-level
+and 43 nested).
 
 | Layer | Slice | Package | Kind |
 | --- | --- | --- | --- |
@@ -76,8 +76,8 @@ and 40 nested).
 | api | command | `api.command.spi` | port: `CommandInstaller` |
 | api | config | `api.config.spi` | port: `ConfigBinder` |
 | api | text | `api.text` | contract: `Messages`, `LocaleResolver` |
-| api | item | `api.item` | contract: `ItemSpec`, `ItemMarker`, `Items`, `Pdc` (keys, views, JSON codec) |
-| api | item | `api.item.spi` | port: `ItemRenderer` |
+| api | item | `api.item` | contract: `ScopedInventory`, `ItemSpec`, `ItemMarker`, `Items`, `Pdc` (keys, views, JSON codec) |
+| api | item | `api.item.spi` | ports: `ItemRenderer`, `InventoryStore` |
 | api | ui | `api.ui` | contract: `Menu`, `Button`, `PagedMenu`, dialogs, `UiService` |
 | api | ui | `api.ui.spi` | port: `UiBackend` |
 | platform | data | `data`, `data.internal` | JSON row store |
@@ -109,7 +109,7 @@ internal package allows cross-module wiring and carries no compatibility guarant
 
 ## 3. Port inventory
 
-Nine ports ship. A port is listed only when a platform adapter implements it and a test can replace
+Eleven ports ship. A port is listed only when a platform adapter implements it and a test can replace
 it.
 
 | Port | Declared in | Implemented by | Purpose |
@@ -118,6 +118,8 @@ it.
 | `RuntimeBackend` | `kernel.runtime.spi` | `bukkit.runtime.internal`, `platform.folia.runtime.internal` | scheduling, listener registration, logging |
 | `TextBackend` | `kernel.text.spi` | `bukkit.text.internal` | catalog loading, MiniMessage rendering, locale chain |
 | `ItemRenderer` | `api.item.spi` | `bukkit.item.internal` | `ItemSpec` → `ItemStack` |
+| `InventoryStore` | `api.item.spi` | `bukkit.item.internal.inventory` or plugin-supplied | read and conditionally commit a player record |
+| `ScopedInventory.Backend` | `api.item` | `bukkit.item.internal.inventory` | player inventory transitions and recovery |
 | `UiBackend` | `api.ui.spi` | `bukkit.ui.internal` (with the Paper dialog presenter) | menus, dialogs, sessions |
 | `DataStore` | `kernel.data` | `data.internal` (default JSON store); `zero-database` backends behind `DataBackend` | row access, indexes, queries and transactions |
 | `CommandInstaller` | `api.command.spi` | `bukkit.command.internal` | compile, validate and register activation commands; register and remove one scoped command at runtime |
@@ -170,7 +172,7 @@ Paper-family artifact in ADR-0022.
 | `platform.data.json` is a public package | implementation is `data.internal` | the JAR exposes no adapter type |
 | `Menu#refresh` planned for v1.1 | `Button.refresh` + `UiService.update` | the refresh is a property of the click |
 | `ItemSpec.glint`, fluent `Query`, `Confirm.Answer` | `glow()`, immutable `Query` with `Op`, `Consumer<Player>` callbacks | implementation feedback recorded before 0.1.0; ADR-0023 restores `glint(Boolean)` as a data-component field and keeps `glow()` as its shorthand |
-| seven ports | nine ports | two of the seed's seven (`CommandInstaller` under `game.command.spi` and `ConfigCodec` under `kernel.config.spi`) never shipped (ADR-0012); ADR-0014 adds `Platform`, `CommandInstaller` and `ConfigBinder`, and ADR-0020 adds `ListenerRegistrar` (eight to nine); ADR-0024 extends `CommandInstaller` without adding a port |
+| seven ports | eleven ports | two of the seed's seven (`CommandInstaller` under `game.command.spi` and `ConfigCodec` under `kernel.config.spi`) never shipped (ADR-0012); ADR-0014 adds `Platform`, `CommandInstaller` and `ConfigBinder`, and ADR-0020 adds `ListenerRegistrar` (eight to nine); ADR-0024 extends `CommandInstaller` without adding a port. ADR-0030 adds the scoped inventory and storage adapters |
 | four modules, one artifact | ten top-level modules, three published coordinates | ADR-0013 shipped ten leaf modules and three artifacts from `0.5.0` to `0.8.0`; ADR-0022 returned the tree to eight leaf modules and one published artifact (`zero-paper`); ADR-0027 adds the optional `zero-database` artifact and ADR-0029 adds `zero-ultraft`, bringing the reactor to ten modules |
 | Folia is a non-goal | `zero-paper-platform` carries both backends and `zero-paper` serves both | ADR-0022; the seed stays historical |
 | `zero-bootstrap` constructs Paper adapters | `zero-bootstrap` asks `Platform` | ADR-0014 |
@@ -211,7 +213,7 @@ found: `ArchitectureTest` and `SourceRulesTest` pass on the audited tree.
 1. Re-run this audit and update §1–§5.
 2. Review the API index statuses: a type public for two minors with documentation and tests is
    eligible for `provisional` per the design state machine; record the decision either way.
-3. Confirm the nine ports and the public extension package list are still accurate; a new port or
+3. Confirm the eleven ports and the public extension package list are still accurate; a new port or
    extension package needs an ADR.
 4. Re-check all three artifacts (`zero-paper`, `zero-database` and `zero-ultraft`): size, third-party and
    driver isolation, flattened POMs, and sources/Javadoc jars.

@@ -84,9 +84,9 @@ lifecycle and thread contract, and a place in a contract package.
    git diff -- compatibility/api-index.json
    ```
 
-   `typeCount` is the sum of top-level and nested types. Budgets are **116 top-level types**
-   (ADR-0029 includes the optional Ultraft API) and **40 nested public types** (ADR-0025); the
-   `0.11.0` index contains 116 top-level + 38 nested = 154 types. `ApiIndexTest` rejects public
+   `typeCount` is the sum of top-level and nested types. Budgets are **118 top-level types**
+   and **43 nested public types** (ADR-0030). The
+   `0.12.0` index contains 118 top-level + 43 nested = 161 types. `ApiIndexTest` rejects public
    types in unassigned packages and requires Javadoc and `@since` for nested types too.
 3. Assign any new type to exactly one catalog in `apiCatalogs` in
    [`website/docs.config.mjs`](https://github.com/qianmo2233/Zero-Docs/blob/main/website/docs.config.mjs). The sync script generates the catalog

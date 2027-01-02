@@ -19,6 +19,10 @@ record Craft(ItemStack output, ItemStack[] remaining, List<ItemStack> overflow) 
         if (symbols == null) return null;
         Policy rule = (Policy) active.rules();
         var context = new CraftContext(world, player, inputs, base, -1, active.spec().kind());
+        return finish(rule, context, inputs, symbols);
+    }
+
+    static Craft finish(Policy rule, CraftContext context, ItemStack[] inputs, char[] symbols) {
         ItemStack output = rule.product(context);
         if (!Stock.fits(output)) return null;
         ItemStack[] remaining = new ItemStack[inputs.length];

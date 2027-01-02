@@ -2,7 +2,7 @@ package dev.akinova.zero.ultraft;
 
 import dev.akinova.zero.api.item.Recipes;
 import java.util.*;
-import org.bukkit.World;
+import org.bukkit.*;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -13,6 +13,8 @@ import org.bukkit.inventory.ItemStack;
  * @since 0.11.0
  */
 public final class CraftContext {
+    private final Machine device;
+    private final NamespacedKey recipe;
     private final World world;
     private final Player player;
     private final ItemStack[] inputs;
@@ -27,12 +29,90 @@ public final class CraftContext {
             ItemStack output,
             int slot,
             Recipes.Kind kind) {
+        this(world, player, inputs, output, slot, kind, null, null);
+    }
+
+    CraftContext(
+            World world,
+            Player player,
+            ItemStack[] inputs,
+            ItemStack output,
+            int slot,
+            Recipes.Kind kind,
+            Machine device,
+            NamespacedKey recipe) {
+        this.device = device;
+        this.recipe = recipe;
         this.world = world;
         this.player = player;
         this.inputs = inputs;
         this.output = output;
         this.slot = slot;
         this.kind = kind;
+    }
+
+    /**
+     * True in an automation callback, including ingredient callbacks.
+     *
+     * @since 0.12.0
+     */
+    public boolean automated() {
+        return device != null;
+    }
+
+    /**
+     * Machine instance ID. Available only for automated operations.
+     *
+     * @since 0.12.0
+     */
+    public String machine() {
+        return device().id();
+    }
+
+    /**
+     * Native device material, independent of recipe kind. Automation only.
+     *
+     * @since 0.12.0
+     */
+    public Material machineType() {
+        return device().type();
+    }
+
+    /**
+     * Model key when supplied by the plugin. Automation only.
+     *
+     * @since 0.12.0
+     */
+    public Optional<NamespacedKey> machineModel() {
+        return Optional.ofNullable(device().model());
+    }
+
+    /**
+     * Defensive copy of the triggering device location. Automation only.
+     *
+     * @since 0.12.0
+     */
+    public Location machineLocation() {
+        return device().location().clone();
+    }
+
+    /**
+     * Selected Ultraft registration key. Automation only.
+     *
+     * @since 0.12.0
+     */
+    public NamespacedKey recipeKey() {
+        if (recipe == null) throw new IllegalStateException("No machine recipe");
+        return recipe;
+    }
+
+    private Machine device() {
+        if (device == null) throw new IllegalStateException("No automation device");
+        return device;
+    }
+
+    boolean machineDefault() {
+        return device != null && device.allowedByDefault();
     }
 
     public World world() {
@@ -70,6 +150,6 @@ public final class CraftContext {
     }
 
     CraftContext at(int index) {
-        return new CraftContext(world, player, inputs, output, index, kind);
+        return new CraftContext(world, player, inputs, output, index, kind, device, recipe);
     }
 }

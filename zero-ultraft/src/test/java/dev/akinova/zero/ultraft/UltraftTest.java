@@ -50,6 +50,7 @@ class UltraftTest {
     @BeforeEach
     void setup() {
         server = MockBukkit.mock();
+        actor = server.addPlayer();
     }
 
     @AfterEach
@@ -71,11 +72,36 @@ class UltraftTest {
                         .orElseGet(() -> stack(IRON_HELMET)));
     }
 
+    static Brewing.Batch brewingPlan(
+            List<Recipes.Active> all,
+            org.bukkit.World world,
+            ItemStack[] items,
+            List<ItemStack> results) {
+        var device =
+                new Machine(
+                        BREWING_STAND,
+                        null,
+                        "stand",
+                        new org.bukkit.Location(world, 0, 0, 0),
+                        Set.of(),
+                        true);
+        var map = new LinkedHashMap<org.bukkit.NamespacedKey, Recipes.Active>();
+        for (var a : all) map.put(org.bukkit.NamespacedKey.minecraft("brew" + map.size()), a);
+        return Brewing.plan(Brewing.select(map, device, items, results), items, results);
+    }
+
     private Delivery make(Recipes.Active recipe, ItemStack[] grid, int slots) {
+        return delivery(recipe, grid, slots, actor);
+    }
+
+    private org.bukkit.entity.Player actor;
+
+    private Delivery delivery(
+            Recipes.Active recipe, ItemStack[] grid, int slots, org.bukkit.entity.Player player) {
         return Delivery.plan(
                 recipe,
                 null,
-                null,
+                player,
                 grid,
                 recipe.result(),
                 recipe.result(),
@@ -167,7 +193,7 @@ class UltraftTest {
                         .result(IRON_INGOT);
         var recipe = active(b.build());
         ItemStack[] in = {stack(IRON_ORE)};
-        assertThat(make(recipe, in, 1).count()).isZero();
+        assertThat(delivery(recipe, in, 1, null).count()).isZero();
         var player = server.addPlayer();
         var craft = Craft.compute(recipe, player.getWorld(), player, in, recipe.result());
         assertThat(craft.output().getType()).isEqualTo(DIAMOND);
@@ -194,7 +220,7 @@ class UltraftTest {
                                 .build());
         assertThat(Craft.compute(machine, null, null, in, recipe.result()).output().getType())
                 .isEqualTo(GOLD_INGOT);
-        assertThat(make(recipe, in, 1).count()).isZero();
+        assertThat(delivery(recipe, in, 1, null).count()).isZero();
         var denied =
                 active(
                         b.automation(
@@ -202,7 +228,7 @@ class UltraftTest {
                                                 m.require(ctx -> false)
                                                         .result(Items.builder(DIAMOND).build()))
                                 .build());
-        assertThat(make(denied, in, 1).count()).isZero();
+        assertThat(delivery(denied, in, 1, null).count()).isZero();
         assertThat(
                         Craft.compute(
                                         active(
@@ -295,7 +321,7 @@ class UltraftTest {
                     Delivery.plan(
                             r,
                             null,
-                            null,
+                            server.addPlayer(),
                             grid,
                             r.result(),
                             r.result(),
@@ -341,15 +367,15 @@ class UltraftTest {
                     stack(BLAZE_POWDER)
                 };
         var results = List.of(stack(GLASS_BOTTLE), stack(GLASS_BOTTLE), stack(LINGERING_POTION));
-        var batch = Brewing.plan(List.of(r), null, contents, results);
+        var batch = brewingPlan(List.of(r), null, contents, results);
         assertThat(times.get()).isOne();
         assertThat(batch.items())
                 .extracting(ItemStack::getType)
                 .containsExactly(DIAMOND, DIAMOND, LINGERING_POTION, EMERALD, BLAZE_POWDER);
         assertThat(batch.items()[3].getAmount()).isOne();
         assertThat(contents[3].getAmount()).isEqualTo(2);
-        assertThat(Brewing.plan(List.of(r, r), null, contents, results).items()).isNull();
-        assertThat(Brewing.plan(List.of(), null, contents, results)).isNull();
+        assertThat(brewingPlan(List.of(r, r), null, contents, results).items()).isNull();
+        assertThat(brewingPlan(List.of(), null, contents, results)).isNull();
         var blocked =
                 active(
                         Ultraft.brewing()
@@ -358,6 +384,6 @@ class UltraftTest {
                                 .consume(3)
                                 .result(GLASS_BOTTLE)
                                 .build());
-        assertThat(Brewing.plan(List.of(blocked), null, contents, results).items()).isNull();
+        assertThat(brewingPlan(List.of(blocked), null, contents, results).items()).isNull();
     }
 }

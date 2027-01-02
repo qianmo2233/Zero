@@ -122,6 +122,17 @@ public final class ErrorCode {
     public static final ErrorCode SIGNAL_DISPOSE_FAILED =
             new ErrorCode("ZERO-4207", "Signal scope disposal failed");
 
+    public static final ErrorCode INVENTORY_OCCUPIED =
+            new ErrorCode("ZERO-4301", "Inventory owned by another instance");
+    public static final ErrorCode INVENTORY_CONFLICT =
+            new ErrorCode("ZERO-4302", "Persistent inventory key or layout conflict");
+    public static final ErrorCode INVENTORY_CHANGED =
+            new ErrorCode("ZERO-4303", "Inventory changed during transition");
+    public static final ErrorCode INVENTORY_STORAGE =
+            new ErrorCode("ZERO-4304", "Inventory storage failure");
+    public static final ErrorCode INVENTORY_RECOVERY =
+            new ErrorCode("ZERO-4305", "Inventory recovery required");
+
     private final String code;
     private final String summary;
 

@@ -1,11 +1,12 @@
 /**
- * Item renderer port: ItemSpec to ItemStack and persistent-data markers.
+ * Item rendering and scoped inventory persistence ports.
  *
- * <p>Audience: platform adapter authors.
+ * <p>Audience: platform adapters and storage providers.
  *
- * <p>Lifecycle: stateless, created at bootstrap.
+ * <p>Lifecycle: renderers are stateless. A store belongs to one activated Zero instance.
  *
- * <p>Thread affinity: GLOBAL.
+ * <p>Thread affinity: rendering uses GLOBAL. Store I/O runs on managed workers. Store shutdown
+ * begins on the global thread and must not block.
  *
  * <p>API status: experimental
  *

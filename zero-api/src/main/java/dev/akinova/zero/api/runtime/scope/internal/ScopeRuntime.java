@@ -64,6 +64,10 @@ public final class ScopeRuntime {
         this.commands = Objects.requireNonNull(commands, "commands");
     }
 
+    public boolean owns(ZeroScope scope) {
+        return scope instanceof ScopeImpl s && s.ownedBy(this);
+    }
+
     /**
      * Opens an unnamed top-level scope.
      *

@@ -18,8 +18,10 @@ Zero 为 Minecraft 插件提供类型安全的命令、YAML 配置校验、多�
 
 [自定义配方指南](https://qianmo2233.github.io/Zero-Docs/zh-CN/docs/guides/recipes/)介绍了 Core 内建的 11 种原版配方，以及可选的 [Zero Ultraft](examples/zero-ultraft) 扩展提供的条件、动态产物和逐槽消耗规则。
 
+用[作用域背包](https://qianmo2233.github.io/Zero-Docs/zh-CN/docs/guides/scoped-inventories/)为玩家发放临时装备或保存独立背包。升级 Ultraft 后，需为允许机器使用的配方[开启自动合成](https://qianmo2233.github.io/Zero-Docs/zh-CN/docs/guides/machines/)。
+
 > [!IMPORTANT]
-> [0.11.0 仅在 GitHub 发布](https://github.com/qianmo2233/Zero/releases/tag/0.11.0)，未上传 Maven Central。
+> [0.12.0 仅在 GitHub 发布](https://github.com/qianmo2233/Zero/releases/tag/0.12.0)，未上传 Maven Central。
 > 请先安装到本地 Maven 仓库，再通过 Maven Shade 打包进插件。
 
 ## 快速开始

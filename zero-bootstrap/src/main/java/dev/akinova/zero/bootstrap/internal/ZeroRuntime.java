@@ -4,6 +4,7 @@ import dev.akinova.zero.Zero;
 import dev.akinova.zero.api.command.spi.CommandInstaller;
 import dev.akinova.zero.api.entry.Platform;
 import dev.akinova.zero.api.item.Recipes;
+import dev.akinova.zero.api.item.ScopedInventory;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.runtime.ReloadReport;
 import dev.akinova.zero.api.runtime.Scheduler;
@@ -68,6 +69,7 @@ public final class ZeroRuntime {
     private final RuntimeConfigs configs;
     private final RecipeDeclarations recipes;
     private final ScopeRuntime scopes;
+    private ScopedInventory.Backend inventories;
 
     private Container container;
     private ScheduledTasks.Schedules schedules;
@@ -131,6 +133,7 @@ public final class ZeroRuntime {
         int listeners = 0;
         int scheduled = 0;
         try {
+            inventories = InventoryActivation.install(plugin, platform, settings, scopes, ledger);
             List<String> classNames =
                     settings.scanPrefixes().isEmpty()
                             ? List.of()
@@ -206,6 +209,13 @@ public final class ZeroRuntime {
             }
             throw failure;
         }
+    }
+
+    public ScopedInventory.Backend inventories() {
+        ensureOpen();
+        if (inventories == null)
+            throw new IllegalStateException("Enable scopedInventories() on ZeroBuilder first");
+        return inventories;
     }
 
     public Recipes.Registry recipes() {

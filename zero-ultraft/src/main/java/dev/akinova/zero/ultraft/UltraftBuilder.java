@@ -4,6 +4,7 @@ import dev.akinova.zero.api.item.Recipes;
 import java.util.*;
 import java.util.function.*;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -21,6 +22,74 @@ public final class UltraftBuilder extends Recipes.Builder<UltraftBuilder> {
     private Function<CraftContext, ItemStack> output = CraftContext::result;
     private BiFunction<Player, CraftContext, ItemStack> playerOutput;
     private MachineRules machine;
+    private final Set<Material> types = EnumSet.noneOf(Material.class);
+    private final Set<NamespacedKey> models = new HashSet<>();
+    private final Set<String> instances = new HashSet<>();
+    private boolean restricted;
+
+    /**
+     * Allow this native machine family, including plugin-defined models. Does not enable
+     * automation.
+     *
+     * @since 0.12.0
+     */
+    public UltraftBuilder bindType(Material type) {
+        if (restricted || !Machine.supports(type))
+            throw new IllegalArgumentException("Invalid machine type for this binding");
+        types.add(type);
+        return this;
+    }
+
+    /**
+     * Add an alternative plugin model selector without changing manual crafting.
+     *
+     * @since 0.12.0
+     */
+    public UltraftBuilder bindModel(NamespacedKey model) {
+        if (restricted) throw new IllegalStateException("Instance-only recipe");
+        models.add(Objects.requireNonNull(model));
+        return this;
+    }
+
+    /**
+     * Add a stable plugin identifier or the text of a device UUID.
+     *
+     * @since 0.12.0
+     */
+    public UltraftBuilder bindInstance(String id) {
+        instances.add(Machine.checkId(id));
+        return this;
+    }
+
+    /**
+     * Add a known device UUID.
+     *
+     * @since 0.12.0
+     */
+    public UltraftBuilder bindInstance(UUID id) {
+        return bindInstance(id.toString());
+    }
+
+    /**
+     * Never match as a generic recipe, even before the first or after the last runtime binding.
+     *
+     * @since 0.12.0
+     */
+    public UltraftBuilder boundInstancesOnly() {
+        if (!types.isEmpty() || !models.isEmpty())
+            throw new IllegalStateException("Already bound to a type or model");
+        restricted = true;
+        return this;
+    }
+
+    /**
+     * Explicitly deny automatic use even if the device type allows it.
+     *
+     * @since 0.12.0
+     */
+    public UltraftBuilder denyAutomation() {
+        return automation(m -> m.require(ctx -> false));
+    }
 
     UltraftBuilder(Recipes.Kind kind) {
         super(kind);
@@ -78,6 +147,7 @@ public final class UltraftBuilder extends Recipes.Builder<UltraftBuilder> {
         return this;
     }
 
+    /** Enable the machine branch, retaining common checks and skipping player-only callbacks. */
     public UltraftBuilder automation(Consumer<MachineRules> configure) {
         var branch = new MachineRules();
         configure.accept(branch);
@@ -95,6 +165,9 @@ public final class UltraftBuilder extends Recipes.Builder<UltraftBuilder> {
                 playerOutput,
                 machine == null ? null : machine.condition,
                 machine == null ? null : machine.output,
-                machine == null ? null : machine.fixed);
+                machine == null ? null : machine.fixed,
+                new Targets(
+                        Set.copyOf(types), Set.copyOf(models), Set.copyOf(instances), restricted),
+                UUID.randomUUID());
     }
 }

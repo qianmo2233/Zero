@@ -5,6 +5,8 @@ import dev.akinova.zero.api.command.spi.CommandInstaller;
 import dev.akinova.zero.api.config.spi.ConfigBinder;
 import dev.akinova.zero.api.item.ItemMarker;
 import dev.akinova.zero.api.item.Recipes;
+import dev.akinova.zero.api.item.ScopedInventory;
+import dev.akinova.zero.api.item.spi.InventoryStore;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.runtime.Scheduler;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
@@ -20,6 +22,7 @@ import dev.akinova.zero.kernel.text.spi.TextBackend;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
@@ -97,6 +100,20 @@ public interface Platform {
      */
     default Recipes.Registry recipes(ItemRenderer items, Recipes.Extension extension) {
         throw new UnsupportedOperationException("This platform does not support recipes");
+    }
+
+    /**
+     * Installs scoped inventory handling on the global thread. The runtime owns an injected store.
+     * The backend owns its default store.
+     *
+     * @since 0.12.0
+     */
+    default ScopedInventory.Backend scopedInventories(
+            Path directory,
+            Optional<InventoryStore> store,
+            Consumer<ScopedInventory.RecoveryFailure> handler) {
+        throw new UnsupportedOperationException(
+                "This platform does not support scoped inventories");
     }
 
     /** Creates the UI backend for the given catalog facade and item renderer. */
