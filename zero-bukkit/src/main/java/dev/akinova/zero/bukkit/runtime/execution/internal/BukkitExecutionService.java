@@ -1,7 +1,9 @@
 package dev.akinova.zero.bukkit.runtime.execution.internal;
 
+import dev.akinova.zero.api.runtime.execution.Execution;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
 import dev.akinova.zero.api.runtime.execution.Executor;
+import dev.akinova.zero.api.runtime.execution.internal.ExecutionImpl;
 import dev.akinova.zero.bukkit.runtime.internal.TrackedTask;
 import dev.akinova.zero.kernel.runtime.ErrorCode;
 import dev.akinova.zero.kernel.runtime.ZeroException;
@@ -11,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import org.bukkit.Location;
@@ -90,6 +93,27 @@ public final class BukkitExecutionService implements ExecutionService, AutoClose
         Objects.requireNonNull(entity, "entity");
         ensureOpen();
         return new ExecutionExecutors.Entity(this, entity);
+    }
+
+    /**
+     * Each observer can cancel its own subscription without cancelling the underlying operation.
+     */
+    public <T> Execution<T> observe(CompletableFuture<T> result) {
+        CompletableFuture<T> subscription = result.copy();
+        return new ExecutionImpl<>(
+                this,
+                global,
+                new TaskHandle() {
+                    public void cancel() {
+                        subscription.cancel(false);
+                    }
+
+                    public boolean isCancelled() {
+                        return subscription.isCancelled();
+                    }
+                },
+                subscription,
+                this::report);
     }
 
     JavaPlugin plugin() {

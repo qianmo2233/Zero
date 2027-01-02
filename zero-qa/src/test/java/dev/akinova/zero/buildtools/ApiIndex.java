@@ -33,10 +33,10 @@ import javax.lang.model.element.Modifier;
 public final class ApiIndex {
 
     /** Budget for top-level public types (ADR-0010). */
-    public static final int MAX_TOP_LEVEL_TYPES = 116;
+    public static final int MAX_TOP_LEVEL_TYPES = 118;
 
     /** Budget for public nested types in the api/kernel layers (ADR-0025). */
-    public static final int MAX_NESTED_TYPES = 40;
+    public static final int MAX_NESTED_TYPES = 43;
 
     /**
      * The closed platform-type allowlist from ADR-0003, single-sourced in {@link PlatformTypes}.

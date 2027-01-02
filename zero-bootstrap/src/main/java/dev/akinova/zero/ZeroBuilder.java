@@ -3,6 +3,8 @@ package dev.akinova.zero;
 import dev.akinova.zero.api.command.SuggestionProvider;
 import dev.akinova.zero.api.entry.Platform;
 import dev.akinova.zero.api.item.Recipes;
+import dev.akinova.zero.api.item.ScopedInventory;
+import dev.akinova.zero.api.item.spi.InventoryStore;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.text.LocaleResolver;
 import dev.akinova.zero.bootstrap.internal.ZeroRuntime;
@@ -27,6 +29,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.ToIntFunction;
 import java.util.regex.Pattern;
@@ -69,6 +72,44 @@ public final class ZeroBuilder {
     private DataBackend dataBackend;
     private ItemRenderer itemRenderer;
     private Recipes.Extension recipeExtension;
+    private boolean inventories;
+    private InventoryStore inventoryStore;
+    private Consumer<ScopedInventory.RecoveryFailure> recoveryHandler;
+
+    /**
+     * Enables scoped inventories with durable per-player files.
+     *
+     * @since 0.12.0
+     */
+    public ZeroBuilder scopedInventories() {
+        if (inventories) throw new IllegalStateException("Scoped inventories already configured");
+        inventories = true;
+        return this;
+    }
+
+    /**
+     * Enables inventories and transfers ownership of this store at activation.
+     *
+     * @since 0.12.0
+     */
+    public ZeroBuilder scopedInventories(InventoryStore store) {
+        Objects.requireNonNull(store, "store");
+        scopedInventories();
+        inventoryStore = store;
+        return this;
+    }
+
+    /**
+     * Installs a player-thread recovery handler. Without explicit takeover the player is
+     * disconnected.
+     *
+     * @since 0.12.0
+     */
+    public ZeroBuilder onInventoryRecoveryFailure(
+            Consumer<ScopedInventory.RecoveryFailure> handler) {
+        recoveryHandler = Objects.requireNonNull(handler, "handler");
+        return this;
+    }
 
     /**
      * Enables an optional recipe provider before managed components register recipes.
@@ -434,6 +475,9 @@ public final class ZeroBuilder {
                         dataBackend,
                         itemRenderer,
                         recipeExtension,
+                        inventories,
+                        inventoryStore,
+                        recoveryHandler,
                         localeFallback,
                         localeResolver,
                         Map.copyOf(argumentTypes),

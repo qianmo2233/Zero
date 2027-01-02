@@ -2,6 +2,8 @@ package dev.akinova.zero.bootstrap.internal;
 
 import dev.akinova.zero.api.command.SuggestionProvider;
 import dev.akinova.zero.api.item.Recipes;
+import dev.akinova.zero.api.item.ScopedInventory;
+import dev.akinova.zero.api.item.spi.InventoryStore;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.text.LocaleResolver;
 import dev.akinova.zero.kernel.command.ArgumentType;
@@ -11,6 +13,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 
 /**
@@ -28,6 +31,9 @@ public record ZeroSettings(
         DataBackend dataBackend,
         ItemRenderer itemRenderer,
         Recipes.Extension recipeExtension,
+        boolean inventories,
+        InventoryStore inventoryStore,
+        Consumer<ScopedInventory.RecoveryFailure> recoveryHandler,
         Locale localeFallback,
         LocaleResolver localeResolver,
         Map<Class<?>, ArgumentType<?>> argumentTypes,

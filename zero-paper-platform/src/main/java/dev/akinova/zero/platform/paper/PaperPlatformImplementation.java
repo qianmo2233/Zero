@@ -6,6 +6,8 @@ import dev.akinova.zero.api.config.spi.ConfigBinder;
 import dev.akinova.zero.api.entry.Platform;
 import dev.akinova.zero.api.item.ItemMarker;
 import dev.akinova.zero.api.item.Recipes;
+import dev.akinova.zero.api.item.ScopedInventory;
+import dev.akinova.zero.api.item.spi.InventoryStore;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
 import dev.akinova.zero.api.runtime.Scheduler;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
@@ -16,6 +18,7 @@ import dev.akinova.zero.api.ui.spi.UiBackend;
 import dev.akinova.zero.bukkit.command.internal.BukkitCommandInstaller;
 import dev.akinova.zero.bukkit.config.internal.YamlConfigBinder;
 import dev.akinova.zero.bukkit.item.internal.MessagesItemRenderer;
+import dev.akinova.zero.bukkit.item.internal.inventory.BukkitScopedInventories;
 import dev.akinova.zero.bukkit.runtime.execution.internal.BukkitExecutionService;
 import dev.akinova.zero.bukkit.runtime.internal.BukkitListenerRegistrar;
 import dev.akinova.zero.bukkit.runtime.internal.BukkitRuntimeBackend;
@@ -35,6 +38,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
@@ -114,6 +118,15 @@ final class PaperPlatformImplementation implements Platform {
     public Recipes.Registry recipes(ItemRenderer items, Recipes.Extension extension) {
         return new dev.akinova.zero.bukkit.item.internal.BukkitRecipes(
                 plugin, runtime, items, extension);
+    }
+
+    @Override
+    public ScopedInventory.Backend scopedInventories(
+            Path directory,
+            Optional<InventoryStore> store,
+            Consumer<ScopedInventory.RecoveryFailure> handler) {
+        return new BukkitScopedInventories(
+                plugin, runtime, execution, execution::observe, directory, store, handler);
     }
 
     @Override

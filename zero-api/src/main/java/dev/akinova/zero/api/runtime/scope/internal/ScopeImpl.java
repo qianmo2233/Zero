@@ -44,6 +44,10 @@ final class ScopeImpl implements ZeroScope {
         this.resources = new ScopeResources(() -> !closed.get());
     }
 
+    boolean ownedBy(ScopeRuntime owner) {
+        return runtime == owner;
+    }
+
     String path() {
         return path;
     }
