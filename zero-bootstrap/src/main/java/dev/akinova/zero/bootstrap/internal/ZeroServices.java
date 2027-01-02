@@ -3,6 +3,7 @@ package dev.akinova.zero.bootstrap.internal;
 import dev.akinova.zero.api.entry.Platform;
 import dev.akinova.zero.api.item.ItemMarker;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
+import dev.akinova.zero.api.particle.Particles;
 import dev.akinova.zero.api.runtime.execution.ExecutionService;
 import dev.akinova.zero.api.runtime.selection.SelectionService;
 import dev.akinova.zero.api.runtime.signal.SignalScope;
@@ -61,6 +62,8 @@ final class ZeroServices {
     private ExecutionService executionService;
     private SelectionService selectionService;
     private DataStore dataStore;
+    private final Particles.Extension particleExtension;
+    private Particles particles;
     private SignalScope signalScope;
     private boolean closing;
 
@@ -76,7 +79,9 @@ final class ZeroServices {
             Duration dataFlushTimeout,
             DataBackend configuredDataBackend,
             ItemRenderer configuredItemRenderer,
+            Particles.Extension particleExtension,
             Consumer<Throwable> signalFailureHandler) {
+        this.particleExtension = particleExtension;
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.platform = Objects.requireNonNull(platform, "platform");
         this.backend = Objects.requireNonNull(backend, "backend");
@@ -135,6 +140,21 @@ final class ZeroServices {
                             : platform.items(messages(), ItemMarker.forPlugin(plugin));
         }
         return itemRenderer;
+    }
+
+    synchronized Particles particles() {
+        requireCreationOpen("particles");
+        if (particles == null) particles = platform.particles(particleExtension);
+        return particles;
+    }
+
+    void closeParticles() {
+        Particles service;
+        synchronized (this) {
+            service = particles;
+            particles = null;
+        }
+        if (service != null) service.close();
     }
 
     synchronized UiService ui() {

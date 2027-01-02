@@ -6,6 +6,7 @@ import dev.akinova.zero.api.item.Recipes;
 import dev.akinova.zero.api.item.ScopedInventory;
 import dev.akinova.zero.api.item.spi.InventoryStore;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
+import dev.akinova.zero.api.particle.Particles;
 import dev.akinova.zero.api.text.LocaleResolver;
 import dev.akinova.zero.bootstrap.internal.ZeroRuntime;
 import dev.akinova.zero.bootstrap.internal.ZeroSettings;
@@ -72,6 +73,7 @@ public final class ZeroBuilder {
     private DataBackend dataBackend;
     private ItemRenderer itemRenderer;
     private Recipes.Extension recipeExtension;
+    private Particles.Extension particleExtension;
     private boolean inventories;
     private InventoryStore inventoryStore;
     private Consumer<ScopedInventory.RecoveryFailure> recoveryHandler;
@@ -118,6 +120,16 @@ public final class ZeroBuilder {
      */
     public ZeroBuilder recipeExtension(Recipes.Extension extension) {
         recipeExtension = Objects.requireNonNull(extension, "extension");
+        return this;
+    }
+
+    /**
+     * Registers an engine factory. Only the first animated play opens it.
+     *
+     * @since 0.13.0
+     */
+    public ZeroBuilder particleExtension(Particles.Extension extension) {
+        particleExtension = Objects.requireNonNull(extension);
         return this;
     }
 
@@ -475,6 +487,7 @@ public final class ZeroBuilder {
                         dataBackend,
                         itemRenderer,
                         recipeExtension,
+                        particleExtension,
                         inventories,
                         inventoryStore,
                         recoveryHandler,

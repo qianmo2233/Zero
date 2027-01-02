@@ -5,6 +5,7 @@ import dev.akinova.zero.api.entry.PlatformFactory;
 import dev.akinova.zero.api.item.Recipes;
 import dev.akinova.zero.api.item.ScopedInventory;
 import dev.akinova.zero.api.item.spi.ItemRenderer;
+import dev.akinova.zero.api.particle.Particles;
 import dev.akinova.zero.api.runtime.ReloadReport;
 import dev.akinova.zero.api.runtime.Scheduler;
 import dev.akinova.zero.api.runtime.execution.Execution;
@@ -73,6 +74,15 @@ public final class Zero {
      */
     public Recipes.Registry recipes() {
         return runtime.recipes();
+    }
+
+    /**
+     * Plugin-scoped playback. May be obtained from any thread. No engine starts on lookup.
+     *
+     * @since 0.13.0
+     */
+    public Particles particles() {
+        return runtime.particles();
     }
 
     private final ZeroRuntime runtime;
